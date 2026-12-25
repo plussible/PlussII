@@ -393,6 +393,10 @@ void run_line(void* argument) {
 }  // namespace
 
 LONG WINAPI crash_report(EXCEPTION_POINTERS* info) {
+  const DWORD code = info->ExceptionRecord->ExceptionCode;
+  if (code != 0xE06D7363 && code != 0x406D1388 && code != EXCEPTION_ACCESS_VIOLATION && (code & 0xF0000000) == 0xC0000000) {
+    std::fprintf(stderr, "crash: exception %lx at %p\n", static_cast<unsigned long>(code), info->ExceptionRecord->ExceptionAddress);
+  }
   if (info->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION) {
     char text[512];
     const auto rip = reinterpret_cast<std::uintptr_t>(info->ExceptionRecord->ExceptionAddress);
@@ -414,6 +418,11 @@ LONG WINAPI crash_report(EXCEPTION_POINTERS* info) {
 
 int main(int argc, const char** argv) {
   AddVectoredExceptionHandler(1, crash_report);
+  std::set_terminate([] {
+    std::fprintf(stderr, "crash: terminate was called (an exception nothing caught)\n");
+    std::fflush(stderr);
+    std::abort();
+  });
   _setmode(_fileno(stdout), _O_BINARY);  // what a cell prints reaches the kernel byte for byte
   _setmode(_fileno(stderr), _O_BINARY);
   llvm::InitializeNativeTarget();
