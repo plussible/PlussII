@@ -234,13 +234,6 @@ struct Unwind : llvm::JITEventListener {
 };
 Unwind g_unwind;
 
-// Names the runtime DLLs do not carry but compiled cells ask for: the sized and aligned forms of operator delete, and one
-// registration function of the standard library that its headers declare.
-void __cdecl delete_sized(void* p, std::size_t) { ::operator delete(p); }
-void __cdecl delete_aligned(void* p, std::align_val_t a) { ::operator delete(p, a); }
-void __cdecl delete_sized_aligned(void* p, std::size_t n, std::align_val_t a) { ::operator delete(p, n, a); }
-void __cdecl facet_register(void*) {}
-
 // ---- Stopping a running cell without losing the session ------------------------------------------------------------------
 //
 // The kernel sets a Win32 event when the user stops a cell. A thread waits for it. The cell's thread is sent back to the line
@@ -474,13 +467,6 @@ int main(int argc, const char** argv) {
     static char type_info_root[2 * sizeof(void*)] = {};
     add("?__type_info_root_node@@3U__type_info_node@@A", type_info_root);
     add("_CxxThrowException", reinterpret_cast<void*>(&pluss_cxx_throw));
-    add("??3@YAXPEAX_K@Z", reinterpret_cast<void*>(&delete_sized));
-    add("??_V@YAXPEAX_K@Z", reinterpret_cast<void*>(&delete_sized));
-    add("??3@YAXPEAXW4align_val_t@std@@@Z", reinterpret_cast<void*>(&delete_aligned));
-    add("??_V@YAXPEAXW4align_val_t@std@@@Z", reinterpret_cast<void*>(&delete_aligned));
-    add("??3@YAXPEAX_KW4align_val_t@std@@@Z", reinterpret_cast<void*>(&delete_sized_aligned));
-    add("??_V@YAXPEAX_KW4align_val_t@std@@@Z", reinterpret_cast<void*>(&delete_sized_aligned));
-    add("?_Facet_Register@std@@YAXPEAV_Facet_base@1@@Z", reinterpret_cast<void*>(&facet_register));
     report_error(jit->getMainJITDylib().define(llvm::orc::absoluteSymbols(std::move(symbols))));
   }
 

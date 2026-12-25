@@ -19,7 +19,12 @@ flags = ["-std=c++20", "-fms-runtime-lib=dll", "-fno-threadsafe-statics", "-w", 
 env = dict(os.environ)
 env["PATH"] = os.path.join(prefix, "bin") + os.pathsep + env["PATH"]
 head = "".join("%lib " + x + "\n" for x in runtime_libraries())
-PRELUDE = '#include <iostream>\n#include <stdexcept>\n#include <string>\nint kept = 5;\nstruct Own { int n; };\n'
+import ast  # noqa: E402
+
+with open(os.path.join(HERE, "pluss_kernel.py"), encoding="utf-8") as handle:
+    WINDOWS_PRELUDE = next(ast.literal_eval(node.value) for node in ast.parse(handle.read()).body
+                           if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "WINDOWS_PRELUDE")
+PRELUDE = WINDOWS_PRELUDE + '#include <iostream>\n#include <stdexcept>\n#include <string>\nint kept = 5;\nstruct Own { int n; };\n'
 failures = []
 
 

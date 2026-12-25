@@ -1145,8 +1145,8 @@ class PlussKernel(Kernel):
 
     @staticmethod
     def _windows_prelude():
-        """What clang-repl needs given before the headers on Windows; the engine of the download supplies it itself."""
-        return WINDOWS_PRELUDE if sys.platform == "win32" and not os.environ.get("PLUSS_ENGINE") else ""
+        """What the engine needs given before the headers on Windows (the allocator and one registration function of the runtime)."""
+        return WINDOWS_PRELUDE if sys.platform == "win32" else ""
 
     def _close_stop_event(self):
         handle = getattr(self, "_stop_handle", None)
