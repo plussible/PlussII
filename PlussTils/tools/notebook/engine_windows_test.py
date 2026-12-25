@@ -50,6 +50,11 @@ for cell in CELLS:  # each alone, so a crash names its cell
     out, err = alone.communicate(text.encode(), timeout=300)
     print("alone:", cell[:60], "->", hex(alone.returncode & 0xFFFFFFFF), out.decode(errors="replace").strip(), err.decode(errors="replace")[-300:])
 
+for pair in ((2, 3), (3, 3), (0, 0), (2, 2), (0, 3), (1, 1), (3, 4)):  # two cells in a row
+    two, text = run([CELLS[pair[0]], CELLS[pair[1]]])
+    out, err = two.communicate(text.encode(), timeout=300)
+    print("pair:", pair, "->", hex(two.returncode & 0xFFFFFFFF), out.decode(errors="replace").strip().replace("\r\n", " | "), err.decode(errors="replace")[-300:])
+
 process, text = run([
     'try { throw 3; } catch (int v) { std::cout << "int " << v << std::endl; }',
     'try { throw Own{7}; } catch (const Own& o) { std::cout << "own " << o.n << std::endl; }',
