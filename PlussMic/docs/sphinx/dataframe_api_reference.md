@@ -55,6 +55,7 @@ api/dataframe/aggregate
 api/dataframe/align
 api/dataframe/all
 api/dataframe/any
+api/dataframe/append
 api/dataframe/arrange
 api/dataframe/assign
 api/dataframe/astype
