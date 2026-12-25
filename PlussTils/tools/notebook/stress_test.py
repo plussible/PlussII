@@ -82,6 +82,11 @@ def main():
         for code in ("#include <pluss/pluss.h>\n#include <pluss/tils.h>\nnamespace tils = pluss::tils;",
                      "tils::parfor(50, [](std::int64_t i) { if (i == 7) throw std::runtime_error(\"iteration 7\"); });",
                      "try { tils::parfor(50, [](std::int64_t i) { if (i == 7) throw std::runtime_error(\"iteration 7\"); }); } catch (const std::exception& e) { std::cout << \"caught \" << e.what() << std::endl; }",
+                     "std::atomic<int> reached{0};\nstd::atomic<int> thrown{0};\nstd::exception_ptr saved;",
+                     "std::thread([] { try { throw std::runtime_error(\"in thread\"); } catch (const std::exception& e) { std::cout << \"thread caught \" << e.what() << std::endl; } }).join();",
+                     "std::thread([] { try { throw std::runtime_error(\"kept\"); } catch (...) { saved = std::current_exception(); } }).join();\nstd::cout << \"saved \" << (saved ? 1 : 0) << std::endl;",
+                     "try { std::rethrow_exception(saved); } catch (const std::exception& e) { std::cout << \"rethrown \" << e.what() << std::endl; }",
+                     "try { tils::parfor(50, [](std::int64_t i) { ++reached; if (i == 7) { ++thrown; throw std::runtime_error(\"iteration 7\"); } }); std::cout << \"parfor returned\" << std::endl; } catch (...) { std::cout << \"parfor threw\" << std::endl; }\nstd::cout << reached.load() << \" \" << thrown.load() << std::endl;",
                      "try { throw std::runtime_error(\"caught here\"); } catch (const std::exception& e) { std::cout << e.what() << std::endl; }",
                      "int caught = 0;\ntry { throw 5; } catch (int v) { caught = v; }\nstd::cout << caught << std::endl;",
                      "void thrower() { throw std::runtime_error(\"inner\"); }\nvoid holder() { try { thrower(); } catch (const std::exception& e) { std::cout << e.what() << std::endl; } }\nholder();"):
