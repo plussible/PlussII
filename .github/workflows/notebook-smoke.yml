@@ -36,7 +36,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: PlussTils/tools/notebook
+          sparse-checkout: |
+            PlussTils/tools/notebook
+            PlussTils/include/pluss/tils/kit/parallel.h
+          sparse-checkout-cone-mode: false
 
       - uses: actions/setup-python@v5
         with:
@@ -124,7 +127,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: PlussTils/tools/notebook
+          sparse-checkout: |
+            PlussTils/tools/notebook
+            PlussTils/include/pluss/tils/kit/parallel.h
+          sparse-checkout-cone-mode: false
 
       - uses: actions/setup-python@v5
         with:
