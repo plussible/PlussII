@@ -53,10 +53,12 @@ struct ParforOptions {
 
 namespace detail {
 
-// What one error says, whatever was thrown.
-inline std::string thrown_text(const std::exception_ptr& error) {
+// What the exception being handled says, read inside its catch block. The text is taken there, and not through a saved
+// std::exception_ptr, so that it does not depend on the runtime's copy of the exception (a notebook cell on Windows keeps
+// its exceptions in memory the runtime cannot copy from).
+inline std::string handled_text() {
   try {
-    std::rethrow_exception(error);
+    throw;
   } catch (const pluss::Error& e) {
     return e.message();
   } catch (const std::exception& e) {
@@ -292,7 +294,7 @@ void run_loop(std::int64_t begin, std::int64_t end, Call&& call, const ParforOpt
       try {
         call(i, base);
       } catch (...) {
-        PLUSS_FAIL("parfor: iteration " + std::to_string(i) + " failed: " + thrown_text(std::current_exception()));
+        PLUSS_FAIL("parfor: iteration " + std::to_string(i) + " failed: " + handled_text());
       }
     }
     return;
@@ -307,7 +309,8 @@ void run_loop(std::int64_t begin, std::int64_t end, Call&& call, const ParforOpt
     std::condition_variable done;
     std::int64_t active = 0;
     std::int64_t failed_at = -1;
-    std::exception_ptr error;
+    bool has_error = false;
+    std::string error_text;
     OrderedOutput::Loop output;
   };
   auto shared = std::make_shared<Shared>();
@@ -332,8 +335,9 @@ void run_loop(std::int64_t begin, std::int64_t end, Call&& call, const ParforOpt
           call(i, base);
         } catch (...) {
           std::lock_guard<std::mutex> lock(shared->mutex);
-          if (!shared->error || i < shared->failed_at) {
-            shared->error = std::current_exception();
+          if (!shared->has_error || i < shared->failed_at) {
+            shared->has_error = true;
+            shared->error_text = handled_text();
             shared->failed_at = i;
           }
           shared->failed.store(true, std::memory_order_relaxed);
@@ -371,8 +375,8 @@ void run_loop(std::int64_t begin, std::int64_t end, Call&& call, const ParforOpt
   }
   if (ordered) OrderedOutput::instance().end_loop(shared->output);
   pluss::msharp::check_stop();
-  if (shared->error) {
-    PLUSS_FAIL("parfor: iteration " + std::to_string(shared->failed_at) + " failed: " + thrown_text(shared->error));
+  if (shared->has_error) {
+    PLUSS_FAIL("parfor: iteration " + std::to_string(shared->failed_at) + " failed: " + shared->error_text);
   }
 }
 
@@ -588,7 +592,7 @@ class Future {
     std::unique_lock<std::mutex> lock(s.mutex);
     s.finished.wait(lock, [&] { return s.status == Status::Done || s.status == Status::Cancelled; });
     PLUSS_CHECK(s.status != Status::Cancelled, "Future::get: the task was cancelled before it ran");
-    if (s.error) PLUSS_FAIL("spawn: the task failed: " + detail::thrown_text(s.error));
+    if (s.has_error) PLUSS_FAIL("spawn: the task failed: " + s.error_text);
     if constexpr (!std::is_void_v<T>) return *s.value;
   }
 
@@ -638,7 +642,8 @@ class Future {
     Status status = Status::Queued;
     std::function<T()> work;
     std::optional<std::conditional_t<std::is_void_v<T>, bool, T>> value;
-    std::exception_ptr error;
+    bool has_error = false;
+    std::string error_text;
     bool taken = false;  // next() has handed this one out
 
     // Runs the task on the calling thread if no thread has started it yet.
@@ -652,7 +657,8 @@ class Future {
     }
 
     void execute() {
-      std::exception_ptr caught;
+      bool failed = false;
+      std::string failure;
       std::optional<std::conditional_t<std::is_void_v<T>, bool, T>> result;
       {
         detail::WorkerMark mark;
@@ -664,13 +670,15 @@ class Future {
             result.emplace(work());
           }
         } catch (...) {
-          caught = std::current_exception();
+          failed = true;
+          failure = detail::handled_text();
         }
       }
       {
         std::lock_guard<std::mutex> lock(mutex);
         value = std::move(result);
-        error = caught;
+        has_error = failed;
+        error_text = std::move(failure);
         status = Status::Done;
         work = nullptr;
       }
