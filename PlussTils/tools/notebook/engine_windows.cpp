@@ -102,9 +102,17 @@ struct Arena {
   std::size_t half = 0;
   std::size_t used[2] = {0, 0}, committed[2] = {0, 0};
 
+  // The exception tables hold 32-bit offsets, and the runtime's handler and the standard library's type descriptions are in
+  // DLLs: the block is placed just below the handler, so that all of them are within reach.
   Arena() {
-    half = std::size_t(512) << 20;
-    base = static_cast<std::uint8_t*>(VirtualAlloc(nullptr, half * 2, MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    half = std::size_t(256) << 20;
+    HMODULE runtime = GetModuleHandleA("vcruntime140_1.dll");
+    if (runtime == nullptr) runtime = LoadLibraryA("vcruntime140_1.dll");
+    const auto handler = reinterpret_cast<std::uintptr_t>(GetProcAddress(runtime, "__CxxFrameHandler4"));
+    const std::uintptr_t lowest = handler > (std::size_t(3500) << 20) ? handler - (std::size_t(3500) << 20) : 0;
+    for (std::uintptr_t at = (handler - (std::size_t(512) << 20)) & ~std::uintptr_t(0xFFFF); at > lowest && base == nullptr; at -= std::size_t(16) << 20) {
+      base = static_cast<std::uint8_t*>(VirtualAlloc(reinterpret_cast<void*>(at), half * 2, MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    }
   }
   std::uint8_t* take(std::size_t bytes, std::size_t align, bool code) {
     const int which = code ? 0 : 1;
