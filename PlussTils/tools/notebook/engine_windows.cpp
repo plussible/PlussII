@@ -114,18 +114,23 @@ struct Arena {
       base = static_cast<std::uint8_t*>(VirtualAlloc(reinterpret_cast<void*>(at), half * 2, MEM_RESERVE, PAGE_EXECUTE_READWRITE));
     }
   }
+  // Each half is filled from its top downwards, so that what a later cell links against (an earlier cell's function or table)
+  // is always above the later cell's own lowest section, the base its 32-bit offsets are counted from: an offset never
+  // comes out negative.
   std::uint8_t* take(std::size_t bytes, std::size_t align, bool code) {
     const int which = code ? 0 : 1;
     if (base == nullptr) return nullptr;
     std::uint8_t* region = base + (code ? 0 : half);
-    used[which] = (used[which] + align - 1) & ~(align - 1);
-    if (used[which] + bytes > half) return nullptr;
-    std::uint8_t* at = region + used[which];
+    if (used[which] + bytes + align > half) return nullptr;
     used[which] += bytes;
+    std::uint8_t* top = region + half;
+    std::uint8_t* at = reinterpret_cast<std::uint8_t*>((reinterpret_cast<std::uintptr_t>(top - used[which])) & ~(std::uintptr_t(align) - 1));
+    used[which] = static_cast<std::size_t>(top - at);
     if (used[which] > committed[which]) {
-      const std::size_t want = (used[which] + 0xFFFF) & ~std::size_t(0xFFFF);
-      VirtualAlloc(region + committed[which], want - committed[which], MEM_COMMIT, PAGE_EXECUTE_READWRITE);
-      committed[which] = want;
+      const std::size_t want = (used[which] + 0xFFFFF) & ~std::size_t(0xFFFFF);
+      const std::size_t more = (want > half ? half : want) - committed[which];
+      VirtualAlloc(top - (committed[which] + more), more, MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+      committed[which] += more;
     }
     return at;
   }
