@@ -18,7 +18,6 @@ resource = subprocess.run([compiler, "-print-resource-dir"], capture_output=True
 flags = ["-std=c++20", "-fms-runtime-lib=dll", "-fno-threadsafe-statics", "-w", "-D_CRT_SECURE_NO_WARNINGS", "-resource-dir", resource]
 env = dict(os.environ)
 env["PATH"] = os.path.join(prefix, "bin") + os.pathsep + env["PATH"]
-env["PLUSS_ENGINE_TRACE"] = "1"
 head = "".join("%lib " + x + "\n" for x in runtime_libraries())
 PRELUDE = '#include <iostream>\n#include <stdexcept>\n#include <string>\nint kept = 5;\nstruct Own { int n; };\n'
 failures = []
@@ -31,9 +30,9 @@ def check(name, ok, text=""):
         print(text[-1500:])
 
 
-def run(cells, event=None, timeout=300):
+def run(cells, event=None, timeout=300, trace=False):
     process = subprocess.Popen([engine] + flags, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                               env=dict(env, **({"PLUSS_STOP_EVENT": event} if event else {})))
+                               env=dict(env, **({"PLUSS_STOP_EVENT": event} if event else {}), **({"PLUSS_ENGINE_TRACE": "1"} if trace else {})))
     return process, head + PRELUDE + "\n".join(cells) + "\n%quit\n"
 
 
@@ -52,7 +51,7 @@ for cell in CELLS:  # each alone, so a crash names its cell
     print("alone:", cell[:60], "->", hex(alone.returncode & 0xFFFFFFFF), out.decode(errors="replace").strip(), err.decode(errors="replace")[-300:])
 
 for pair in ((2, 3), (3, 3), (0, 0), (2, 2), (0, 3), (1, 1), (3, 4)):  # two cells in a row
-    two, text = run([CELLS[pair[0]], CELLS[pair[1]]])
+    two, text = run([CELLS[pair[0]], CELLS[pair[1]]], trace=True)
     out, err = two.communicate(text.encode(), timeout=300)
     err = err.decode(errors="replace")
     crash = [l for l in err.splitlines() if l.startswith("crash:")]
