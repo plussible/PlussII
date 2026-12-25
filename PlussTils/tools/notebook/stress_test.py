@@ -99,33 +99,33 @@ def main():
             wrong += 1
     check("a function and a type defined again each round", wrong == 0, "%d wrong" % wrong)
 
-    section("let and out.format() in bulk")
+    section("let and out.format() in bulk (let binds Pluss types)")
     wrong = 0
     for k in range(args.rounds):
         a, b = k, k * 3 + 1
-        r = run("let lo, hi = %d, %d;\nlet gap = hi - lo;\nstd::cout << out.format(\"{lo}..{hi} gap {gap:>5}\") << std::endl;" % (a, b), label="let + format")
+        r = run("let lo, hi = pluss::make_series({%d.0}), pluss::make_series({%d.0});\nlet gap = hi - lo;\n"
+                "std::cout << out.format(\"{lo.item<double>()}..{hi.item<double>()} gap {(long)gap.item<double>():>5}\") << std::endl;" % (a, b), label="let + format")
         want = "%d..%d gap %5d" % (a, b, b - a)
         if r["error"] or r["text"].strip() != want:
             wrong += 1
             if wrong <= 3:
                 check("let/format round %d" % k, False, (want, r))
     check("let binds several values and format reads them, every round", wrong == 0, "%d wrong" % wrong)
-    r = run("let spread(const std::vector<double>& v) {\n  double lo = v[0], hi = v[0], sum = 0;\n"
-            "  for (double x : v) { lo = std::min(lo, x); hi = std::max(hi, x); sum += x; }\n  return lo, hi, sum / v.size();\n}\n"
-            "let mn, mx, avg = spread({4.0, 9.0, 2.0, 7.0});\n"
-            "std::cout << out.format(\"{mn} {mx} {avg:.2f}\") << std::endl;")
+    r = run("let spread(const let& values) {\n  return values.min(), values.max(), values.mean();\n}\n"
+            "let vals = pluss::make_series({4.0, 9.0, 2.0, 7.0});\nlet mn, mx, avg = spread(vals);\n"
+            "std::cout << out.format(\"{mn.item<double>()} {mx.item<double>()} {avg.item<double>():.2f}\") << std::endl;")
     check("a let function returns several values", r["text"].strip() == "2 9 5.50", r)
     r = run("double total2 = 8.0; int count2 = 3; int width = 9, precision = 2;\n"
             "std::cout << out.format(\"{total2=}\") << \"|\" << out.format(\"mean {total2 / count2:{width}.{precision}f}\") << \"|\""
             " << out.format(\"{count2 > 2 ? \\\"many\\\" : \\\"few\\\"}\") << \"|\" << out.format(\"{{literal}} {count2}\") << std::endl;")
-    check("format: name=, nested width, a condition, literal braces", r["text"].strip() == "total2=8|     2.67|many|{literal} 3", r)
-    r = run("let a1, _, c1 = std::make_tuple(1, 2, 3);\nstd::cout << a1 << c1 << std::endl;")
-    check("an underscore drops a result", r["text"].strip() == "13", r)
+    check("format: name=, nested width, a condition, literal braces", r["text"].strip() == "total2=8|mean      2.67|many|{literal} 3", r)
+    r = run("let first, _ = pluss::make_series({4.0}), pluss::make_series({5.0});\nstd::cout << first.sum().item<double>() << std::endl;")
+    check("an underscore drops a result", r["text"].strip() == "4", r)
     r = run("std::string long_text(5000, 'q');\nstd::cout << out.format(\"{long_text.size()} chars, first {long_text[0]}\") << std::endl;")
     check("format with a call and an index inside the braces", r["text"].strip() == "5000 chars, first q", r)
     r = run("let broken = ;")
     check("a bad let line is an error, not a hang", r["error"] is not None, r)
-    r = run("std::cout << out.format(\"{lo} and {hi}\") << std::endl;")
+    r = run("std::cout << out.format(\"{lo.item<double>()} and {hi.item<double>()}\") << std::endl;")
     check("the session still reads names after that error", r["text"].strip() == "%d and %d" % (args.rounds - 1, (args.rounds - 1) * 3 + 1), r)
 
     section("errors keep the session")

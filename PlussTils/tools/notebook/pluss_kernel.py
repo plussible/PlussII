@@ -293,7 +293,7 @@ def rename_identifier(code, base, new):
 
 
 TYPE_DEFINITION = re.compile(r"\b(?:struct|class|union|enum(?:\s+class|\s+struct)?)\s+(\w+)\s*(?:final\s*)?(?::[^;{]*)?\{")
-VERSION = re.compile(r"(\w+?)__v\d+\b")
+VERSION = re.compile(r"(?<=\w)__v\d+\b")  # a lookbehind, not a lazy group: a long word is read once, not once per start
 # A cell run again defines its names again; that is renamed and retried. A name that clashes with a library's (a variable
 # called `nan` beside the C library's nan()) is "a different kind of symbol": that is the user's error to see, not a rerun.
 REDEFINED = re.compile(r"redefinition of '(\w+)'(?! as different kind of symbol)")
@@ -358,7 +358,7 @@ def format_compile_error(report, code, sent, undef_lines, number):
     sections, first_message = [], ""
     for block in blocks:
         head = block["head"]
-        kind, message = head.group("kind"), VERSION.sub(r"\1", head.group("message"))
+        kind, message = head.group("kind"), VERSION.sub("", head.group("message"))
         if kind != "note" and not first_message and kind != "warning":
             first_message = message
         place = locate(int(head.group("line")), int(head.group("column"))) if head.group("file") == "cell" else None
@@ -1347,7 +1347,7 @@ class PlussKernel(Kernel):
         """What the user reads: the renaming suffix removed and the include chain of the compiler's report dropped."""
         lines = [l for l in text.split("\n") if not l.startswith("In file included from") and not l.startswith("<<< inputs >>>")
                  and "included multiple times" not in l]
-        return VERSION.sub(r"\1", "\n".join(lines))
+        return VERSION.sub("", "\n".join(lines))
 
     def _pluss_tool(self):
         prefix = os.environ.get("PLUSS_PREFIX", "")
@@ -1416,7 +1416,7 @@ class PlussKernel(Kernel):
             # again) is renamed and checked again; only code that compiles goes to the engine.
             problems = (self._completer.check(self._ran, guarded, extra=self._user_flags())
                         if self._completer is not None else "")
-            names = {VERSION.sub(r"\1", name) for name in REDEFINED.findall(problems)}
+            names = {VERSION.sub("", name) for name in REDEFINED.findall(problems)}
             self._log("check", "names=%r problems=%r source=%r" % (sorted(names), problems[:600], source[:300]))
             others = [line for line in problems.split("\n") if "error:" in line and not REDEFINED.search(line)]
             # An error beside a name that is defined again may only be a result of it (a variable of the old type the cell
@@ -1427,7 +1427,7 @@ class PlussKernel(Kernel):
             if not names:
                 self._inflight = guarded  # what the engine is running, should the user stop it
                 out, err = self._run_text(guarded)
-                names = {VERSION.sub(r"\1", name) for name in REDEFINED.findall(err)}
+                names = {VERSION.sub("", name) for name in REDEFINED.findall(err)}
                 if not names:
                     if "error:" not in err:
                         self._ran.append(guarded)
@@ -1448,7 +1448,7 @@ class PlussKernel(Kernel):
         self._cell_info = (code, source, len(macros) if "#include" in code and macros else 0)
         if "error:" not in err:
             self._macros = macros
-            self._types.update(VERSION.sub(r"\1", name) for name in TYPE_DEFINITION.findall(text))
+            self._types.update(VERSION.sub("", name) for name in TYPE_DEFINITION.findall(text))
         if "error:" not in err:
             for header in getattr(self, "_pending_headers", []):
                 self._user_headers[header] = self._read(header)
