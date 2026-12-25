@@ -7,7 +7,9 @@
 #include "CodeM/core/Errors.h"
 #include "pluss/codem/series_factory.h"
 #include "pluss/subsp/math/linalg.h"
+#include "pluss/subsp/stats/diagnostics.h"
 #include "pluss/subsp/stats/distr.h"
+#include "pluss/subsp/stats/inference/hypothesis_testing.h"
 #include "pluss/subsp/stats/tails.h"
 
 #include <algorithm>
@@ -304,7 +306,24 @@ OLSFitResult ols_fit(const Series& y, const Series& x, const OLSOptions& options
   }
 
   const Series xtx_pinv = pinv_x.matmul(pinv_x.transpose(0, 1));
-  const Series cov = xtx_pinv.mul(mse);
+  Series cov = xtx_pinv.mul(mse);
+  if (options.covariance != OLSCovarianceType::Nonrobust) {
+    // Sandwich estimator: bread (X'X)^-1 on both sides of a meat built from each row's squared residual. With case weights the rows are
+    // the scaled rows Xs and the residuals are the weighted residuals, the same quantities the least-squares step minimised.
+    const Series leverage = Xs.matmul(xtx_pinv).mul(Xs).sum(1, false);   // [n]: the diagonal of the hat matrix
+    const Series e = resid_w.reshape({n});
+    Series factor = pluss::series::ones({n}, out_cfg);
+    if (options.covariance == OLSCovarianceType::HC1) {
+      PLUSS_CHECK(n > rank, std::string(op) + ": the HC1 correction needs more rows than parameters");
+      factor = factor.mul(static_cast<double>(n) / static_cast<double>(n - rank));
+    } else if (options.covariance == OLSCovarianceType::HC2 || options.covariance == OLSCovarianceType::HC3) {
+      const Series room = leverage.mul(-1.0).add(1.0).clamp_min(kEps);   // a row of leverage 1 is held at a small positive room
+      factor = options.covariance == OLSCovarianceType::HC2 ? room.reciprocal() : room.mul(room).reciprocal();
+    }
+    const Series scaled = Xs.mul(e.mul(e).mul(factor).sqrt().reshape({n, 1}));
+    const Series meat = scaled.transpose(0, 1).matmul(scaled);
+    cov = xtx_pinv.matmul(meat).matmul(xtx_pinv);
+  }
   const Series coef = beta_col.reshape({k});
   const Series std_err = cov.diagonal().reshape({k}).maximum(0.0).sqrt();
 
@@ -334,63 +353,17 @@ OLSFitResult ols_fit(const Series& y, const Series& x, const OLSOptions& options
   const Series resid_vec = resid_col.reshape({n});  // reported: y minus the fitted value, in the units of y
   const Series resid_diag = resid_w.reshape({n});  // the diagnostics below use the weighted residuals
 
-  double durbin_watson = std::numeric_limits<double>::quiet_NaN();
-  if (n > 1 && sse > kEps) {
-    const Series idx0 = pluss::series::arange(0, n - 1, 1, ScalarType::Int64).to(out_cfg.platform, ScalarType::Int64);
-    const Series idx1 = pluss::series::arange(1, n, 1, ScalarType::Int64).to(out_cfg.platform, ScalarType::Int64);
-    const Series d = resid_diag.take(idx1).sub(resid_diag.take(idx0));
-    durbin_watson = scalar_(d.mul(d).sum()) / sse;
-  }
-
-  const Series resid_center = resid_diag.sub(resid_diag.mean());
-  const double m2 = scalar_(resid_center.mul(resid_center).mean());
-  const double m3 = scalar_(resid_center.mul(resid_center).mul(resid_center).mean());
-  const double m4 = scalar_(resid_center.mul(resid_center).mul(resid_center).mul(resid_center).mean());
-
-  double skew = 0.0;
-  double kurt = 3.0;
-  double jb = std::numeric_limits<double>::quiet_NaN();
-  double jb_p = std::numeric_limits<double>::quiet_NaN();
-  if (m2 > kEps) {
-    skew = m3 / std::pow(m2, 1.5);
-    kurt = m4 / (m2 * m2);
-    const double n_d = static_cast<double>(n);
-    jb = n_d * (skew * skew + 0.25 * (kurt - 3.0) * (kurt - 3.0)) / 6.0;
-    jb_p = clamp01_(pluss::subsp::stats::tails::chi2_sf(jb, 2.0));
-  }
-
-  // D'Agostino-Pearson omnibus test: K2 = Z(skewness)^2 + Z(kurtosis)^2, chi-squared with 2 degrees of freedom, using the
-  // transformations of D'Agostino (1970) and Anscombe & Glynn (1983). Defined for n >= 8.
-  double omnibus = std::numeric_limits<double>::quiet_NaN();
-  double omnibus_p = std::numeric_limits<double>::quiet_NaN();
-  if (m2 > kEps && n >= 8) {
-    const double nd = static_cast<double>(n);
-    const double y_s = skew * std::sqrt(((nd + 1.0) * (nd + 3.0)) / (6.0 * (nd - 2.0)));
-    const double beta2 = 3.0 * (nd * nd + 27.0 * nd - 70.0) * (nd + 1.0) * (nd + 3.0) / ((nd - 2.0) * (nd + 5.0) * (nd + 7.0) * (nd + 9.0));
-    const double w2 = -1.0 + std::sqrt(2.0 * (beta2 - 1.0));
-    const double delta = 1.0 / std::sqrt(0.5 * std::log(w2));
-    const double alpha_s = std::sqrt(2.0 / (w2 - 1.0));
-    const double ys = (y_s == 0.0) ? 1.0 : y_s;
-    const double z_skew = delta * std::log(ys / alpha_s + std::sqrt((ys / alpha_s) * (ys / alpha_s) + 1.0));
-
-    const double expected = 3.0 * (nd - 1.0) / (nd + 1.0);
-    const double var_b2 = 24.0 * nd * (nd - 2.0) * (nd - 3.0) / ((nd + 1.0) * (nd + 1.0) * (nd + 3.0) * (nd + 5.0));
-    const double xk = (kurt - expected) / std::sqrt(var_b2);
-    const double sqrt_beta1 = 6.0 * (nd * nd - 5.0 * nd + 2.0) / ((nd + 7.0) * (nd + 9.0)) *
-                              std::sqrt(6.0 * (nd + 3.0) * (nd + 5.0) / (nd * (nd - 2.0) * (nd - 3.0)));
-    const double a_k = 6.0 + 8.0 / sqrt_beta1 * (2.0 / sqrt_beta1 + std::sqrt(1.0 + 4.0 / (sqrt_beta1 * sqrt_beta1)));
-    const double term1 = 1.0 - 2.0 / (9.0 * a_k);
-    const double denom = 1.0 + xk * std::sqrt(2.0 / (a_k - 4.0));
-    double z_kurt = std::numeric_limits<double>::quiet_NaN();
-    if (denom != 0.0) {
-      const double term2 = (denom > 0.0 ? 1.0 : -1.0) * std::cbrt((1.0 - 2.0 / a_k) / std::abs(denom));
-      z_kurt = (term1 - term2) / std::sqrt(2.0 / (9.0 * a_k));
-    }
-    omnibus = z_skew * z_skew + z_kurt * z_kurt;
-    if (std::isfinite(omnibus)) {
-      omnibus_p = clamp01_(pluss::subsp::stats::tails::chi2_sf(omnibus, 2.0));
-    }
-  }
+  // Residual diagnostics come from the shared modules, on the weighted residuals.
+  const double durbin_watson = pluss::subsp::stats::diagnostics::durbin_watson(resid_diag);
+  pluss::subsp::stats::inference::hypothesis::NormalTestResult normality;  // fewer than three residuals have no skewness to test
+  normality.skewness = normality.kurtosis = normality.stat = normality.pvalue = normality.jarque_bera = normality.jarque_bera_pvalue = std::numeric_limits<double>::quiet_NaN();
+  if (n >= 3) normality = pluss::subsp::stats::inference::hypothesis::normaltest(resid_diag);
+  const double skew = std::isnan(normality.skewness) ? 0.0 : normality.skewness;
+  const double kurt = std::isnan(normality.kurtosis) ? 3.0 : normality.kurtosis;
+  const double jb = normality.jarque_bera;
+  const double jb_p = normality.jarque_bera_pvalue;
+  const double omnibus = normality.stat;
+  const double omnibus_p = normality.pvalue;
 
   const double cond_no = (smin > kEps) ? (smax / smin) : std::numeric_limits<double>::infinity();
   const double smallest_eig = smin * smin;

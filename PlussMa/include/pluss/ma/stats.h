@@ -1,6 +1,8 @@
 #pragma once
 
+#include "pluss/ma/stats/classification.h"
 #include "pluss/ma/stats/core.h"
+#include "pluss/ma/stats/diagnostics.h"
 #include "pluss/ma/stats/distributions.h"
 #include "pluss/ma/stats/inference.h"
 #include "pluss/ma/stats/regression.h"
@@ -15,6 +17,8 @@ namespace stats = ::pluss::subsp::stats;
 namespace distr = ::pluss::subsp::stats::distr;
 namespace inf = ::pluss::subsp::stats::inference;
 namespace hyp = ::pluss::subsp::stats::inference::hypothesis;
+namespace interval = ::pluss::subsp::stats::inference::interval;
+namespace classification = ::pluss::subsp::stats::classification;
 namespace regression = ::pluss::subsp::stats::regression;
 namespace reg = ::pluss::subsp::stats::regression;
 namespace rng = ::pluss::subsp::stats::rng;

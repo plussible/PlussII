@@ -165,6 +165,66 @@ struct ChiIndepResult : TestDecision {
   pluss::codem::Series expected = pluss::series::undefined(); // [r,c]
 };
 
+
+struct BinomTestOptions {
+  double alpha = 0.05;
+  double null_proportion = 0.5;  // the probability of a success under the null hypothesis
+  Tail tail = Tail::Both;        // Right: the true probability is above the null; Left: below
+};
+
+// The share of successes with its Wilson score interval at confidence 1 - alpha, and the exact test of the null proportion.
+struct BinomTestResult : TestDecision {
+  double estimate = 0.0;
+  double lower = 0.0;
+  double upper = 0.0;
+};
+
+struct FisherOptions {
+  double alpha = 0.05;
+  Tail tail = Tail::Both;  // Right: the odds ratio is above 1 (the first cell is larger than independence gives)
+};
+
+struct FisherResult : TestDecision {
+  double odds_ratio = 0.0;  // a * d / (b * c) of the table, infinite when b * c is 0
+};
+
+struct SymmetryOptions {
+  double alpha = 0.05;
+  // A continuity correction of one for the two-by-two case (McNemar). With equal off-diagonal counts the statistic is 0 either way.
+  bool correction = true;
+};
+
+// Whether the counts above the diagonal of a square table match those below it: McNemar for two categories, Bowker for more.
+struct SymmetryResult : TestDecision {
+  double dof = 0.0;
+};
+
+struct KappaOptions {
+  double alpha = 0.05;
+  enum class Weights : std::uint8_t { None = 0, Linear = 1, Quadratic = 2 } weights = Weights::None;
+};
+
+struct KappaResult {
+  double kappa = 0.0;
+  double std_error = 0.0;       // large-sample standard error under the observed table (unweighted kappa only, else NaN)
+  double null_std_error = 0.0;  // standard error when the raters agree only by chance (unweighted kappa only, else NaN)
+  double z = 0.0;               // kappa / null_std_error
+  double pvalue = 1.0;          // two-sided, from z
+  double lower = 0.0;           // kappa -/+ z(1 - alpha / 2) * std_error
+  double upper = 0.0;
+  double observed_agreement = 0.0;
+  double chance_agreement = 0.0;
+};
+
+// D'Agostino-Pearson omnibus test and the Jarque-Bera test of normality, from the skewness and kurtosis of the sample.
+struct NormalTestResult : TestDecision {  // stat and pvalue are the omnibus test's
+  double skewness = 0.0;
+  double kurtosis = 3.0;
+  double jarque_bera = 0.0;
+  double jarque_bera_pvalue = 1.0;
+  std::int64_t effective_n = 0;
+};
+
 using ArchLmOptions = ::pluss::subsp::stats::ts::ArchLmOptions;
 using ArchLmResult = ::pluss::subsp::stats::ts::ArchLmResult;
 
@@ -286,5 +346,20 @@ CODEM_API ChiGofResult chisq_gof(const pluss::codem::Series& observed,
 CODEM_API ChiIndepResult chisq_indep(const pluss::codem::Series& contingency,
                                      double alpha = 0.05,
                                      pluss::codem::Config cfg = {});
+
+// Exact test that the probability of a success is `null_proportion`, from `successes` out of `trials`.
+CODEM_API BinomTestResult binomtest(double successes, double trials, const BinomTestOptions& options = {});
+
+// Fisher's exact test of a two-by-two table [[a, b], [c, d]] of counts.
+CODEM_API FisherResult fisher_exact(double a, double b, double c, double d, const FisherOptions& options = {});
+
+// Test of symmetry of a square [k, k] table of counts.
+CODEM_API SymmetryResult symmetry_test(const pluss::codem::Series& table, const SymmetryOptions& options = {}, pluss::codem::Config cfg = {});
+
+// Cohen's kappa of a square [k, k] table of counts (rows: first rater, columns: second rater), with its standard errors.
+CODEM_API KappaResult cohen_kappa(const pluss::codem::Series& table, const KappaOptions& options = {}, pluss::codem::Config cfg = {});
+
+CODEM_API NormalTestResult normaltest(const pluss::codem::Series& x, double alpha = 0.05, pluss::codem::Config cfg = {});
+
 
 } // namespace pluss::subsp::stats::inference::hypothesis

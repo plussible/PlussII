@@ -118,6 +118,46 @@ inline double beta_i(double a, double b, double x) {
 // P(X > x) for chi-squared with `dof` degrees of freedom.
 inline double chi2_sf(double x, double dof) { return gamma_q(0.5 * dof, 0.5 * x); }
 
+// The z with P(Z > z) = q for a standard normal Z, 0 < q < 1: the inverse of normal_sf, found by bisection on the complementary error
+// function until the interval cannot shrink in double precision, so it stays accurate for the smallest q that normal_sf can tell apart.
+inline double normal_isf(double q) {
+  if (!(q > 0.0 && q < 1.0)) {
+    return std::numeric_limits<double>::quiet_NaN();
+  }
+  double lo = -40.0, hi = 40.0;
+  for (int i = 0; i < 200 && lo < hi; ++i) {
+    const double mid = 0.5 * (lo + hi);
+    if (mid == lo || mid == hi) {
+      break;
+    }
+    (normal_sf(mid) > q ? lo : hi) = mid;
+  }
+  return 0.5 * (lo + hi);
+}
+
+// P(X >= k) for a binomial(n, p): the regularised incomplete beta I_p(k, n - k + 1), exact for every k, with no loss of accuracy far
+// in the tail (Abramowitz and Stegun 26.5.24).
+inline double binomial_sf(double k, double n, double p) {
+  if (k <= 0.0) {
+    return 1.0;
+  }
+  if (k > n) {
+    return 0.0;
+  }
+  return beta_i(k, n - k + 1.0, p);
+}
+
+// P(X >= hits) for a hypergeometric X: `drawn` items taken without replacement from `total`, of which `marked` are marked. It is the
+// sum of the probability mass terms from `hits` up, each computed in logs, so no term is formed as a difference of large numbers.
+inline double hypergeometric_sf(double hits, double total, double marked, double drawn) {
+  const auto log_choose = [](double a, double b) { return std::lgamma(a + 1.0) - std::lgamma(b + 1.0) - std::lgamma(a - b + 1.0); };
+  double sum = 0.0;
+  for (double i = std::max(hits, drawn - (total - marked)); i <= std::min(marked, drawn); i += 1.0) {
+    sum += std::exp(log_choose(marked, i) + log_choose(total - marked, drawn - i) - log_choose(total, drawn));
+  }
+  return std::min(1.0, sum);
+}
+
 // P(|T| > |t|) for Student's t with `dof` degrees of freedom (the two-sided p-value).
 inline double student_t_two_sided(double t, double dof) {
   if (std::isnan(t)) {

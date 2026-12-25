@@ -1,6 +1,7 @@
 #pragma once
 
 #include "pluss/codem/codem.h"
+#include "pluss/subsp/stats/diagnostics.h"
 
 #include <cstdint>
 #include <ostream>
@@ -11,6 +12,10 @@ namespace pluss::subsp::stats::regression {
 
 enum class OLSCovarianceType : std::uint8_t {
   Nonrobust = 0,
+  HC0 = 1,   // heteroskedasticity-robust sandwich, squared residuals as they are
+  HC1 = 2,   // HC0 times n / (n - rank), the small-sample correction
+  HC2 = 3,   // squared residuals divided by 1 - h, h the leverage of the row
+  HC3 = 4,   // squared residuals divided by (1 - h) squared; the most cautious for small samples
 };
 
 struct OLSOptions {
@@ -223,6 +228,59 @@ struct CODEM_API PolyFitResult {
   std::vector<std::string> base_predictor_names{};
 };
 
+
+struct OLSReportOptions {
+  std::int64_t lags = 1;          // lags of the Breusch-Godfrey test
+  std::int64_t ljung_lags = 10;   // lags of the Ljung-Box test of the residuals
+  std::int64_t reset_power = 3;   // highest power of the fitted values in the RESET test
+};
+
+// What ols_report finds beyond the summary. Per-row Series have one value per row that the fit used (rows dropped for missing values or
+// zero weight are not in them), in the order of the input.
+struct OLSReport {
+  pluss::codem::Series leverage = pluss::series::undefined();
+  pluss::codem::Series standardized_residuals = pluss::series::undefined();
+  pluss::codem::Series studentized_residuals = pluss::series::undefined();
+  pluss::codem::Series cooks_distance = pluss::series::undefined();
+  pluss::codem::Series dffits = pluss::series::undefined();
+  pluss::codem::Series mean_lower = pluss::series::undefined();      // confidence interval of the fitted mean of each row
+  pluss::codem::Series mean_upper = pluss::series::undefined();
+  pluss::codem::Series predict_lower = pluss::series::undefined();   // prediction interval of a new response at the row's predictors
+  pluss::codem::Series predict_upper = pluss::series::undefined();
+  pluss::codem::Series vif = pluss::series::undefined();                       // [k] variance inflation factor of each coefficient
+  pluss::codem::Series standardized_coefficients = pluss::series::undefined(); // [k] change in sd of y per sd of the predictor; NaN for the constant
+  pluss::subsp::stats::diagnostics::TestResult breusch_pagan{};
+  pluss::subsp::stats::diagnostics::TestResult white{};
+  pluss::subsp::stats::diagnostics::TestResult reset{};
+  pluss::subsp::stats::diagnostics::TestResult breusch_godfrey{};
+  pluss::subsp::stats::diagnostics::TestResult ljung_box{};
+  double press = 0.0;               // sum of the squared leave-one-out residuals
+  double predicted_rsquared = 0.0;  // 1 - press / sst
+  double max_cooks_distance = 0.0;
+  std::int64_t nobs = 0;
+  std::vector<std::string> coefficient_names{};
+};
+
+struct GLMReport {
+  pluss::codem::Series pearson_residuals = pluss::series::undefined();
+  pluss::codem::Series deviance_residuals = pluss::series::undefined();
+  pluss::codem::Series leverage = pluss::series::undefined();
+  pluss::codem::Series standardized_residuals = pluss::series::undefined();  // Pearson residual / sqrt(dispersion * (1 - leverage))
+  pluss::codem::Series cooks_distance = pluss::series::undefined();
+  pluss::codem::Series wald_chi2 = pluss::series::undefined();                // [k] squared z of each coefficient
+  pluss::codem::Series wald_p_values = pluss::series::undefined();           // [k]
+  pluss::codem::Series vif = pluss::series::undefined();                      // [k]
+  pluss::subsp::stats::diagnostics::TestResult likelihood_ratio{};  // the model against the model with only a constant
+  pluss::subsp::stats::diagnostics::TestResult pearson_fit{};       // Pearson chi-square against chi-square on the residual degrees of freedom
+  pluss::subsp::stats::diagnostics::TestResult deviance_fit{};      // deviance against chi-square on the residual degrees of freedom
+  pluss::subsp::stats::diagnostics::TestResult overdispersion{};    // Poisson: Cameron-Trivedi; binomial: Pearson chi-square, upper tail
+  double pearson_chi2 = 0.0;
+  double dispersion_ratio = 0.0;  // Pearson chi-square / residual degrees of freedom
+  double max_cooks_distance = 0.0;
+  std::int64_t nobs = 0;
+  std::vector<std::string> coefficient_names{};
+};
+
 CODEM_API OLSFitResult ols_fit(const pluss::codem::Series& y,
                                const pluss::codem::Series& x,
                                const OLSOptions& options = {},
@@ -252,6 +310,22 @@ CODEM_API pluss::codem::Series glm_predict(const GLMFitResult& fit,
                                            const pluss::codem::Series& offset,
                                            GLMPredictionType type = GLMPredictionType::Mean,
                                            pluss::codem::Config cfg = {});
+
+
+// Diagnostics of a least-squares fit. Give the same y, x and options that made the fit.
+CODEM_API OLSReport ols_report(const OLSFitResult& fit,
+                               const pluss::codem::Series& y,
+                               const pluss::codem::Series& x,
+                               const OLSOptions& options = {},
+                               const OLSReportOptions& report_options = {},
+                               pluss::codem::Config cfg = {});
+
+// Diagnostics of a generalised linear fit. Give the same y, x and options that made the fit.
+CODEM_API GLMReport glm_report(const GLMFitResult& fit,
+                               const pluss::codem::Series& y,
+                               const pluss::codem::Series& x,
+                               const GLMOptions& options = {},
+                               pluss::codem::Config cfg = {});
 
 CODEM_API std::string glm_summary(const GLMFitResult& fit);
 

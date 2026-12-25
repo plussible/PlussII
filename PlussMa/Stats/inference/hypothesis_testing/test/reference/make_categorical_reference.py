@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Writes ../categorical_reference_test.cpp: tests of counts and the normality tests against SciPy and statsmodels.
+
+The test it writes has no dependency on those packages; they are needed only to run this script again:  python3 make_categorical_reference.py
+"""
+from pathlib import Path
+
+import numpy as np
+from scipy import stats
+from statsmodels.stats.contingency_tables import SquareTable, mcnemar
+from statsmodels.stats.inter_rater import cohens_kappa
+from statsmodels.stats.proportion import proportion_confint
+
+OUT = Path(__file__).resolve().parent.parent / "categorical_reference_test.cpp"
+TAILS = [("Both", "two-sided"), ("Right", "greater"), ("Left", "less")]
+lines = []
+
+
+def num(name, expr, ref, tol="1e-9"):
+    lines.append(f'  expect_num("{name}", {expr}, {float(ref)!r}, {tol});')
+
+
+for k, n, p0 in [(7, 20, 0.5), (0, 12, 0.3), (12, 12, 0.9), (55, 200, 0.2), (3, 40, 0.1)]:
+    for tail, alt in TAILS:
+        r = stats.binomtest(k, n, p0, alternative=alt)
+        num(f"binomtest {k}/{n} p0={p0} {alt}", f"h::binomtest({k}, {n}, opt({p0}, h::Tail::{tail})).pvalue", r.pvalue)
+    ci = proportion_confint(k, n, alpha=0.05, method="wilson")
+    num(f"wilson lower {k}/{n}", f"i::wilson({k}, {n}, 0.95).lower", ci[0])
+    num(f"wilson upper {k}/{n}", f"i::wilson({k}, {n}, 0.95).upper", ci[1])
+ci = proportion_confint(30, 90, alpha=0.01, method="wilson")
+num("wilson lower 99%", "i::wilson(30, 90, 0.99).lower", ci[0]); num("wilson upper 99%", "i::wilson(30, 90, 0.99).upper", ci[1])
+
+for a, b, c, d in [(8, 2, 1, 5), (1, 9, 11, 3), (0, 5, 6, 4), (20, 15, 12, 30), (3, 0, 2, 7)]:
+    for tail, alt in TAILS:
+        r = stats.fisher_exact([[a, b], [c, d]], alternative=alt)
+        num(f"fisher {a},{b},{c},{d} {alt}", f"h::fisher_exact({a}, {b}, {c}, {d}, fopt(h::Tail::{tail})).pvalue", r.pvalue)
+    num(f"fisher odds ratio {a},{b},{c},{d}", f"h::fisher_exact({a}, {b}, {c}, {d}).odds_ratio", stats.fisher_exact([[a, b], [c, d]]).statistic if b * c else 1e300) if b * c else None
+
+for t in ([[10, 7], [2, 12]], [[30, 5], [5, 20]], [[9, 4], [11, 3]]):
+    for corr in (True, False):
+        m = mcnemar(np.array(t), exact=False, correction=corr)
+        equal = t[0][1] == t[1][0]
+        # With equal counts above and below the diagonal the correction is not applied (the convention of R's mcnemar.test); statsmodels would give 0.1 here.
+        ref_stat, ref_p = (0.0, 1.0) if (corr and equal) else (m.statistic, m.pvalue)
+        flag = "true" if corr else "false"
+        num(f"mcnemar {t} correction={flag} statistic", f"h::symmetry_test(mat({{{', '.join(str(float(x)) for r in t for x in r)}}}, 2), sopt({flag})).stat", ref_stat)
+        num(f"mcnemar {t} correction={flag} p", f"h::symmetry_test(mat({{{', '.join(str(float(x)) for r in t for x in r)}}}, 2), sopt({flag})).pvalue", ref_p)
+for t in ([[20, 5, 2], [4, 25, 6], [1, 7, 30]], [[12, 3, 8, 1], [6, 15, 2, 9], [2, 7, 20, 4], [5, 1, 6, 18]]):
+    k = len(t); flat = ", ".join(str(float(x)) for r in t for x in r)
+    s = SquareTable(np.array(t)).symmetry()
+    num(f"bowker {k}x{k} statistic", f"h::symmetry_test(mat({{{flat}}}, {k})).stat", s.statistic)
+    num(f"bowker {k}x{k} df", f"h::symmetry_test(mat({{{flat}}}, {k})).dof", s.df)
+    num(f"bowker {k}x{k} p", f"h::symmetry_test(mat({{{flat}}}, {k})).pvalue", s.pvalue)
+    for wt, name in ((None, "None"), ("linear", "Linear"), ("quadratic", "Quadratic")):
+        r = cohens_kappa(np.array(t), wt=wt)
+        call = f"h::cohen_kappa(mat({{{flat}}}, {k}), kopt(h::KappaOptions::Weights::{name}))"
+        num(f"kappa {k}x{k} {name}", f"{call}.kappa", r.kappa)
+        if wt is None:
+            num(f"kappa {k}x{k} std error", f"{call}.std_error", r.std_kappa)
+            num(f"kappa {k}x{k} null std error", f"{call}.null_std_error", r.std_kappa0)
+            num(f"kappa {k}x{k} z", f"{call}.z", r.z_value)
+            num(f"kappa {k}x{k} p", f"{call}.pvalue", r.pvalue_two_sided)
+            num(f"kappa {k}x{k} lower", f"{call}.lower", r.kappa_low)
+            num(f"kappa {k}x{k} upper", f"{call}.upper", r.kappa_upp)
+
+rng = np.random.default_rng(4)
+for name, x in (("normal", rng.normal(size=60)), ("skewed", rng.exponential(size=45)), ("heavy tails", rng.standard_t(3, size=80))):
+    lit = ", ".join(repr(float(v)) for v in x)
+    nt = stats.normaltest(x); jb = stats.jarque_bera(x)
+    call = f"h::normaltest(vec({{{lit}}}))"
+    num(f"normaltest {name} omnibus", f"{call}.stat", nt.statistic, "1e-8"); num(f"normaltest {name} p", f"{call}.pvalue", nt.pvalue, "1e-8")
+    num(f"normaltest {name} jarque-bera", f"{call}.jarque_bera", jb.statistic, "1e-8"); num(f"normaltest {name} jarque-bera p", f"{call}.jarque_bera_pvalue", jb.pvalue, "1e-8")
+    num(f"normaltest {name} skewness", f"{call}.skewness", stats.skew(x), "1e-8"); num(f"normaltest {name} kurtosis", f"{call}.kurtosis", stats.kurtosis(x, fisher=False), "1e-8")
+
+HEADER = r'''// Generated by reference/make_categorical_reference.py: do not edit by hand.
+//
+// binomtest, fisher_exact, symmetry_test, cohen_kappa, normaltest and the Wilson interval against SciPy and statsmodels on fixed inputs.
+#include <pluss/ma.h>
+
+#include <cmath>
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace {
+using pluss::Series;
+namespace h = pluss::subsp::stats::inference::hypothesis;
+namespace i = pluss::subsp::stats::inference::interval;
+const auto cfg = pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCPU);
+Series vec(const std::vector<double>& d) { return pluss::make_series(d, {static_cast<std::int64_t>(d.size())}, cfg); }
+Series mat(const std::vector<double>& d, std::int64_t k) { return pluss::make_series(d, {k, k}, cfg); }
+h::BinomTestOptions opt(double p0, h::Tail tail) { h::BinomTestOptions o; o.null_proportion = p0; o.tail = tail; return o; }
+h::FisherOptions fopt(h::Tail tail) { h::FisherOptions o; o.tail = tail; return o; }
+h::SymmetryOptions sopt(bool correction) { h::SymmetryOptions o; o.correction = correction; return o; }
+h::KappaOptions kopt(h::KappaOptions::Weights w) { h::KappaOptions o; o.weights = w; return o; }
+
+int failures = 0;
+void expect_num(const std::string& what, double mine, double ref, double tol) {
+  const bool same = (std::isnan(mine) && std::isnan(ref)) || std::abs(mine - ref) <= tol * std::abs(ref) + 1e-14;
+  if (!same) { ++failures; std::cerr << "MISMATCH " << what << ": " << mine << " against " << ref << "\n"; }
+}
+}  // namespace
+
+int main() {
+  try {
+'''
+FOOTER = r'''  } catch (const std::exception& e) {
+    std::cerr << "error: " << e.what() << "\n";
+    return 1;
+  }
+  if (failures) { std::cerr << failures << " values differ\n"; return 1; }
+  std::cout << "categorical reference test passed\n";
+  return 0;
+}
+'''
+if __name__ == "__main__":
+    OUT.write_text(HEADER + "\n".join(l for l in lines if l) + "\n" + FOOTER)
+    print("wrote", OUT, len(lines), "comparisons")
