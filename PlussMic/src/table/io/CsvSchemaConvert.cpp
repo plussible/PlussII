@@ -412,9 +412,11 @@ bool is_na_token(std::string_view token, const pluss::loader::ReadCsvOptions& op
     return false;
   }
 
+  // The spellings a table export writes for "no value", matched as written: a label such as NONE or Null in a text column is a value.
   static const std::unordered_set<std::string> kDefaultNa{
-      "", "na", "n/a", "nan", "null", "none", "nat", "#n/a", "-nan", "-1.#ind", "1.#qnan"};
-  return kDefaultNa.find(tl) != kDefaultNa.end();
+      "", "#N/A", "#N/A N/A", "#NA", "-1.#IND", "-1.#QNAN", "-NaN", "-nan", "1.#IND", "1.#QNAN", "<NA>", "N/A", "NA", "NULL",
+      "NaN", "None", "NaT", "n/a", "nan", "null"};
+  return kDefaultNa.find(t) != kDefaultNa.end();
 }
 
 bool parse_bool_token(std::string_view token, const pluss::loader::ReadCsvOptions& options, bool& out) {

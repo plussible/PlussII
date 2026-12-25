@@ -11004,6 +11004,27 @@ Series Series::grouped_sum(const Series& group_ids, std::int64_t group_count) co
               "Series::grouped_sum: values must be bool, integral, or floating");
   const auto ids = grouped_ids_on_(group_ids, platform());
   const auto values = grouped_values_on_(*this, platform());
+  if (platform() == Platform::CPU && values.scalar_type() == ScalarType::Float64) {
+    // Each group's total keeps a running correction (Neumaier), so a sum of millions of cents stays exact to the cent.
+    const auto ids_flat = ids.contiguous();
+    const auto values_flat = values.contiguous();
+    const auto* id_data = reinterpret_cast<const std::int64_t*>(ids_flat.raw_data());
+    const auto* value_data = reinterpret_cast<const double*>(values_flat.raw_data());
+    std::vector<double> total(static_cast<std::size_t>(group_count), 0.0);
+    std::vector<double> lost(static_cast<std::size_t>(group_count), 0.0);
+    const auto count = values_flat.numel();
+    for (std::int64_t row = 0; row < count; ++row) {
+      const auto at = static_cast<std::size_t>(id_data[row]);
+      const double value = value_data[row];
+      const double next = total[at] + value;
+      lost[at] += std::abs(total[at]) >= std::abs(value) ? (total[at] - next) + value : (value - next) + total[at];
+      total[at] = next;
+    }
+    for (std::size_t g = 0; g < total.size(); ++g) total[g] += lost[g];
+    auto out = pluss::codem::factory::zeros({group_count}, ScalarType::Float64, Platform::CPU);
+    std::copy(total.begin(), total.end(), reinterpret_cast<double*>(out.raw_data()));
+    return out;
+  }
   return pluss::codem::factory::zeros({group_count}, values.scalar_type(), platform()).scatter_add(0, ids, values);
 }
 

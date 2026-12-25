@@ -454,6 +454,28 @@ void test_semicolon_fixture_with_case_col() {
   expect(shown.find("[40 cs x 3 feat]") != std::string::npos, "show output should contain shape footer");
 }
 
+void test_default_missing_spellings_match_as_written() {
+  // A label such as NONE, Null or n.a. in a text column is a value; only the usual spellings of "no value" are missing.
+  const auto path = write_temp_csv(
+      "missing_spellings",
+      "id,instruct,note\n"
+      "1,NONE,None\n"
+      "2,DELIVER,NA\n"
+      "3,Null,null\n"
+      "4,COLLECT,N/A\n"
+      "5,none,NaN\n");
+  const auto df = DataFrame::load_csv(path.string());
+  const auto instruct = df.features("instruct");
+  expect(!pluss::table::detail::has_mask(instruct), "NONE, Null and none are labels, not missing values");
+  const auto note = df.features("note");
+  expect(pluss::table::detail::has_mask(note), "None, NA, null, N/A and NaN are missing values");
+  const auto valid = pluss::table::detail::validity_mask(note)->host<bool>();
+  expect(valid.size() == 5 && !valid[0] && !valid[1] && !valid[2] && !valid[3] && !valid[4], "every usual spelling is missing in the note column");
+  ReadCsvOptions strict;
+  strict.keep_default_na = false;
+  expect(!pluss::table::detail::has_mask(DataFrame::load_csv(path.string(), strict).features("note")), "no default spelling is missing when the defaults are off");
+}
+
 void test_bad_line_policy_and_locale_numeric_parsing() {
   const auto path = write_temp_csv(
       "semi_bad_lines",
@@ -5179,6 +5201,7 @@ int main(int argc, char** argv) {
   pluss::tils::OutputEngine console;
   using Test = std::pair<std::string, std::function<void()>>;
   const std::vector<Test> tests{
+      {"default_missing_spellings_match_as_written", test_default_missing_spellings_match_as_written},
       {"comma_fixture_load_and_cases", test_comma_fixture_load_and_cases},
       {"utf8_bom_is_removed_from_first_header", test_utf8_bom_is_removed_from_first_header},
       {"auto_initializer_list_assignment_and_row_sum", test_auto_initializer_list_assignment_and_row_sum},

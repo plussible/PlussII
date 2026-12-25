@@ -1695,6 +1695,24 @@ void test_mps_parity() {
 
 } // namespace
 
+// A grouped sum of many small floats keeps its low digits: 4,000,000 rows of 0.1 in one group total 400,000 to the last place
+// a double can hold, where a plain running sum drifts by about a millionth.
+void test_grouped_sum_is_compensated() {
+  const std::int64_t rows = 4000000;
+  std::vector<std::string> keys(static_cast<std::size_t>(rows), "a");
+  std::vector<double> values(static_cast<std::size_t>(rows), 0.1);
+  keys.back() = "b";
+  values.back() = 0.0;
+  const auto frame = DataFrame({
+      {"group", Shelf(pluss::make_note(keys))},
+      {"value", Shelf(pluss::make_series(values))},
+  });
+  const auto totals = frame.group().by({"group"}).sum();
+  const auto sums = totals.features(totals.features()[1]).as_series().host<double>();
+  near(sums[0], 399999.9, 1e-9, "grouped sum of 3,999,999 tenths");
+  near(sums[1], 0.0, 0.0, "grouped sum of a zero");
+}
+
 int main(int argc, char** argv) {
   using Test = std::pair<std::string, std::function<void()>>;
   const std::vector<Test> tests{
@@ -1704,6 +1722,7 @@ int main(int argc, char** argv) {
       {"udfs_and_text", test_udfs_and_text},
       {"streamed_csv_schema", test_streamed_csv_schema},
       {"axis_dtype_and_host_exports", test_axis_dtype_and_host_exports},
+      {"grouped_sum_is_compensated", test_grouped_sum_is_compensated},
       {"mps_parity", test_mps_parity},
   };
 
