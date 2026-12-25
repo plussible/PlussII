@@ -186,6 +186,7 @@ extern "C" void __stdcall pluss_cxx_throw(void* object, void* info) {
     real(object, info);
     std::abort();
   }
+  if (std::getenv("PLUSS_ENGINE_TRACE") != nullptr) std::fprintf(stderr, "throw: object %p info %p base %llx\n", object, info, static_cast<unsigned long long>(base));
   ULONG_PTR arguments[4] = {0x19930520, reinterpret_cast<ULONG_PTR>(object), reinterpret_cast<ULONG_PTR>(info), static_cast<ULONG_PTR>(base)};
   RaiseException(0xE06D7363, EXCEPTION_NONCONTINUABLE, 4, arguments);
   std::abort();
@@ -380,6 +381,10 @@ LONG WINAPI crash_report(EXCEPTION_POINTERS* info) {
                   static_cast<unsigned long long>(module ? rip - reinterpret_cast<std::uintptr_t>(module) : 0), reinterpret_cast<void*>(info->ExceptionRecord->ExceptionInformation[1]),
                   static_cast<unsigned long long>(info->ExceptionRecord->ExceptionInformation[0]), static_cast<void*>(arena().base));
     std::fprintf(stderr, "%s\n", text);
+    const CONTEXT& c = *info->ContextRecord;
+    std::fprintf(stderr, "crash: rax %llx rcx %llx rdx %llx rbx %llx rsi %llx rdi %llx rbp %llx rsp %llx r8 %llx\ncrash: bytes", c.Rax, c.Rcx, c.Rdx, c.Rbx, c.Rsi, c.Rdi, c.Rbp, c.Rsp, c.R8);
+    for (int i = -24; i < 8; ++i) std::fprintf(stderr, " %02x", reinterpret_cast<const unsigned char*>(rip)[i]);
+    std::fprintf(stderr, "\n");
   }
   return EXCEPTION_CONTINUE_SEARCH;
 }

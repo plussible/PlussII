@@ -61,7 +61,7 @@ for pair in ((2, 3), (3, 3), (0, 0), (2, 2), (0, 3), (1, 1), (3, 4)):  # two cel
         symbols = sorted((int(l.split()[1], 16), l.split(None, 2)[2]) for l in err.splitlines() if l.startswith("sym "))
         below = [x for x in symbols if x[0] <= where]
         print("crash in", [(hex(a), n) for a, n in below[-2:]], "where", hex(where))
-        print("\n".join("  sym %x %s" % x for x in symbols if x[0] > where - 0x4000 and x[0] < where + 0x4000)[:3000])
+        print("\n".join(l for l in err.splitlines() if l.startswith(("throw:", "crash:", "object base"))))
 
 process, text = run([
     'try { throw 3; } catch (int v) { std::cout << "int " << v << std::endl; }',
