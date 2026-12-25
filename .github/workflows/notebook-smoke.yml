@@ -208,7 +208,7 @@ jobs:
           PLUSS_ENGINE_TRACE_THROW: "1"
         run: |
           python -u PlussTils\tools\notebook\stress_test.py --probe
-          if (Test-Path $env:PLUSS_NOTEBOOK_LOG) { Get-Content $env:PLUSS_NOTEBOOK_LOG | Select-String "module |library |crash" }
+          if (Test-Path $env:PLUSS_NOTEBOOK_LOG) { Get-Content $env:PLUSS_NOTEBOOK_LOG | Where-Object { $_ -match "module |library |crash" } | ForEach-Object { $_.Replace("\\n", " | ") } }
 
       - name: Stress the notebook kernel
         run: python -u PlussTils\tools\notebook\stress_test.py --cells 300 --rounds 40
