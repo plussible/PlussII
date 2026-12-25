@@ -167,10 +167,11 @@ struct Unwind : llvm::JITEventListener {
       std::cerr << "base " << (void*)base << (ok ? " fits" : " does not fit") << std::endl;
       if (ok) {
         {
-          uint64_t hi = lowest;
-          for (const auto& section : obj.sections()) hi = std::max<uint64_t>(hi, info.getSectionLoadAddress(section) + section.getSize());
           std::lock_guard<std::mutex> lock(g_ranges_mutex);
-          g_ranges.push_back({lowest, hi, base});
+          for (const auto& section : obj.sections()) {
+            uint64_t at = info.getSectionLoadAddress(section);
+            if (at && section.getSize()) g_ranges.push_back({at, at + section.getSize(), base});
+          }
         }
         for (size_t i = 0; i < count; ++i) {
           const uint8_t* u = reinterpret_cast<const uint8_t*>(base + entries[3 * i + 2]);
