@@ -10,6 +10,11 @@
 // LLVM that provides clang-repl, with PLUSS_RESOURCE_DIR set to that clang's resource folder (its built-in headers).
 #include <clang/Frontend/CompilerInstance.h>
 #include <clang/Interpreter/Interpreter.h>
+#if __has_include(<clang/Interpreter/IncrementalExecutor.h>)
+// Newer LLVM: the interpreter's executor is an interface, and the JIT is handed in through a builder.
+#include <clang/Interpreter/IncrementalExecutor.h>
+#define PLUSS_EXECUTOR_BUILDER 1
+#endif
 #include <llvm/ExecutionEngine/Orc/Core.h>
 #include <llvm/ExecutionEngine/Orc/LLJIT.h>
 #include <llvm/Support/DynamicLibrary.h>
@@ -79,6 +84,8 @@ class UserLibrary final : public llvm::orc::DefinitionGenerator {
   char prefix_;
   llvm::orc::SymbolNameSet defined_;
 };
+
+llvm::orc::LLJIT* g_jit = nullptr;  // the JIT, where the interpreter hands it out through a builder
 
 bool report_error(llvm::Error error) {
   if (!error) return false;
@@ -308,7 +315,17 @@ int main(int argc, const char** argv) {
     report_error(compiler.takeError());
     return 1;
   }
+#ifdef PLUSS_EXECUTOR_BUILDER
+  auto executor_builder = std::make_unique<clang::IncrementalExecutorBuilder>();
+  executor_builder->JITBuilder = std::make_unique<llvm::orc::LLJITBuilder>();
+  executor_builder->JITBuilder->setNotifyCreated([](llvm::orc::LLJIT& created) {
+    g_jit = &created;
+    return llvm::Error::success();
+  });
+  auto interpreter = clang::Interpreter::create(std::move(*compiler), std::move(executor_builder));
+#else
   auto interpreter = clang::Interpreter::create(std::move(*compiler));
+#endif
   if (!interpreter) {
     report_error(interpreter.takeError());
     return 1;
@@ -324,11 +341,23 @@ int main(int argc, const char** argv) {
       return;
     }
     const std::string key = request.substr(0, space), path = request.substr(space + 1);
-    auto jit = (*interpreter)->getExecutionEngine();
-    if (!jit) {
-      report_error(jit.takeError());
+#ifdef PLUSS_EXECUTOR_BUILDER
+    if (g_jit == nullptr) {  // the executor is made when the first cell runs
+      if (auto made = (*interpreter)->getExecutionEngine(); !made) {
+        report_error(made.takeError());
+        return;
+      }
+    }
+    llvm::orc::LLJIT* jit = g_jit;
+    if (jit == nullptr) return;
+#else
+    auto engine = (*interpreter)->getExecutionEngine();
+    if (!engine) {
+      report_error(engine.takeError());
       return;
     }
+    llvm::orc::LLJIT* jit = &*engine;
+#endif
     auto& dylib = jit->getMainJITDylib();
     if (const auto old = user_libraries.find(key); old != user_libraries.end()) {
       const llvm::orc::SymbolNameSet taken = old->second->defined();
