@@ -25,24 +25,32 @@
 // from the cell's base, so the code must lie below the runtime that holds the handler, within 4 GB of it.
 struct Arena {
   uint8_t* base = nullptr;
-  size_t size = 0, committed = 0, used = 0;
+  size_t size = 0;
+  size_t code_used = 0, code_committed = 0, data_used = 0, data_committed = 0, half = 0;
   Arena() {
     auto handler = reinterpret_cast<uintptr_t>(GetProcAddress(GetModuleHandleA("vcruntime140_1.dll"), "__CxxFrameHandler4"));
     size = size_t(256) << 20;
+    half = size / 2;
     for (uintptr_t at = (handler - (size_t(512) << 20)) & ~uintptr_t(0xFFFF); at > handler - (size_t(3500) << 20); at -= size_t(16) << 20) {
       base = static_cast<uint8_t*>(VirtualAlloc(reinterpret_cast<void*>(at), size, MEM_RESERVE, PAGE_EXECUTE_READWRITE));
       if (base) break;
     }
     std::cerr << "arena " << (void*)base << " handler " << (void*)handler << std::endl;
   }
-  uint8_t* take(size_t bytes, size_t align) {
+  // Code goes in the lower half and data in the upper, so that an object's lowest section, the image base the linker
+  // measures its 32-bit offsets from, is always code: no type description can sit at offset 0, which the runtime reads as
+  // "no type" (catch anything).
+  uint8_t* take(size_t bytes, size_t align, bool code) {
+    size_t& used = code ? code_used : data_used;
+    size_t& committed = code ? code_committed : data_committed;
+    uint8_t* region = base + (code ? 0 : half);
     used = (used + align - 1) & ~(align - 1);
-    if (!base || used + bytes > size) return nullptr;
-    uint8_t* at = base + used;
+    if (!base || used + bytes > half) return nullptr;
+    uint8_t* at = region + used;
     used += bytes;
     if (used > committed) {
       size_t want = (used + 0xFFFF) & ~size_t(0xFFFF);
-      VirtualAlloc(base + committed, want - committed, MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+      VirtualAlloc(region + committed, want - committed, MEM_COMMIT, PAGE_EXECUTE_READWRITE);
       committed = want;
     }
     return at;
@@ -51,8 +59,8 @@ struct Arena {
 Arena& arena() { static Arena a; return a; }
 
 struct Near : llvm::RTDyldMemoryManager {
-  uint8_t* allocateCodeSection(uintptr_t size, unsigned align, unsigned, llvm::StringRef) override { return arena().take(size, align ? align : 16); }
-  uint8_t* allocateDataSection(uintptr_t size, unsigned align, unsigned, llvm::StringRef, bool) override { return arena().take(size, align ? align : 16); }
+  uint8_t* allocateCodeSection(uintptr_t size, unsigned align, unsigned, llvm::StringRef) override { return arena().take(size, align ? align : 16, true); }
+  uint8_t* allocateDataSection(uintptr_t size, unsigned align, unsigned, llvm::StringRef, bool) override { return arena().take(size, align ? align : 16, false); }
   bool finalizeMemory(std::string* = nullptr) override { return false; }
   void registerEHFrames(uint8_t*, uint64_t, size_t) override {}
   void deregisterEHFrames() override {}
