@@ -228,7 +228,8 @@ def missing_symbols(said):
         if sys.platform == "win32":
             shown = [undecorate(n) for n in names]
         else:
-            demangled = subprocess.run(["c++filt"], input="\n".join(n[1:] if n.startswith("_") else n for n in names), text=True,
+            # Mach-O puts one more underscore before every name; ELF names are already as c++filt reads them.
+            demangled = subprocess.run(["c++filt"], input="\n".join(n[1:] if sys.platform == "darwin" and n.startswith("_") else n for n in names), text=True,
                                        capture_output=True, timeout=10).stdout.split("\n")
             shown = [d for d in demangled if d.strip()] or names
     except (OSError, subprocess.SubprocessError):
