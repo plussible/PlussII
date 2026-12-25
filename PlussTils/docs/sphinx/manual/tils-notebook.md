@@ -34,8 +34,6 @@ A notebook is meant to be re-run, so the kernel allows it:
 | call `.show()` on a table or a plot | it appears under the cell instead of opening a window |
 | press Tab, or ask for help on a name | names from your cells and from PlussII are offered; help shows the name's signature and what it does, from the documentation in the download |
 
-What differs on Windows: a cell that throws an error it does not catch, and Stop on a running cell, restart the engine (the variables and functions of earlier cells are gone, and the notebook says so); and an edit to an implementation file under `src/` takes a restart of the kernel to be used. Everything else in this page works there as described.
-
 ## Worked tour
 
 A short session. Each block is one cell, followed by what it shows.
@@ -264,7 +262,7 @@ cd <download>\bin
 pluss kernel install
 ```
 
-The kernel needs three things on the machine: Python with the Jupyter kernel packages, LLVM (it provides clang-repl; the installer looks in `C:\Program Files\LLVM\bin` when it is not on the `PATH`) and Visual Studio or its Build Tools with the C++ workload (the C++ libraries the notebook is joined with). `pluss kernel install` joins PlussII's libraries into one DLL in `~/.pluss` the first time and registers the kernel as `pluss`. The notebook engine that keeps earlier cells when a cell throws is built against LLVM's development libraries, which the LLVM download for Windows does not carry, so on Windows clang-repl runs the cells itself; that is the reason for the two differences listed above.
+The kernel needs three things on the machine: Python with the Jupyter kernel packages, LLVM (it provides clang-repl; the installer looks in `C:\Program Files\LLVM\bin` when it is not on the `PATH`) and Visual Studio or its Build Tools with the C++ workload (the C++ libraries the notebook is joined with). `pluss kernel install` joins PlussII's libraries into one DLL in `~/.pluss` the first time and registers the kernel as `pluss`. The notebook engine is part of the download for Windows (`share/pluss/notebook/windows`), so nothing more is built on the machine: a cell that throws an error it does not catch keeps the variables of earlier cells, Stop ends a running cell and keeps them too, and an edited implementation under `src/` is used by the next cell, as on the other systems. LLVM is still needed for its compiler headers.
 
 ### Open it
 
