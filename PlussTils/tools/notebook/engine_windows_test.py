@@ -80,6 +80,8 @@ process, text = run([
     'try { std::string("ab").at(9); } catch (...) { std::cout << "library any" << std::endl; }',
     'try { throw 1; } catch (...) { std::cout << "any" << std::endl; }',
     'std::cout << typeid(int).name() << " " << typeid(Own).name() << std::endl;',
+    'double square(double v) { return v * v * 1.5; }',
+    'std::cout << square(3) << std::endl;',
     'throw std::runtime_error("escapes");',
     'std::cout << "kept " << kept << std::endl;',
     'kept = 9;',
