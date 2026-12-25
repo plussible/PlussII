@@ -18,6 +18,7 @@ resource = subprocess.run([compiler, "-print-resource-dir"], capture_output=True
 flags = ["-std=c++20", "-fms-runtime-lib=dll", "-fno-threadsafe-statics", "-w", "-D_CRT_SECURE_NO_WARNINGS", "-resource-dir", resource]
 env = dict(os.environ)
 env["PATH"] = os.path.join(prefix, "bin") + os.pathsep + env["PATH"]
+env["PLUSS_ENGINE_TRACE"] = "1"
 head = "".join("%lib " + x + "\n" for x in runtime_libraries())
 PRELUDE = '#include <iostream>\n#include <stdexcept>\n#include <string>\nint kept = 5;\nstruct Own { int n; };\n'
 failures = []
@@ -53,7 +54,15 @@ for cell in CELLS:  # each alone, so a crash names its cell
 for pair in ((2, 3), (3, 3), (0, 0), (2, 2), (0, 3), (1, 1), (3, 4)):  # two cells in a row
     two, text = run([CELLS[pair[0]], CELLS[pair[1]]])
     out, err = two.communicate(text.encode(), timeout=300)
-    print("pair:", pair, "->", hex(two.returncode & 0xFFFFFFFF), out.decode(errors="replace").strip().replace("\r\n", " | "), err.decode(errors="replace")[-300:])
+    err = err.decode(errors="replace")
+    crash = [l for l in err.splitlines() if l.startswith("crash:")]
+    print("pair:", pair, "->", hex(two.returncode & 0xFFFFFFFF), out.decode(errors="replace").strip().replace("\r\n", " | "), crash[:1])
+    if crash and pair == (3, 3):  # which function the crash is in
+        where = int(crash[0].split(" at ")[1].split(" ")[0], 16)
+        symbols = sorted((int(l.split()[1], 16), l.split(None, 2)[2]) for l in err.splitlines() if l.startswith("sym "))
+        below = [x for x in symbols if x[0] <= where]
+        print("crash in", [(hex(a), n) for a, n in below[-2:]], "where", hex(where))
+        print("\n".join("  sym %x %s" % x for x in symbols if x[0] > where - 0x4000 and x[0] < where + 0x4000)[:3000])
 
 process, text = run([
     'try { throw 3; } catch (int v) { std::cout << "int " << v << std::endl; }',

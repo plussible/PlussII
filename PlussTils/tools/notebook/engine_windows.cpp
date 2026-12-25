@@ -200,6 +200,16 @@ struct Unwind : llvm::JITEventListener {
       if (at != 0 && at < base) base = at;
     }
     if (base == ~0ull) return;
+    if (std::getenv("PLUSS_ENGINE_TRACE") != nullptr) {  // the names and addresses of what this object holds, for finding a crash
+      std::fprintf(stderr, "object base %llx\n", static_cast<unsigned long long>(base));
+      for (const auto& symbol : object.symbols()) {
+        auto name = symbol.getName();
+        auto section = symbol.getSection();
+        auto value = symbol.getValue();
+        if (!name || !section || !value || *section == object.section_end()) continue;
+        std::fprintf(stderr, "sym %llx %s\n", static_cast<unsigned long long>(info.getSectionLoadAddress(**section) + *value), name->str().c_str());
+      }
+    }
     for (const auto& section : object.sections()) {
       const std::uint64_t at = info.getSectionLoadAddress(section);
       if (at == 0 || section.getSize() == 0) continue;
