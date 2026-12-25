@@ -51,6 +51,15 @@
 
 namespace pluss::kindle {
 
+std::span<const pluss::Series> PayloadValues::series_span() const noexcept { return std::get<0>(*this); }
+std::span<const pluss::Note> PayloadValues::note_span() const noexcept { return std::get<1>(*this); }
+std::span<const pluss::Timeline> PayloadValues::timeline_span() const noexcept { return std::get<2>(*this); }
+std::span<const pluss::Duration> PayloadValues::duration_span() const noexcept { return std::get<3>(*this); }
+
+}  // namespace pluss::kindle
+
+namespace pluss::kindle {
+
 namespace {
 
 std::vector<std::string> normalize_names(std::initializer_list<std::string_view> names) {
