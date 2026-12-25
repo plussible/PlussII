@@ -184,6 +184,9 @@ struct PathCommand {
   std::vector<std::size_t> subpath_starts;
   FillStroke style{};
   bool closed{false};
+  // The data row this path draws (a bar, a slice), or -1. It is written to the SVG as data-mark, so a page that shows
+  // the picture can tell which row a click landed on.
+  std::int64_t mark{-1};
 };
 
 struct TextCommand {
@@ -208,6 +211,16 @@ struct DrawList {
   Extent2d extent{};
   Rgba background{};
   std::vector<DrawCommand> commands{};
+  // Set by a trace while it draws one data row; every path added meanwhile carries it (see MarkScope).
+  std::int64_t mark{-1};
+};
+
+struct MarkScope {
+  DrawList& list;
+  explicit MarkScope(DrawList& target, std::size_t row) : list(target) { list.mark = static_cast<std::int64_t>(row); }
+  ~MarkScope() { list.mark = -1; }
+  MarkScope(const MarkScope&) = delete;
+  MarkScope& operator=(const MarkScope&) = delete;
 };
 
 struct PaneLayout {
@@ -455,6 +468,7 @@ struct WedgeSlice {
   double explode{0.0};
   std::string label{};
   double fraction{0.0};
+  std::size_t row{0};   // the data row the slice draws; rows with no positive value have no slice
 };
 
 [[nodiscard]] std::string format_number(double value) {
@@ -856,6 +870,30 @@ class ScopedSeriesVectorCache {
     case TickFormat::Percent:
       out << std::fixed << std::setprecision(1) << (snapped * 100.0) << "%";
       return out.str();
+    case TickFormat::Grouped: {
+      // Whole thousands separated by commas, the decimals the value needs (at most six).
+      std::ostringstream plain;
+      plain << std::fixed << std::setprecision(6) << std::abs(snapped);
+      std::string text = plain.str();
+      if (const auto dot = text.find('.'); dot != std::string::npos) {
+        while (text.back() == '0') text.pop_back();
+        if (text.back() == '.') text.pop_back();
+      }
+      const auto whole = std::min(text.find('.'), text.size());
+      for (std::size_t at = whole; at > 3; at -= 3) text.insert(at - 3, ",");
+      return (snapped < 0.0 && text.find_first_not_of("0.,") != std::string::npos ? "-" : "") + text;
+    }
+    case TickFormat::Compact: {
+      // 1.5K, 3M, 2.3B: the value over the largest power of a thousand that fits, with one decimal when it is not whole.
+      constexpr double step = 1000.0;
+      constexpr const char* suffixes[] = {"", "K", "M", "B", "T"};
+      double scaled = snapped;
+      std::size_t power = 0;
+      while (std::abs(scaled) >= step && power + 1 < std::size(suffixes)) { scaled /= step; ++power; }
+      std::ostringstream compact;
+      compact << std::fixed << std::setprecision(std::abs(scaled - std::round(scaled)) < 0.05 ? 0 : 1) << scaled;
+      return compact.str() + suffixes[power];
+    }
     case TickFormat::Auto:
     default:
       return format_tick_value(value);
@@ -1290,6 +1328,7 @@ class ScopedSeriesVectorCache {
     return minor;
   }
 
+  const auto divisions = look().minor_tick_divisions;
   for (std::size_t i = 1; i < major.size(); ++i) {
     const double lo = major[i - 1];
     const double hi = major[i];
@@ -1301,8 +1340,8 @@ class ScopedSeriesVectorCache {
     if (!lo_t.has_value() || !hi_t.has_value() || !(*hi_t > *lo_t)) {
       continue;
     }
-    for (int div = 1; div < 5; ++div) {
-      const double transformed = *lo_t + (*hi_t - *lo_t) * (static_cast<double>(div) / static_cast<double>(look().minor_tick_divisions));
+    for (int div = 1; div < divisions; ++div) {
+      const double transformed = *lo_t + (*hi_t - *lo_t) * (static_cast<double>(div) / divisions);
       const auto value = unscale_value(transformed, axis.scale);
       if (!value.has_value()) {
         continue;
@@ -1499,7 +1538,8 @@ class ScopedSeriesVectorCache {
   const Series top = (cols > 1 ? y_matrix.cumsum(1) : y_matrix).add(data.base);
   const Series bottom = cols > 1
                             ? top.sub(y_matrix)
-                            : pluss::series::full({rows, cols}, data.base, ScalarType::Float64);
+                            : data.floor.has_value() ? data.floor->reshape({rows, cols}).to(ScalarType::Float64)
+                                                     : pluss::series::full({rows, cols}, data.base, ScalarType::Float64);
 
   return RibbonGeometry{
       rows,
@@ -1566,7 +1606,7 @@ class ScopedSeriesVectorCache {
       out << std::fixed << std::setprecision(1) << fraction * 100.0 << "%";
       label = out.str();
     }
-    slices.push_back(WedgeSlice{angle, angle + span, explode[i], std::move(label), fraction});
+    slices.push_back(WedgeSlice{angle, angle + span, explode[i], std::move(label), fraction, i});
     angle += span;
   }
   return slices;
@@ -2367,6 +2407,18 @@ struct FiniteMinMax {
   return look().tick_length_em * tick_font;
 }
 
+// Anchor the uphill end at the tick so the text extends below the plot.
+// Use the same alignment for the plot inset, the axis title and the drawn label.
+[[nodiscard]] TextCommand::Align planar_x_tick_align(double rotation_deg) noexcept {
+  constexpr double half_turn = 180.0;
+  constexpr double horizontal_tolerance_deg = 1e-9;
+  const double turn = std::remainder(rotation_deg, 2.0 * half_turn);
+  if (std::abs(std::remainder(turn, half_turn)) <= horizontal_tolerance_deg) {
+    return TextCommand::Align::Middle;
+  }
+  return turn < 0.0 ? TextCommand::Align::End : TextCommand::Align::Start;
+}
+
 // How far a line of text reaches along `direction` (a unit vector) from its anchor: its box (the given width,
 // one line of the font size high), aligned as drawn and turned by `rotation_deg` (clockwise on the page), is
 // projected on the direction and the farthest corner is taken. It is the one formula behind every "how much room
@@ -2659,7 +2711,7 @@ struct YLabelFit {
         // x tick labels hang below the axis (centred when upright, anchored at the tick when turned); y tick labels
         // are right-aligned to the left of it.
         const double reach = x_axis ? text_box_reach(extent, tick_font, rotation,
-                                                     std::abs(rotation) > 1e-9 ? TextCommand::Align::Start : TextCommand::Align::Middle, 0.0, 1.0)
+                                                     planar_x_tick_align(rotation), 0.0, 1.0)
                                     : text_box_reach(extent, tick_font, rotation, TextCommand::Align::End, -1.0, 0.0);
         return resolved_planar_tick_label_gap(axis, axes_visible, tick_font, x_axis)
                + tick_font * look().tick_text_clearance_em
@@ -4039,7 +4091,7 @@ void add_path(
   if (points.size() < (closed ? 3U : 2U)) {
     return;
   }
-  list.commands.emplace_back(PathCommand{std::move(points), {0U}, style, closed});
+  list.commands.emplace_back(PathCommand{std::move(points), {0U}, style, closed, list.mark});
 }
 
 void add_compound_path(
@@ -4060,7 +4112,7 @@ void add_compound_path(
   if (subpath_starts.empty()) {
     return;
   }
-  list.commands.emplace_back(PathCommand{std::move(points), std::move(subpath_starts), style, closed});
+  list.commands.emplace_back(PathCommand{std::move(points), std::move(subpath_starts), style, closed, list.mark});
 }
 
 void add_text(
@@ -4080,6 +4132,43 @@ void add_text(
     return;
   }
   list.commands.emplace_back(TextCommand{anchor, std::move(text), size, color, rotation_deg, align});
+}
+
+// Writes a bar's value at its tip. `tip` and `base` are the mapped ends of the bar; the text sits beyond the tip
+// (Outside) or just inside it (Inside), on the side away from the base, so a negative bar is labelled below or to the left.
+void add_mark_label(
+    DrawList& list,
+    const Pane& pane,
+    const Trace& trace,
+    double value,
+    Point2d tip,
+    Point2d base,
+    bool horizontal,
+    Rgba fill) {
+  if (trace.mark_labels() == MarkLabels::None || !std::isfinite(value)) {
+    return;
+  }
+  std::ostringstream plain;
+  plain << value;
+  std::string text = trace.mark_text() ? trace.mark_text()(value) : plain.str();
+  const double size = look().mark_label_font_pt;
+  const double gap = look().mark_label_gap_em * size;
+  const bool outside = trace.mark_labels() == MarkLabels::Outside;
+  const double along = horizontal ? (tip.x >= base.x ? 1.0 : -1.0) : (tip.y <= base.y ? -1.0 : 1.0);
+  const double side = outside ? along : -along;  // which way from the tip the text lies
+  Rgba color = pane.theme_tokens().foreground();
+  if (!outside) {
+    const double luminance = 0.2126 * fill.red + 0.7152 * fill.green + 0.0722 * fill.blue;
+    color = luminance < 0.5 ? Rgba{1.0F, 1.0F, 1.0F, 1.0F} : Rgba{0.0F, 0.0F, 0.0F, 1.0F};
+  }
+  if (horizontal) {
+    const double baseline = tip.y + 0.5 * (look().text_ascent_em - look().text_descent_em) * size;
+    add_text(list, {tip.x + side * gap, baseline}, std::move(text), size, color,
+             side > 0.0 ? TextCommand::Align::Start : TextCommand::Align::End);
+  } else {
+    const double baseline = side < 0.0 ? tip.y - gap : tip.y + gap + look().text_ascent_em * size;
+    add_text(list, {tip.x, baseline}, std::move(text), size, color, TextCommand::Align::Middle);
+  }
 }
 
 void add_caption_block(DrawList& list, const Pane& pane, const PaneLayout& layout) {
@@ -5347,6 +5436,29 @@ void render_planar_cues(
     }
   }
 
+  for (const SlopeCue& line : pane.slopes()) {
+    // The part of the line inside the displayed ranges: the span of x where both x and y stay in range.
+    double low = bounds.min_x, high = bounds.max_x;
+    if (line.slope != 0.0) {
+      const double at_min = (bounds.min_y - line.intercept) / line.slope;
+      const double at_max = (bounds.max_y - line.intercept) / line.slope;
+      low = std::max(low, std::min(at_min, at_max));
+      high = std::min(high, std::max(at_min, at_max));
+    } else if (line.intercept < bounds.min_y || line.intercept > bounds.max_y) {
+      continue;  // a flat line outside the displayed range
+    }
+    if (!(low < high)) {
+      continue;  // nothing of the line falls inside the plot
+    }
+    const Point2d start = map_planar_point(low, line.intercept + line.slope * low, pane, bounds, layout.plot, radial_only);
+    const Point2d end = map_planar_point(high, line.intercept + line.slope * high, pane, bounds, layout.plot, radial_only);
+    add_path(list, {start, end}, FillStroke{line.color, {}, true, false, line.width}, false);
+    if (!line.label.empty()) {
+      const Point2d at = left_labels.place({start.x + look().cue_label_inset_em * look().cue_label_font_pt, start.y - look().cue_label_beside_line_em * look().cue_label_font_pt}, line.label, look().cue_label_font_pt, false, -1.0);
+      add_text(list, at, line.label, look().cue_label_font_pt, line.color);
+    }
+  }
+
   for (const PinCue& pin : pane.pins()) {
     if (pin.anchor.x < bounds.min_x || pin.anchor.x > bounds.max_x || pin.anchor.y < bounds.min_y || pin.anchor.y > bounds.max_y) {
       continue;  // the point is outside the displayed ranges
@@ -5467,6 +5579,7 @@ void render_planar_axes(
         std::none_of(pane.traces().begin(), pane.traces().end(), [](const Trace& trace) { return trace.visible(); });
     return no_traces
            && pane.rules().empty()
+           && pane.slopes().empty()
            && pane.bands().empty()
            && pane.pins().empty()
            && pane.grid_style() == GridStyle::None
@@ -5507,6 +5620,7 @@ void render_planar_axes(
   const double tick_font = tick_font_for(pane);
   const double axis_label_font = axis_label_font_for(pane);
   const double x_tick_rotation = pane.x_axis().tick_rotation_deg.value_or(layout.auto_x_tick_rotation);
+  const auto x_tick_align = planar_x_tick_align(x_tick_rotation);
   const double y_tick_rotation = pane.y_axis().tick_rotation_deg.value_or(0.0);
   const double x_label_rotation = pane.x_axis().label_rotation_deg.value_or(0.0);
   const double y_label_rotation = pane.y_axis().label_rotation_deg.value_or(0.0);
@@ -5726,7 +5840,6 @@ void render_planar_axes(
             false);
       }
     }
-    const auto x_tick_align = std::abs(x_tick_rotation) > 1e-9 ? TextCommand::Align::Start : TextCommand::Align::Middle;
     for (const auto& [value, label] : x_ticks) {
       const Point2d p = map_planar_point(value, bounds.min_y, pane, bounds, layout.plot, false);
       if (!std::isfinite(p.x) || !std::isfinite(p.y)) {
@@ -5788,7 +5901,7 @@ void render_planar_axes(
     const double x_tick_extent_rot =
         pane.x_axis().tick_labels_visible
             ? text_box_reach(static_cast<double>(longest_tick_chars) * tick_font * look().estimated_glyph_width_em, tick_font, x_tick_rotation,
-                             std::abs(x_tick_rotation) > 1e-9 ? TextCommand::Align::Start : TextCommand::Align::Middle, 0.0, 1.0)
+                             x_tick_align, 0.0, 1.0)
             : 0.0;
     const double x_label_y = x_axis_y + x_tick_len + x_tick_gap + x_tick_extent_rot + x_label_gap +
                              axis_label_font * look().axis_label_baseline_em;
@@ -5896,7 +6009,11 @@ void render_planar_traces(
             const auto xy = normalize_pairs(payload.x, payload.y);
             std::vector<Point2d> path;
             auto flush_segment = [&]() {
-              if (path.size() >= 2) {
+              if (trace.shapes_filled() && path.size() >= 3) {
+                Rgba fill = trace.stroke_color();
+                fill.alpha *= shape_fill_alpha;
+                add_path(list, path, FillStroke{trace.stroke_color(), fill, true, true, trace.stroke_width()}, true);
+              } else if (path.size() >= 2) {
                 if (static_cast<double>(path.size()) > look().line_decimation_points_per_pt * layout.plot.width) {
                   path = decimate_monotone_polyline(path, look().line_decimation_bucket_pt);
                 }
@@ -5929,10 +6046,17 @@ void render_planar_traces(
                 color_range.high += look().degenerate_range_half_width;
               }
             }
-            const double radius_scale = cloud.size.radius_scale(look().marker_radius_per_sqrt_size, look().min_marker_radius_pt);
+            double radius_scale = cloud.size.radius_scale(look().marker_radius_per_sqrt_size, look().min_marker_radius_pt);
+            const bool bubbled = trace.bubble_share() > 0.0 && cloud.size.has_values();
+            if (bubbled) {   // the largest bubble takes its share of the plot; the others follow by area
+              double largest = 0.0;
+              for (const double size : *cloud.size.values) if (std::isfinite(size)) largest = std::max(largest, size);
+              if (largest > 0.0)
+                radius_scale = trace.bubble_share() * std::min(layout.plot.width, layout.plot.height) / std::sqrt(largest);
+            }
             const bool uniform_fill = !cloud.color.has_values() || cloud.color.values->size() == 1U;
             const bool uniform_size = !cloud.size.has_values() || cloud.size.values->size() == 1U;
-            if (uniform_fill && uniform_size && cloud.count > 0U) {
+            if (uniform_fill && uniform_size && !bubbled && cloud.count > 0U) {
               Rgba fill = trace.stroke_color();
               if (cloud.color.has_values()) {
                 fill = palette_lookup(trace.palette_ramp(), color_range, cloud.color.at(0));
@@ -6001,6 +6125,15 @@ void render_planar_traces(
                   marker_circle(center, radius),
                   FillStroke{{}, fill, false, true, 0.0},
                   true);
+              if (i < trace.point_labels().size() && !trace.point_labels()[i].empty()) {
+                add_text(
+                    list,
+                    Point2d{center.x + radius + look().bubble_label_gap_pt, center.y},
+                    trace.point_labels()[i],
+                    look().bubble_label_font_pt,
+                    pane.theme_tokens().foreground(),
+                    TextCommand::Align::Start);
+              }
             }
           } else if constexpr (std::is_same_v<Payload, FieldmapData>) {
             const auto grid = normalize_surface_grid(payload);
@@ -6117,22 +6250,29 @@ void render_planar_traces(
               const double offset = slice.explode * radius * look().pie_explode_share;
               const Point2d origin{center.x + std::cos(mid) * offset, center.y + std::sin(mid) * offset};
               std::vector<Point2d> polygon;
-              polygon.push_back(origin);
+              const double inner = radius * trace.hole();   // a ring starts here; a whole pie starts at its centre
+              if (inner <= 0.0) polygon.push_back(origin);
               const int steps = std::max(look().pie_min_steps, static_cast<int>(look().pie_steps_per_full_turn * slice.fraction));
-              for (int step = 0; step <= steps; ++step) {
-                const double angle =
-                    slice.start_angle + (slice.end_angle - slice.start_angle) * static_cast<double>(step) / static_cast<double>(steps);
-                polygon.push_back({origin.x + std::cos(angle) * radius, origin.y + std::sin(angle) * radius});
-              }
+              const auto angle_at = [&](int step) {
+                return slice.start_angle + (slice.end_angle - slice.start_angle) * static_cast<double>(step) / static_cast<double>(steps);
+              };
+              for (int step = 0; step <= steps; ++step)
+                polygon.push_back({origin.x + std::cos(angle_at(step)) * radius, origin.y + std::sin(angle_at(step)) * radius});
+              if (inner > 0.0)   // back along the inner edge
+                for (int step = steps; step >= 0; --step)
+                  polygon.push_back({origin.x + std::cos(angle_at(step)) * inner, origin.y + std::sin(angle_at(step)) * inner});
               const Rgba fill = trace.palette_ramp().sample(
                   static_cast<double>(i + 1) / static_cast<double>(slices.size() + 1));
               // slices keep their palette colours; an explicit stroke colours their outlines and an explicit width sets it
+              {
+              const MarkScope mark(list, slice.row);
               add_path(
                   list,
                   std::move(polygon),
                   FillStroke{trace.stroke_explicit() ? trace.stroke_color() : multiply_rgb(fill, look().outline_shade), fill, true, true,
                              trace.width_explicit() ? static_cast<double>(trace.stroke_width()) : look().filled_outline_stroke_pt},
                   true);
+              }
               const Point2d label{
                   origin.x + std::cos(mid) * radius * look().pie_label_radius_factor,
                   origin.y + std::sin(mid) * radius * look().pie_label_radius_factor,
@@ -6265,6 +6405,8 @@ void render_planar_traces(
                 p11 = map_planar_point(x1, y1, pane, bounds, layout.plot, false);
                 p01 = map_planar_point(x0, y1, pane, bounds, layout.plot, false);
               }
+              {
+              const MarkScope mark(list, i);
               add_path(
                   list,
                   {
@@ -6275,6 +6417,12 @@ void render_planar_traces(
                   },
                   FillStroke{style.outline, style.fill, true, true, style.outline_width},
                   true);
+              }
+              const Point2d base_mid = payload.horizontal
+                  ? map_planar_point(payload.base, xy.second.at(i), pane, bounds, layout.plot, false)
+                  : map_planar_point(xy.first.at(i), payload.base, pane, bounds, layout.plot, false);
+              const Point2d tip_mid = map_planar_point(xy.first.at(i), xy.second.at(i), pane, bounds, layout.plot, false);
+              add_mark_label(list, pane, trace, payload.horizontal ? xy.first.at(i) : xy.second.at(i), tip_mid, base_mid, payload.horizontal, style.fill);
             }
           } else if constexpr (std::is_same_v<Payload, BucketData>) {
             const auto geometry = bucket_geometry(payload);
@@ -6300,6 +6448,9 @@ void render_planar_traces(
                   },
                   FillStroke{style.outline, style.fill, true, true, style.outline_width},
                   true);
+              add_mark_label(list, pane, trace, geometry.counts[i],
+                             map_planar_point(0.5 * (left + right), geometry.counts[i], pane, bounds, layout.plot, false),
+                             map_planar_point(0.5 * (left + right), 0.0, pane, bounds, layout.plot, false), false, style.fill);
             }
           } else if constexpr (std::is_same_v<Payload, QuartetData>) {
             const auto summaries = quartet_summaries(payload);
@@ -6822,6 +6973,14 @@ void render_volume_axes(DrawList& list, const Pane& pane, const PaneLayout& layo
     }
     return outward.x > 0.0 ? TextCommand::Align::Start : TextCommand::Align::End;
   };
+  const Point2d x_outward = outward_normal(frame.x_start, frame.x_end);
+  const Point2d y_outward = outward_normal(frame.y_start, frame.y_end);
+  const Point2d z_axis_start = frame.z_start;
+  const Point2d z_axis_end = frame.z_end;
+  const Point2d z_outward = outward_normal(z_axis_start, z_axis_end);
+  const double tick_font_size = tick_font_for(pane);
+  const double axis_font_size = axis_label_font_for(pane);
+  const double axis_label_base_gap = look().spatial_axis_label_base_gap_em * axis_font_size;
   const auto unit_direction = [](Point2d from, Point2d to, Point2d fallback) {
     const double dx = to.x - from.x;
     const double dy = to.y - from.y;
@@ -6831,60 +6990,6 @@ void render_volume_axes(DrawList& list, const Pane& pane, const PaneLayout& layo
     }
     return fallback;
   };
-  const auto max_tick_label_chars = [](const auto& ticks) {
-    std::size_t max_chars = 1;
-    for (const auto& entry : ticks) {
-      max_chars = std::max(max_chars, entry.second.size());
-    }
-    return max_chars;
-  };
-  const auto estimated_text_extent = [](std::size_t chars, double font_size) {
-    return static_cast<double>(chars) * font_size * look().estimated_glyph_width_em;
-  };
-  const double plot_scale = std::max(1.0, std::min(layout.plot.width, layout.plot.height));
-  const double tick_font_size = tick_font_for(pane);
-  const double axis_font_size = axis_label_font_for(pane);
-  // Tick marks, the gap from a tick to its text, and the base gap to the axis label are proportions of the
-  // font sizes they sit beside, so they follow the font (and the font scale) without fixed bounds.
-  const double tick_len_xy = look().spatial_tick_length_em * tick_font_size;
-  const double tick_len_z = look().spatial_z_tick_length_em * tick_font_size;
-  const double tick_to_text_gap = look().spatial_tick_text_gap_em * tick_font_size;
-  const std::size_t x_tick_chars = max_tick_label_chars(x_ticks);
-  const std::size_t y_tick_chars = max_tick_label_chars(y_ticks);
-  const std::size_t z_tick_chars = max_tick_label_chars(z_ticks);
-  const double x_tick_extent = estimated_text_extent(x_tick_chars, tick_font_size);
-  const double y_tick_extent = estimated_text_extent(y_tick_chars, tick_font_size);
-  const double z_tick_extent = estimated_text_extent(z_tick_chars, tick_font_size);
-  // An explicit gap from the pane's axis settings replaces the automatic one: the tick-label gap is the
-  // distance from the end of a tick to its text, the label gap the distance from the axis to its label.
-  const double x_text_gap = pane.x_axis().tick_label_gap.value_or(tick_to_text_gap);
-  const double y_text_gap = pane.y_axis().tick_label_gap.value_or(tick_to_text_gap);
-  const double z_text_gap = pane.z_axis().tick_label_gap.value_or(tick_to_text_gap);
-  const double axis_label_base_gap = look().spatial_axis_label_base_gap_em * axis_font_size;
-  // How far the tick labels of an axis reach outward: the box of the longest label (its width, one line high),
-  // turned by the labels' rotation and aligned as drawn, projected on the direction the axis label is pushed.
-  // It is a formula of the text and the angle, so longer labels, and labels turned 60 or 90 degrees, move the
-  // axis label out by exactly what they need instead of by a fixed amount.
-  const auto tick_text_reach = [&](bool labels_visible, double longest_width, double rotation_deg, Point2d outward) {
-    if (!labels_visible) {
-      return 0.0;
-    }
-    return text_box_reach(longest_width, tick_font_size, rotation_deg, tick_text_align(outward), outward.x, outward.y);
-  };
-  const Point2d x_outward = outward_normal(frame.x_start, frame.x_end);
-  const Point2d y_outward = outward_normal(frame.y_start, frame.y_end);
-  const Point2d z_axis_start = frame.z_start;
-  const Point2d z_axis_end = frame.z_end;
-  const Point2d z_outward = outward_normal(z_axis_start, z_axis_end);
-  const double x_label_gap = pane.x_axis().label_gap.value_or(
-      axis_label_base_gap + tick_len_xy + x_text_gap +
-      tick_text_reach(pane.x_axis().tick_labels_visible, x_tick_extent, pane.x_axis().tick_rotation_deg.value_or(0.0), x_outward));
-  const double y_label_gap = pane.y_axis().label_gap.value_or(
-      axis_label_base_gap + tick_len_xy + y_text_gap +
-      tick_text_reach(pane.y_axis().tick_labels_visible, y_tick_extent, pane.y_axis().tick_rotation_deg.value_or(0.0), y_outward));
-  const double z_label_gap = pane.z_axis().label_gap.value_or(
-      axis_label_base_gap + tick_len_z + z_text_gap +
-      tick_text_reach(pane.z_axis().tick_labels_visible, z_tick_extent, pane.z_axis().tick_rotation_deg.value_or(0.0), z_outward));
   const auto distance_sq = [](Point2d a, Point2d b) {
     const double dx = a.x - b.x;
     const double dy = a.y - b.y;
@@ -6911,9 +7016,6 @@ void render_volume_axes(DrawList& list, const Pane& pane, const PaneLayout& layo
   const Point2d x_extension_at_xy = unit_direction(x_opposite_corner, xy_corner, x_outward);
   const Point2d y_extension_at_xy = unit_direction(y_opposite_corner, xy_corner, y_outward);
   const Point2d z_parallel_tick_dir = unit_direction(xy_corner, x_opposite_corner, x_extension_at_xy);
-  const double x_tick_rotation = pane.x_axis().tick_rotation_deg.value_or(0.0);
-  const double y_tick_rotation = pane.y_axis().tick_rotation_deg.value_or(0.0);
-  const double z_tick_rotation = pane.z_axis().tick_rotation_deg.value_or(0.0);
 
   if (axes_visible) {
     add_path(list, {frame.x_start, frame.x_end}, FillStroke{primary, {}, true, false, look().volume_axis_stroke_pt}, false);
@@ -6921,6 +7023,43 @@ void render_volume_axes(DrawList& list, const Pane& pane, const PaneLayout& layo
     add_path(list, {z_axis_start, z_axis_end}, FillStroke{primary, {}, true, false, look().volume_axis_stroke_pt}, false);
   }
 
+  // The marks follow the projected 3D frame. Only the text uses the screen-space
+  // normal, so shallow marks retain their direction without dragging labels sideways.
+  const auto draw_tick_label = [&](const AxisState& axis, const std::string& label,
+                                   Point2d root, Point2d tip, Point2d normal, const Point2d* extension) {
+    if (!axis.tick_labels_visible || label.empty()) return 0.0;
+    if (!axes_visible) tip = root;
+    const double gap = axis.tick_label_gap.value_or(look().spatial_tick_text_gap_em * tick_font_size);
+    const double rotation = axis.tick_rotation_deg.value_or(0.0);
+    const auto align = tick_text_align(normal);
+    const double width = static_cast<double>(label.size()) * look().estimated_glyph_width_em * tick_font_size;
+    const auto reach = [&](double dx, double dy) {
+      return text_box_reach(width, tick_font_size, rotation, align, dx, dy);
+    };
+
+    // Clear both the tick tip and the axis line, including for an inward-facing mark.
+    const double projection = (tip.x - root.x) * normal.x + (tip.y - root.y) * normal.y;
+    const double offset = gap + reach(-normal.x, -normal.y) - std::min(projection, 0.0);
+    // Centre the rotated text box on the tip along the axis. Split the two
+    // labels at the shared X/Y corner so each stays on its own side.
+    Point2d tangent{normal.y, -normal.x};
+    if (extension) tangent = {-extension->x, -extension->y};
+    const double before = reach(-tangent.x, -tangent.y);
+    const double after = reach(tangent.x, tangent.y);
+    double shift = (before - after) / 2.0;
+    if (extension) {
+      const double along = (tip.x - xy_corner.x) * tangent.x + (tip.y - xy_corner.y) * tangent.y;
+      shift = std::max(shift, before + gap / 2.0 - along);
+    }
+    const Point2d anchor{tip.x + normal.x * offset + tangent.x * shift,
+                         tip.y + normal.y * offset + tangent.y * shift};
+    add_text(list, anchor, label, tick_font_size, pane.theme_tokens().foreground(), align, rotation);
+    return projection + offset + reach(normal.x, normal.y);
+  };
+
+  const double tick_len_xy = look().spatial_tick_length_em * tick_font_size;
+  const double tick_len_z = look().spatial_z_tick_length_em * tick_font_size;
+  double x_extent = 0.0;
   for (std::size_t i = 0; i < x_ticks.size(); ++i) {
     const auto& [value, label] = x_ticks[i];
     const Point2d p = map_projected_point({value, frame.front_y, frame.bottom_z}, pane, bounds, layout.plot);
@@ -6931,23 +7070,14 @@ void render_volume_axes(DrawList& list, const Pane& pane, const PaneLayout& layo
       tick_dir = y_extension_at_xy;
     }
     const Point2d tick_end{p.x + tick_dir.x * tick_len_xy, p.y + tick_dir.y * tick_len_xy};
-    const Point2d text_anchor{
-        p.x + tick_dir.x * (tick_len_xy + x_text_gap),
-        p.y + tick_dir.y * (tick_len_xy + x_text_gap),
-    };
     if (axes_visible) {
       add_path(list, {p, tick_end}, FillStroke{tick_stroke, {}, true, false, look().volume_tick_stroke_pt}, false);
     }
-    if (pane.x_axis().tick_labels_visible) {
-      add_text(list,
-               text_anchor,
-               label,
-               tick_font_size,
-               pane.theme_tokens().foreground(),
-               tick_text_align(tick_dir),
-               x_tick_rotation);
-    }
+    x_extent = std::max(x_extent, draw_tick_label(pane.x_axis(), label, p, tick_end, x_outward, &x_extension_at_xy));
   }
+  const double x_label_gap = pane.x_axis().label_gap.value_or(axis_label_base_gap + x_extent);
+
+  double y_extent = 0.0;
   for (std::size_t i = 0; i < y_ticks.size(); ++i) {
     const auto& [value, label] = y_ticks[i];
     const Point2d p = map_projected_point({frame.front_x, value, frame.bottom_z}, pane, bounds, layout.plot);
@@ -6958,45 +7088,25 @@ void render_volume_axes(DrawList& list, const Pane& pane, const PaneLayout& layo
       tick_dir = x_extension_at_xy;
     }
     const Point2d tick_end{p.x + tick_dir.x * tick_len_xy, p.y + tick_dir.y * tick_len_xy};
-    const Point2d text_anchor{
-        p.x + tick_dir.x * (tick_len_xy + y_text_gap),
-        p.y + tick_dir.y * (tick_len_xy + y_text_gap),
-    };
     if (axes_visible) {
       add_path(list, {p, tick_end}, FillStroke{tick_stroke, {}, true, false, look().volume_tick_stroke_pt}, false);
     }
-    if (pane.y_axis().tick_labels_visible) {
-      add_text(list,
-               text_anchor,
-               label,
-               tick_font_size,
-               pane.theme_tokens().foreground(),
-               tick_text_align(tick_dir),
-               y_tick_rotation);
-    }
+    y_extent = std::max(y_extent, draw_tick_label(pane.y_axis(), label, p, tick_end, y_outward, &y_extension_at_xy));
   }
+  const double y_label_gap = pane.y_axis().label_gap.value_or(axis_label_base_gap + y_extent);
+
+  double z_extent = 0.0;
   for (std::size_t i = 0; i < z_ticks.size(); ++i) {
     const auto& [value, label] = z_ticks[i];
     const Point2d p = map_projected_point({frame.z_start3.x, frame.z_start3.y, value}, pane, bounds, layout.plot);
     const Point2d tick_dir = z_parallel_tick_dir;
     const Point2d tick_end{p.x + tick_dir.x * tick_len_z, p.y + tick_dir.y * tick_len_z};
-    const Point2d text_anchor{
-        p.x + tick_dir.x * (tick_len_z + z_text_gap),
-        p.y + tick_dir.y * (tick_len_z + z_text_gap),
-    };
     if (axes_visible) {
       add_path(list, {p, tick_end}, FillStroke{tick_stroke, {}, true, false, look().volume_tick_stroke_pt}, false);
     }
-    if (pane.z_axis().tick_labels_visible) {
-      add_text(list,
-               text_anchor,
-               label,
-               tick_font_size,
-               pane.theme_tokens().foreground(),
-               tick_text_align(tick_dir),
-               z_tick_rotation);
-    }
+    z_extent = std::max(z_extent, draw_tick_label(pane.z_axis(), label, p, tick_end, z_outward, nullptr));
   }
+  const double z_label_gap = pane.z_axis().label_gap.value_or(axis_label_base_gap + z_extent);
 
   if (!pane.x_axis().label.empty()) {
     const Point2d mid{0.5 * (frame.x_start.x + frame.x_end.x), 0.5 * (frame.x_start.y + frame.x_end.y)};
@@ -8214,6 +8324,7 @@ void append_placed_chunks(std::vector<PdfPlacedChunk>& placed,
               }
             }
             out << "\" ";
+            if (item.mark >= 0) out << "data-mark=\"" << item.mark << "\" ";
             out << "stroke=\""
                 << (item.style.has_stroke ? svg_rgb(item.style.stroke) : std::string("none")) << "\" ";
             if (item.style.has_stroke) {

@@ -17,6 +17,24 @@ namespace {
 // Regressions of the renderer and the trace setters; they run before the larger smoke scenario.
 void run_regressions() {
   using namespace pluss::pl;
+  // Hex colours use the same channel order and normalization as from_u8.
+  {
+    constexpr auto ice = Rgba::from_hex("#F7FBFF");
+    constexpr auto rgb = Rgba::from_u8(247, 251, 255);
+    static_assert(ice.red == rgb.red && ice.green == rgb.green && ice.blue == rgb.blue && ice.alpha == 1.0);
+    constexpr auto translucent = Rgba::from_hex("#f7FbFf80");
+    static_assert(translucent.red == ice.red && translucent.green == ice.green && translucent.blue == ice.blue);
+    static_assert(translucent.alpha == Rgba::from_u8(247, 251, 255, 128).alpha);
+    static_assert(Rgba::from_hex("#00000000").alpha == 0.0);
+    static_assert(Rgba::from_hex("#000000FF").alpha == 1.0);
+    for (const auto* bad : {"", "#fff", "F7FBFF", "#1234567", "#112233445", "#12345g", "#ffffff-1"}) {
+      bool rejected = false;
+      try { (void)Rgba::from_hex(bad); }
+      catch (const pluss::Error&) { rejected = true; }
+      assert(rejected);
+    }
+  }
+
   // The field of view moves the camera: a perspective view changes with view_angle, and the default of 30 degrees is unchanged.
   {
     const auto view_svg = [](double angle, bool set_angle) {
@@ -685,6 +703,58 @@ void run_regressions() {
     assert(fig.to_pdf().rfind("%PDF-1.4", 0) == 0);
   }
 
+  // Keep the projected tick parallel to the other floor axis. Centre its
+  // label on the tip, with clearance measured perpendicular to its own axis.
+  {
+    const auto sample = [](double gap, double rotation) {
+      Studio fig("spatial ticks");
+      auto& pane = fig.pane3();
+      pane.path3(std::vector<double>{-100, 0, 100}, std::vector<double>{-100, 0, 100},
+                 std::vector<double>{0, 120, 240});
+      pane.lens().look(45.0, 35.0);
+      pane.x_ticks(std::vector<double>{-100, 0, 100}, std::vector<std::string_view>{"XL", "XM", "XR"});
+      pane.y_ticks(std::vector<double>{-100, 0, 100}, std::vector<std::string_view>{"-100", "MID", "END"});
+      pane.y_tick_label_gap(gap).y_tick_rotation(rotation);
+      const auto svg = fig.to_svg();
+      const auto tick = [&](const std::string& label) {
+        const auto at = svg.rfind(">" + label + "<");
+        assert(at != std::string::npos);
+        const auto text = svg.rfind("<text ", at);
+        const auto path = svg.rfind("<path d=\"", text);
+        std::istringstream data(svg.substr(path + std::string_view("<path d=\"").size(), text - path));
+        char move, line;
+        double x, y, tx, ty;
+        data >> move >> x >> y >> line >> tx >> ty;
+        assert(data && move == 'M' && line == 'L');
+        return std::array{x, y, tx, ty, std::stod(svg.substr(svg.find("x=\"", text) + 3)),
+                          std::stod(svg.substr(svg.find("y=\"", text) + 3))};
+      };
+      const auto outer = tick("-100");
+      const auto middle = tick("MID");
+      const double dx = middle[0] - outer[0], dy = middle[1] - outer[1];
+      const double length = std::hypot(dx, dy);
+      const auto xl = tick("XL"), xr = tick("XR");
+      const double ux = xr[0] - xl[0], uy = xr[1] - xl[1];
+      const double mx = outer[2] - outer[0], my = outer[3] - outer[1];
+      constexpr double svg_tolerance = 0.001;
+      assert(std::hypot(mx, my) > svg_tolerance);
+      assert(std::abs(mx * uy - my * ux) / std::hypot(ux, uy) < svg_tolerance);
+      const double nx = -dy / length, ny = dx / length;
+      const double ax = outer[4] - outer[2], ay = outer[5] - outer[3];
+      if (rotation == 0.0) {
+        const auto& style = fig.style_options();
+        const double baseline = (style.text_ascent_em - style.text_descent_em) * style.tick_font_pt / 2.0;
+        assert(std::abs(dx * ax + dy * (ay - baseline)) / length < svg_tolerance);
+      }
+      return ax * nx + ay * ny;
+    };
+    for (double rotation : {0.0, -30.0, 90.0}) {
+      const auto near = sample(0.0, rotation);
+      assert(near > 0.0);
+      assert(std::abs(sample(8.0, rotation) - near - 8.0) < 0.001);
+    }
+  }
+
   // On a 3D pane the axis label stays clear of the tick labels: longer labels, and labels turned upright, push it out.
   {
     const auto label_position = [](const char* tick_label, double rotation) {
@@ -725,7 +795,7 @@ void run_regressions() {
   // On a planar pane the room reserved below the axis is the measured reach of the tick labels: longer labels and
   // labels turned upright take more of it, so the plot area shrinks and the axis label never meets them.
   {
-    const auto plot_height = [](const char* tick_label, double rotation) {
+    const auto plot_height = [](const char* tick_label, double rotation, const char* expected_anchor = nullptr) {
       Studio fig("planar reach");
       auto& pane = fig.pane2("p");
       pane.trend(std::vector<double>{0, 1, 2}, std::vector<double>{0, 1, 0});
@@ -733,6 +803,13 @@ void run_regressions() {
       pane.x_ticks(std::vector<double>{0.0, 1.0, 2.0}, std::vector<std::string_view>{tick_label, tick_label, tick_label});
       pane.x_tick_rotation(rotation);
       const std::string svg = fig.to_svg();
+      if (expected_anchor) {
+        const auto end = svg.find(std::string(">") + tick_label + "<");
+        assert(end != std::string::npos);
+        const auto start = svg.rfind("<text ", end);
+        const auto tag = svg.substr(start, end - start);
+        assert(tag.find(std::string("text-anchor=\"") + expected_anchor + "\"") != std::string::npos);
+      }
       const auto group = svg.find("<g clip-path");
       assert(group != std::string::npos);
       const auto path = svg.find("<path d=\"", group) + 9;
@@ -751,6 +828,13 @@ void run_regressions() {
       }
       return highest - lowest;
     };
+    // Mirrored angles must hang below the axis and reserve the same depth.
+    const auto negative = plot_height("Sales region", -30.0, "end");
+    const auto positive = plot_height("Sales region", 30.0, "start");
+    assert(negative == positive);
+    assert(negative < plot_height("Sales region", 0.0, "middle"));
+    assert(plot_height("Sales region", -90.0, "end") == plot_height("Sales region", 90.0, "start"));
+    plot_height("Sales region", 330.0, "end");
     assert(plot_height("a much longer tick label", 60.0) < plot_height("a", 60.0));
     assert(plot_height("tick label", 90.0) < plot_height("tick label", 60.0));
     assert(plot_height("tick label", 60.0) < plot_height("tick label", 0.0));

@@ -1,4 +1,5 @@
 #include "pluss/pl/plusspl.h"
+#include "pluss/pl/geo.h"
 
 #include <algorithm>
 #include <cmath>
@@ -101,6 +102,9 @@ void require_ribbon_compatible(const RibbonData& data, std::string_view where) {
     PLUSS_FAIL(std::string(where) + ": y cannot be empty");
   }
   const std::int64_t rows = data.y.dim() == 2 ? data.y.sizes()[0] : data.y.numel();
+  if (data.floor.has_value() && (data.y.dim() != 1 || data.floor->numel() != data.y.numel())) {
+    PLUSS_FAIL(std::string(where) + ": the lower edge must be a vector as long as y");
+  }
   const bool x_vector_ok = series_is_vector(data.x) && series_vector_extent(data.x) == rows;
   const bool x_matrix_ok = data.y.dim() == 2 && data.x.dim() == 2 &&
                            data.x.sizes()[0] == data.y.sizes()[0] &&
@@ -435,7 +439,7 @@ void validate_trace_payload(TraceKind kind, const TracePayload& payload) {
 }
 
 [[nodiscard]] std::size_t pane_overlay_index(const Pane& pane) noexcept {
-  return pane.trace_count() + pane.rules().size() + pane.bands().size() + pane.pins().size();
+  return pane.trace_count() + pane.rules().size() + pane.slopes().size() + pane.bands().size() + pane.pins().size();
 }
 
 [[nodiscard]] RuleCue make_rule(const Pane& pane, CueAxis axis, double value, std::string label) {
@@ -1068,6 +1072,20 @@ Pane& Pane::rule_z(double value, std::string label) {
   return *this;
 }
 
+Pane& Pane::rule_slope(double slope, double intercept, std::string label) {
+  if (!std::isfinite(slope) || !std::isfinite(intercept)) {
+    PLUSS_FAIL("rule_slope: slope and intercept must be finite");
+  }
+  SlopeCue cue;
+  cue.slope = slope;
+  cue.intercept = intercept;
+  cue.label = std::move(label);
+  cue.color = theme_tokens().accent(pane_overlay_index(*this));
+  cue.width = make_rule(*this, CueAxis::Y, 0.0, {}).width;
+  slopes_.push_back(std::move(cue));
+  return *this;
+}
+
 Pane& Pane::band_x(Range1d span, std::string label) {
   require_range(span, "band_x");
   bands_.push_back(make_band(*this, CueAxis::X, span, std::move(label)));
@@ -1200,6 +1218,47 @@ void Pane::ensure_volumetric_(std::string_view op) const {
   if (kind_ != PaneKind::Volumetric) {
     PLUSS_FAIL(std::string(op) + " requires a volumetric pane");
   }
+}
+
+Trace& Pane::world_map(const std::vector<std::string>& countries, const Series& values) {
+  if (countries.empty()) PLUSS_FAIL("Pane::world_map needs at least one country");
+  const auto amounts = values.items<double>();
+  if (amounts.size() != countries.size()) PLUSS_FAIL("Pane::world_map needs one value for each country");
+  std::vector<bool> used(world::country_count, false);
+  std::vector<double> lon, lat, size;
+  for (std::size_t row = 0; row < countries.size(); ++row) {
+    const auto country = geo::find(countries[row]);
+    if (!country) PLUSS_FAIL("Not a country name: " + countries[row]);
+    if (used[*country]) PLUSS_FAIL("Two rows name the same country: " + countries[row]);
+    used[*country] = true;
+    lon.push_back(world::countries[*country].lon);
+    lat.push_back(world::countries[*country].lat);
+    size.push_back(std::isfinite(amounts[row]) ? std::max(amounts[row], 0.0) : 0.0);
+  }
+  const auto outlines = [&](bool chosen) {
+    std::vector<double> x, y;
+    for (std::size_t c = 0; c < world::country_count; ++c) {
+      if (used[c] != chosen) continue;
+      for (const auto& ring : geo::outline(c)) {
+        x.insert(x.end(), ring.lon.begin(), ring.lon.end());
+        y.insert(y.end(), ring.lat.begin(), ring.lat.end());
+        x.push_back(std::numeric_limits<double>::quiet_NaN());   // a missing value ends one outline
+        y.push_back(std::numeric_limits<double>::quiet_NaN());
+      }
+    }
+    return std::pair{std::move(x), std::move(y)};
+  };
+  const auto colour = [](const unsigned (&rgb)[3]) { return Rgba::from_u8(rgb[0], rgb[1], rgb[2]); };
+  auto [world_x, world_y] = outlines(false);
+  trend(pluss::make_series(std::move(world_x)), pluss::make_series(std::move(world_y))).stroke(colour(geo::world_rgb)).width(geo::world_width).fill_shapes();
+  auto [data_x, data_y] = outlines(true);
+  if (!data_x.empty())
+    trend(pluss::make_series(std::move(data_x)), pluss::make_series(std::move(data_y))).stroke(colour(geo::data_rgb)).width(geo::data_width).fill_shapes();
+  x_limits({geo::west, geo::east});
+  y_limits({geo::south, geo::north});
+  const double top = size.empty() ? 0.0 : *std::max_element(size.begin(), size.end());
+  for (auto& value : size) value = top > 0.0 ? value / top * geo::bubble_area : 0.0;
+  return cloud(pluss::make_series(std::move(lon)), pluss::make_series(std::move(lat)), pluss::make_series(std::move(size)));
 }
 
 Trace& Pane::add_trace_(TraceKind kind, TracePayload payload) {

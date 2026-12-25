@@ -3079,6 +3079,47 @@ Trace& pieplot(Pane& pane, Values&& values, std::initializer_list<std::string_vi
   return pieplot(pane, std::forward<Values>(values), pluss::msharp::RangeView::Of<std::string_view>(labels));
 }
 
+// A bubble chart: a point at (`x`, `y`) for each name in `labels`, drawn as a disc whose area follows `size` and with the name
+// written beside it. The largest disc has a radius of `largest` times the smaller side of the plot area (at most 0.5), so the
+// picture keeps its proportions whatever the units of `size`. Throws pluss::Error when the lengths differ or `largest` is out of range.
+template <class X, class Y, class Size>
+Trace& bubble_chart(Pane& pane, X&& x, Y&& y, Size&& size, pluss::msharp::RangeView::Of<std::string_view> labels, double largest = 0.08) {
+  Trace& trace = pane.cloud(detail::to_series(std::forward<X>(x)), detail::to_series(std::forward<Y>(y)), detail::to_series(std::forward<Size>(size)));
+  std::vector<std::string> names;
+  for (const auto name : labels) names.emplace_back(name);
+  return trace.bubbles(largest).point_labels(std::move(names));
+}
+
+// The same without names: one disc for each point.
+template <class X, class Y, class Size>
+Trace& bubble_chart(Pane& pane, X&& x, Y&& y, Size&& size, double largest = 0.08) {
+  return pane.cloud(detail::to_series(std::forward<X>(x)), detail::to_series(std::forward<Y>(y)), detail::to_series(std::forward<Size>(size)))
+      .bubbles(largest);
+}
+
+template <class X, class Y, class Size>
+Trace& bubble_chart(Pane& pane, X&& x, Y&& y, Size&& size, std::initializer_list<std::string_view> labels, double largest = 0.08) {
+  return bubble_chart(pane, std::forward<X>(x), std::forward<Y>(y), std::forward<Size>(size),
+                      pluss::msharp::RangeView::Of<std::string_view>(labels), largest);
+}
+
+// A donut: a pie whose centre is left empty. `hole` is the share of the radius left empty, from 0 (a whole pie) up to but not
+// including 1; the default leaves the middle half empty. Throws pluss::Error outside that range.
+template <class Values>
+Trace& donutplot(Pane& pane, Values&& values, pluss::msharp::RangeView::Of<std::string_view> labels, double hole = 0.5) {
+  return pieplot(pane, std::forward<Values>(values), labels).hole(hole);
+}
+
+template <class Values>
+Trace& donutplot(Pane& pane, Values&& values, std::initializer_list<std::string_view> labels, double hole = 0.5) {
+  return pieplot(pane, std::forward<Values>(values), labels).hole(hole);
+}
+
+// A bubble map: the countries named in `countries`, each with a bubble whose area follows its value in `values`.
+inline Trace& mapplot(Pane& pane, const Note& countries, const Series& values) {
+  return pane.world_map(detail::note_values(countries), values);
+}
+
 template <class X, class Y>
 Trace& regplot(Pane& pane, X&& x, Y&& y, const RegPlotOptions& options = {}) {
   const auto [sx, sy] = detail::finite_xy(

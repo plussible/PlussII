@@ -58,7 +58,7 @@ struct StyleOptions {
   // ---- 3D axes (em of the tick font, or of the axis-label font where stated). -------------------------------
   double spatial_tick_length_em{0.6}; // length of a tick mark on the x and y axes of a 3D pane
   double spatial_z_tick_length_em{0.55}; // length of a tick mark on the z axis of a 3D pane
-  double spatial_tick_text_gap_em{1.4}; // gap from a tick to its text on a 3D pane
+  double spatial_tick_text_gap_em{spatial_tick_length_em / 2.0}; // perpendicular gap from tick tip to text
   double spatial_axis_label_base_gap_em{2.1}; // of the axis-label font
   double text_ascent_em{0.8}; // a line of text above its baseline
   double text_descent_em{0.2}; // and below it
@@ -308,9 +308,13 @@ struct StyleOptions {
   double pie_steps_per_full_turn{48.0}; // and this many for a slice of the whole circle
   double pie_label_radius_factor{1.15}; // slice labels sit this far out, in radii
   double pie_label_font_pt{10.0}; // size of the labels of a pie
+  double bubble_label_font_pt{9.0}; // size of the name written beside a bubble
+  double bubble_label_gap_pt{3.0}; // space between a bubble's edge and its name
   double ribbon_palette_sample{0.58}; // a single-band ribbon
   double columns_palette_sample{0.62}; // position in the palette of the colour of bars
   double bucket_palette_sample{0.55}; // position in the palette of the colour of histogram bars
+  double mark_label_font_pt{10.0}; // size of the value written on a bar or histogram bin
+  double mark_label_gap_em{0.35}; // gap between a bar's tip and its value, of the mark font
   double columns_outline_stroke_pt{0.8}; // width of the outline of bars
   double bucket_outline_stroke_pt{0.8}; // width of the outline of histogram bars
   double filled_outline_stroke_pt{0.9}; // ribbon and wedge outlines
@@ -685,9 +689,13 @@ struct StyleOptions {
   if (!std::isfinite(o.pie_steps_per_full_turn)) return "pie_steps_per_full_turn";
   if (!std::isfinite(o.pie_label_radius_factor)) return "pie_label_radius_factor";
   if (!std::isfinite(o.pie_label_font_pt)) return "pie_label_font_pt";
+  if (!std::isfinite(o.bubble_label_font_pt)) return "bubble_label_font_pt";
+  if (!std::isfinite(o.bubble_label_gap_pt)) return "bubble_label_gap_pt";
   if (!std::isfinite(o.ribbon_palette_sample)) return "ribbon_palette_sample";
   if (!std::isfinite(o.columns_palette_sample)) return "columns_palette_sample";
   if (!std::isfinite(o.bucket_palette_sample)) return "bucket_palette_sample";
+  if (!std::isfinite(o.mark_label_font_pt)) return "mark_label_font_pt";
+  if (!std::isfinite(o.mark_label_gap_em)) return "mark_label_gap_em";
   if (!std::isfinite(o.columns_outline_stroke_pt)) return "columns_outline_stroke_pt";
   if (!std::isfinite(o.bucket_outline_stroke_pt)) return "bucket_outline_stroke_pt";
   if (!std::isfinite(o.filled_outline_stroke_pt)) return "filled_outline_stroke_pt";

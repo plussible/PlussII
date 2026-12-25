@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <concepts>
 #include <deque>
 #include <initializer_list>
@@ -46,6 +47,26 @@ struct Rgba {
         static_cast<double>(alpha_u8) / 255.0,
     };
   }
+
+  // CSS channel order: #RRGGBB or #RRGGBBAA, with opaque alpha by default.
+  [[nodiscard]] static constexpr Rgba from_hex(std::string_view hex) {
+    constexpr std::size_t rgb_length = sizeof("#RRGGBB") - 1;
+    constexpr std::size_t rgba_length = sizeof("#RRGGBBAA") - 1;
+    if ((hex.size() != rgb_length && hex.size() != rgba_length) || !hex.starts_with('#')) {
+      PLUSS_FAIL("Rgba::from_hex expects #RRGGBB or #RRGGBBAA");
+    }
+    const auto digit = [](char c) -> unsigned {
+      if (c >= '0' && c <= '9') return c - '0';
+      if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+      if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+      PLUSS_FAIL("Rgba::from_hex expects hexadecimal digits");
+    };
+    const auto byte = [&](std::size_t offset) {
+      return (digit(hex[offset]) << 4) | digit(hex[offset + 1]);
+    };
+    return hex.size() == rgb_length ? from_u8(byte(1), byte(3), byte(5))
+                                    : from_u8(byte(1), byte(3), byte(5), byte(7));
+  }
 };
 
 struct Vec3d {
@@ -81,7 +102,7 @@ inline constexpr KeyShape Vertical = KeyShape::Vertical;
 enum class ScaleKind : std::uint8_t { Linear, Log10, SymLog };
 enum class LimitMode : std::uint8_t { AutoFit, Manual };
 enum class LimitMethod : std::uint8_t { TickAligned, Tight, Padded };
-enum class TickFormat : std::uint8_t { Auto, Plain, Fixed3, Fixed6, Scientific, Engineering, Integer, Percent };
+enum class TickFormat : std::uint8_t { Auto, Plain, Fixed3, Fixed6, Scientific, Engineering, Integer, Percent, Grouped, Compact };
 enum class ProjectionKind : std::uint8_t { Perspective, Orthographic };
 enum class LightSpace : std::uint8_t { Camera, Data };
 enum class LightStyle : std::uint8_t { Local, Infinite };
@@ -121,6 +142,15 @@ enum class CueAxis : std::uint8_t { X, Y, Z };
 struct RuleCue {
   CueAxis axis{CueAxis::X};
   double value{0.0};
+  std::string label{};
+  Rgba color{Rgba::from_u8(181, 80, 54, 220)};
+  double width{1.1};
+};
+
+// A straight line y = intercept + slope * x, drawn across the plot where it falls inside the displayed ranges.
+struct SlopeCue {
+  double slope{1.0};
+  double intercept{0.0};
   std::string label{};
   Rgba color{Rgba::from_u8(181, 80, 54, 220)};
   double width{1.1};
@@ -324,6 +354,8 @@ struct RibbonData {
   Series x = pluss::series::undefined();
   Series y = pluss::series::undefined();
   double base{0.0};
+  // A lower edge for each x (one column only); when set it replaces the constant base, so the ribbon is a band between two lines.
+  std::optional<Series> floor{};
 };
 
 struct SpikeData {
@@ -460,6 +492,12 @@ namespace detail {
 struct ViewAccess;  // the window's view engine (views.h) rewrites copies of a figure through this
 }
 
+// Where a bar or histogram bin shows its value: not at all, just beyond its tip, or inside it at the tip.
+enum class MarkLabels : std::uint8_t { None, Outside, Inside };
+
+// The opacity a filled shape (a region of a map) has, as a share of its outline colour's own.
+inline constexpr double shape_fill_alpha = 0.35;
+
 class Trace {
  public:
   Trace(TraceKind kind, TracePayload payload);
@@ -476,7 +514,18 @@ class Trace {
   [[nodiscard]] MaterialProfile material_profile() const noexcept { return material_profile_; }
   [[nodiscard]] bool transparent() const noexcept { return transparent_; }
   [[nodiscard]] bool annotate_levels() const noexcept { return annotate_levels_; }
+  [[nodiscard]] MarkLabels mark_labels() const noexcept { return mark_labels_; }
+  // Turns a value into the text of its mark; empty means the default (the value in its shortest general form).
+  [[nodiscard]] const std::function<std::string(double)>& mark_text() const noexcept { return mark_text_; }
   [[nodiscard]] bool visible() const noexcept { return visible_; }
+  // The share of a pie's radius left empty at its centre; 0 is a whole pie.
+  [[nodiscard]] double hole() const noexcept { return hole_; }
+  // The radius of the largest bubble of a cloud, as a share of the smaller side of the plot area; 0 leaves marker sizes absolute.
+  [[nodiscard]] double bubble_share() const noexcept { return bubble_share_; }
+  // The name written beside each point of a cloud; empty for none.
+  [[nodiscard]] const std::vector<std::string>& point_labels() const noexcept { return point_labels_; }
+  // True when each run of points between missing values is drawn as a closed, filled shape (a region of a map).
+  [[nodiscard]] bool shapes_filled() const noexcept { return shapes_filled_; }
   // True once `stroke` or `width` has been called on this trace. A filled kind (columns, histogram, ribbon, pie) takes its
   // fill from the palette until its colour is set, and its outline width from the kind until its width is set.
   [[nodiscard]] bool stroke_explicit() const noexcept { return stroke_explicit_; }
@@ -492,8 +541,25 @@ class Trace {
   Trace& material(MaterialProfile profile) noexcept;
   Trace& transparent(bool enable) noexcept;
   Trace& annotate_levels(bool enable) noexcept;
+  // Writes each bar's (or histogram bin's) value at its tip. Affects bars and histograms only.
+  Trace& mark_labels(MarkLabels where) noexcept;
+  Trace& mark_text(std::function<std::string(double)> text);
+  // Leaves the centre of a pie empty, so its slices form a ring: `share` is the part of the radius left empty, from 0 (a whole pie)
+  // up to but not including 1. Affects pies only. Throws pluss::Error outside that range.
+  Trace& hole(double share);
+  // Draws a cloud as bubbles: the area of each follows its size, and the largest has a radius of `largest` times the smaller
+  // side of the plot area, so the picture keeps its proportions whatever the units of the sizes. `largest` must be above 0 and
+  // at most 0.5; 0 turns it off. Affects clouds drawn with sizes. Throws pluss::Error outside that range.
+  Trace& bubbles(double largest);
+  // Writes a name beside each point of a cloud, in the order of the points. Throws pluss::Error when the count differs from the points'.
+  Trace& point_labels(std::vector<std::string> names);
   Trace& hide() noexcept;
   Trace& show() noexcept;
+  // Closes and fills every run of points between missing values; the fill is the trace's colour, lightened.
+  Trace& fill_shapes(bool enable = true) noexcept {
+    shapes_filled_ = enable;
+    return *this;
+  }
 
  private:
   friend class Pane;
@@ -510,7 +576,13 @@ class Trace {
   MaterialProfile material_profile_{MaterialProfile::Default};
   bool transparent_{false};
   bool annotate_levels_{false};
+  MarkLabels mark_labels_{MarkLabels::None};
+  std::function<std::string(double)> mark_text_{};
   bool visible_{true};
+  double hole_{0.0};
+  double bubble_share_{0.0};
+  std::vector<std::string> point_labels_{};
+  bool shapes_filled_{false};
   bool stroke_explicit_{false};
   bool width_explicit_{false};
   std::uint8_t derived_{0};  // drawn by a window view (a fit line, markers), not part of the figure's own data: 1 follows the series it comes from, 2 sits behind it
@@ -629,6 +701,7 @@ class Pane {
   [[nodiscard]] bool scale_guide_enabled() const noexcept { return scale_guide_; }
   [[nodiscard]] const std::string& caption_text() const noexcept { return caption_; }
   [[nodiscard]] const std::vector<RuleCue>& rules() const noexcept { return rules_; }
+  [[nodiscard]] const std::vector<SlopeCue>& slopes() const noexcept { return slopes_; }
   [[nodiscard]] const std::vector<BandCue>& bands() const noexcept { return bands_; }
   [[nodiscard]] const std::vector<PinCue>& pins() const noexcept { return pins_; }
   [[nodiscard]] const std::string& x_align_group() const noexcept { return x_align_group_; }
@@ -745,6 +818,9 @@ class Pane {
   Pane& rule_x(double value, std::string label = {});
   Pane& rule_y(double value, std::string label = {});
   Pane& rule_z(double value, std::string label = {});
+  // An inclined reference line y = intercept + slope * x (slope 1 and intercept 0 is the line where y equals x). It never
+  // widens the axes: the part inside the displayed ranges is drawn.
+  Pane& rule_slope(double slope, double intercept = 0.0, std::string label = {});
   Pane& band_x(Range1d span, std::string label = {});
   Pane& band_y(Range1d span, std::string label = {});
   Pane& band_z(Range1d span, std::string label = {});
@@ -846,6 +922,10 @@ class Pane {
                                 detail::to_series(std::forward<Size>(size)),
                                 detail::to_series(std::forward<Color>(color))});
   }
+
+  // A map of the world: every country outlined, the countries named drawn filled, and a bubble on each whose area follows
+  // its value. A name that is not a country, or a country named twice, is an error. Returns the bubbles.
+  Trace& world_map(const std::vector<std::string>& countries, const Series& values);
 
   template <class X, class Y, class Z>
   Trace& cloud3(X&& x, Y&& y, Z&& z) {
@@ -978,6 +1058,17 @@ class Pane {
                                  base});
   }
 
+  // The area between a lower and an upper line, such as the band of a forecast.
+  template <class X, class Lower, class Upper>
+  Trace& band(X&& x, Lower&& lower, Upper&& upper) {
+    ensure_planar_("band");
+    return add_trace_(TraceKind::Ribbon,
+                      RibbonData{detail::to_series(std::forward<X>(x)),
+                                 detail::to_series(std::forward<Upper>(upper)),
+                                 0.0,
+                                 detail::to_series(std::forward<Lower>(lower))});
+  }
+
   template <class Y, class E>
   Trace& whisk(Y&& y, E&& err) {
     ensure_planar_("whisk");
@@ -1085,6 +1176,7 @@ class Pane {
   template <class Values>
   Trace& bucket(Values&& values, int bins = 12) {
     ensure_planar_("bucket");
+    follow_bars_();
     return add_trace_(TraceKind::Bucket,
                       BucketData{detail::to_series(std::forward<Values>(values)), bins, std::nullopt});
   }
@@ -1092,6 +1184,7 @@ class Pane {
   template <class Values>
   Trace& bucket(Values&& values, int bins, Range1d range) {
     ensure_planar_("bucket");
+    follow_bars_();
     return add_trace_(TraceKind::Bucket,
                       BucketData{detail::to_series(std::forward<Values>(values)), bins, range});
   }
@@ -1440,6 +1533,8 @@ class Pane {
   friend struct detail::ViewAccess;
 
   void ensure_planar_(std::string_view op) const;
+  // A histogram draws bars over exactly its data, so its x axis follows the data rather than a tick boundary.
+  void follow_bars_() noexcept { x_axis_.limit_method = LimitMethod::Tight; }
   void ensure_volumetric_(std::string_view op) const;
   Trace& add_trace_(TraceKind kind, TracePayload payload);
   void sync_grid_flags_() noexcept;
@@ -1462,6 +1557,7 @@ class Pane {
   bool scale_guide_{false};
   std::string caption_{};
   std::vector<RuleCue> rules_{};
+  std::vector<SlopeCue> slopes_{};
   std::vector<BandCue> bands_{};
   std::vector<PinCue> pins_{};
   std::string x_align_group_{};

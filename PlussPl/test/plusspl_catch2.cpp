@@ -1,4 +1,5 @@
 #include <pluss/pluss.h>
+#include <pluss/pl/geo.h>
 
 #include <algorithm>
 #include <array>
@@ -40,6 +41,19 @@ namespace {
 }
 
 } // namespace
+
+TEST_CASE("PlussPl draws a world map and refuses what is not a country", "[plusspl][map]") {
+  using namespace pluss::pl;
+  Studio atlas("atlas", Theme::ocean());
+  auto& pane = atlas.pane2();
+  pane.world_map({"Canada", "usa", "Germany"}, pluss::make_series(std::vector<double>{3.0, 9.0, 1.0}));
+  REQUIRE(geo::find("United States of America") == geo::find("US"));
+  REQUIRE(!geo::find("Atlantis"));
+  for (std::size_t i = 0; i < world::country_count; ++i) REQUIRE(geo::find(world::countries[i].name) == i);   // every country is found by its own name
+  REQUIRE_THROWS_AS(atlas.pane2().world_map({}, pluss::make_series(std::vector<double>{})), pluss::Error);
+  REQUIRE_THROWS_AS(atlas.pane2().world_map({"Atlantis"}, pluss::make_series(std::vector<double>{1.0})), pluss::Error);
+  REQUIRE_THROWS_AS(atlas.pane2().world_map({"France", "FR"}, pluss::make_series(std::vector<double>{1.0, 2.0})), pluss::Error);
+}
 
 TEST_CASE("PlussPl fits a figure to a notebook's output and keeps its real size", "[plusspl][notebook]") {
   const auto svg = pluss::pl::detail::notebook_svg(
@@ -1021,4 +1035,58 @@ TEST_CASE("PlussPl keeps the whole name of a turned y label on request, and othe
     REQUIRE(count(svg, "adult") == 30);
     REQUIRE(svg.find("...</text>") == std::string::npos);
   }
+}
+
+TEST_CASE("PlussPl draws a pie with an empty centre when a hole is set", "[plusspl][pie]") {
+  const auto draw = [](double hole) {
+    pluss::pl::Studio book("ring");
+    auto& pane = book.pane2();
+    pane.wedge(std::array<double, 3>{3.0, 2.0, 1.0}, {"a", "b", "c"}).hole(hole);
+    return book.to_svg();
+  };
+  const auto whole = draw(0.0), ring = draw(0.5);
+  REQUIRE(whole != ring);
+  REQUIRE(ring.size() > whole.size());   // a slice of a ring walks the inner edge back as well
+  pluss::pl::Studio book("ring");
+  auto& trace = book.pane2().wedge(std::array<double, 2>{1.0, 1.0});
+  REQUIRE(trace.hole() == 0.0);
+  REQUIRE_THROWS(trace.hole(1.0));
+  REQUIRE_THROWS(trace.hole(-0.1));
+}
+
+TEST_CASE("PlussPl draws bubbles sized by area, with a name beside each", "[plusspl][bubble]") {
+  using namespace pluss::pl;
+  const auto draw = [](bool bubbled) {
+    Studio book("bubbles");
+    auto& pane = book.pane2();
+    auto& trace = flash::bubble_chart(pane, std::array<double, 3>{1.0, 2.0, 3.0}, std::array<double, 3>{3.0, 1.0, 2.0},
+                                      std::array<double, 3>{4.0e6, 1.0e6, 9.0e6}, {"North", "South", "West"});
+    if (!bubbled) trace.bubbles(0.0).point_labels({});
+    return book.to_svg();
+  };
+  const auto plain = draw(false), bubbled = draw(true);
+  REQUIRE(bubbled.find("North") != std::string::npos);
+  REQUIRE(bubbled.find("West") != std::string::npos);
+  REQUIRE(plain.find("North") == std::string::npos);
+  Studio book("bubble-errors");
+  auto& pane = book.pane2();
+  REQUIRE_THROWS(flash::bubble_chart(pane, std::array<double, 2>{1.0, 2.0}, std::array<double, 2>{1.0, 2.0},
+                                     std::array<double, 2>{1.0, 2.0}, {"only one"}));
+  REQUIRE_THROWS(flash::bubble_chart(pane, std::array<double, 1>{1.0}, std::array<double, 1>{1.0}, std::array<double, 1>{1.0}, {"a"}, 0.9));
+}
+
+TEST_CASE("PlussPl draws an inclined reference line inside the displayed ranges", "[plusspl][rule]") {
+  pluss::pl::Studio book("slope");
+  auto& pane = book.pane2();
+  pane.x_limits(pluss::pl::Range1d{0.0, 10.0}).y_limits(pluss::pl::Range1d{0.0, 10.0});
+  pane.rule_slope(1.0, 0.0, "parity");
+  REQUIRE(pane.slopes().size() == 1);
+  const auto with_line = book.to_svg();
+  REQUIRE(with_line.find("parity") != std::string::npos);
+  pluss::pl::Studio other("flat");
+  auto& plain = other.pane2();
+  plain.x_limits(pluss::pl::Range1d{0.0, 10.0}).y_limits(pluss::pl::Range1d{0.0, 10.0});
+  plain.rule_slope(1.0, 100.0, "far");  // above the displayed range: nothing is drawn
+  REQUIRE(other.to_svg().find("far") == std::string::npos);
+  REQUIRE_THROWS(pane.rule_slope(std::nan(""), 0.0));
 }

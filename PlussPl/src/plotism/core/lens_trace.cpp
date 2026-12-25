@@ -150,6 +150,37 @@ Trace& Trace::annotate_levels(bool enable) noexcept {
   return *this;
 }
 
+Trace& Trace::bubbles(double largest) {
+  if (!(largest >= 0.0 && largest <= 0.5)) PLUSS_FAIL("bubbles: the largest radius must be a share of the plot from 0 to 0.5");
+  bubble_share_ = largest;
+  return *this;
+}
+
+Trace& Trace::point_labels(std::vector<std::string> names) {
+  if (const auto* cloud = std::get_if<CloudData>(&payload_)) {
+    if (!names.empty() && static_cast<std::int64_t>(names.size()) != cloud->x.numel())
+      PLUSS_FAIL("point_labels: give one name for each point");
+  }
+  point_labels_ = std::move(names);
+  return *this;
+}
+
+Trace& Trace::hole(double share) {
+  if (!(share >= 0.0 && share < 1.0)) PLUSS_FAIL("hole: the share of the radius left empty must be at least 0 and below 1");
+  hole_ = share;
+  return *this;
+}
+
+Trace& Trace::mark_labels(MarkLabels where) noexcept {
+  mark_labels_ = where;
+  return *this;
+}
+
+Trace& Trace::mark_text(std::function<std::string(double)> text) {
+  mark_text_ = std::move(text);
+  return *this;
+}
+
 Trace& Trace::hide() noexcept {
   visible_ = false;
   return *this;
