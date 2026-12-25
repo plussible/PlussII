@@ -371,6 +371,10 @@ def skip_space(code, i):
 
 CALL_STATEMENT = re.compile(r"[A-Za-z_]\w*(?:\s*::\s*\w+|\s*\.\s*\w+|\s*->\s*\w+)*\s*\(")
 CAPTURE_DEFAULT = re.compile(r"\[\s*[&=]\s*[,\]]")
+# A lambda: its capture list, then its parameters or its body.
+LAMBDA = re.compile(r"\[[^\[\]]*\]\s*(?:\(|\{|mutable\b|->)")
+# A statement that starts with a name (and what is read from it) and goes on with an operator: `std::cout << f(...)`, `x = f(...)`.
+OPERATOR_STATEMENT = re.compile(r"[A-Za-z_]\w*(?:\s*::\s*\w+|\s*\.\s*\w+|\s*->\s*\w+|\s*\[[^\]\n]*\])*\s*(?:<<|>>=?|[-+*/%&|^]=|=(?!=))")
 NOT_A_CALL = {"if", "for", "while", "switch", "return", "sizeof", "decltype", "alignof", "static_assert", "throw", "co_return", "typeid", "catch"}
 
 
@@ -429,7 +433,7 @@ def statement_end(code, i):
             else:
                 break
         return j
-    if word in NOT_A_CALL or not CALL_STATEMENT.match(code, i):
+    if word in NOT_A_CALL or not (CALL_STATEMENT.match(code, i) or OPERATOR_STATEMENT.match(code, i)):
         return None
     depth = 0
     j = i
@@ -457,7 +461,8 @@ def wrap_statements(code):
     is called at once (a function of its own name: lambdas of different cells share names in the engine, and a second one
     ends it). A try statement declares its catch variable as a global that nothing defines, and a lambda that
     captures by default is refused as "non-local", in clang-repl before version 19. A function body is parsed the
-    ordinary way, so the same cell behaves the same on every system; nothing a cell declares is hidden, since the
+    ordinary way, so the same cell behaves the same on every system; and clang-repl 23 ends the engine when it
+    names the type of a lambda written inside a statement at the top level (its mangled name has no function to belong to); nothing a cell declares is hidden, since the
     wrapped statements declare only inside themselves."""
     out, i, n, at_start = [], 0, len(code), True
     depth = 0
@@ -479,7 +484,7 @@ def wrap_statements(code):
             end = statement_end(code, i)
             if end is not None:
                 text = code[i:end]
-                if re.search(r"\btry\b", text) or CAPTURE_DEFAULT.search(text):
+                if re.search(r"\btry\b", text) or CAPTURE_DEFAULT.search(text) or LAMBDA.search(text):
                     name = "__pluss_statement_%d" % next(STATEMENT_NUMBER)
                     out.append("void %s() {%s} %s();" % (name, text, name))
                     i = end
