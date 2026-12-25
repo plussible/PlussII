@@ -582,7 +582,19 @@ int main(int argc, const char** argv) {
     if (line == "%quit") break;
     try {
       if (line.rfind("%lib ", 0) == 0) {
-        report_error(interpreter.LoadDynamicLibrary(line.substr(5).c_str()));
+        std::string path = line.substr(5);
+        // A runtime DLL the process already holds under that name is the one to use: loaded by another path, the same name
+        // would be a second copy with a second set of per-thread state, and the cell's code and the libraries would disagree
+        // about which exception is being handled.
+        const std::string name = path.substr(path.find_last_of("\\/") + 1);
+        if (HMODULE held = GetModuleHandleA(name.c_str())) {
+          char held_path[MAX_PATH];
+          if (GetModuleFileNameA(held, held_path, sizeof(held_path)) > 0) {
+            if (std::getenv("PLUSS_ENGINE_TRACE_THROW") != nullptr && path != held_path) std::fprintf(stderr, "library %s is held as %s\n", path.c_str(), held_path);
+            path = held_path;
+          }
+        }
+        report_error(interpreter.LoadDynamicLibrary(path.c_str()));
         patch_runtime_imports();
         find_library_code();
       } else if (line.rfind("%userlib ", 0) == 0) {
