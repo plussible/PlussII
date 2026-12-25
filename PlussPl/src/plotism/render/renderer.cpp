@@ -3046,7 +3046,9 @@ struct YLabelFit {
   return layouts;
 }
 
-[[nodiscard]] Bounds2d bounds_for_planar(const Pane& pane) {
+[[nodiscard]] double estimated_text_extent(std::string_view text, double font_size);
+
+[[nodiscard]] Bounds2d bounds_for_planar(const Pane& pane, const Rect& plot) {
   Bounds2d bounds;
   bool only_radial = true;
   bool saw_visible_trace = false;
@@ -3219,6 +3221,57 @@ struct YLabelFit {
   }
 
   bounds.pad_if_flat();
+  // Bubbles are drawn with a radius in points (a share of the plot), so the axis range must leave room for the largest disc and
+  // for the name written beside it: every centre is kept at least its radius (plus its name, on the right) inside the plot.
+  if (bounds.valid() && plot.width > 0.0 && plot.height > 0.0) {
+    struct Reach { double x, y, left, right, below, above; };
+    std::vector<Reach> reaches;
+    for (const Trace& trace : pane.traces()) {
+      if (!trace.visible() || trace.bubble_share() <= 0.0) continue;
+      const auto* cloud_data = std::get_if<CloudData>(&trace.payload());
+      if (!cloud_data) continue;
+      const auto cloud = normalize_cloud(*cloud_data);
+      if (!cloud.size.has_values()) continue;
+      double largest = 0.0;
+      for (const double size : *cloud.size.values) if (std::isfinite(size)) largest = std::max(largest, size);
+      if (!(largest > 0.0)) continue;
+      const double scale = trace.bubble_share() * std::min(plot.width, plot.height) / std::sqrt(largest);
+      for (std::size_t i = 0; i < cloud.count; ++i) {
+        const double x = cloud.x.at(i), y = cloud.y.at(i);
+        if (!std::isfinite(x) || !std::isfinite(y)) continue;
+        const double radius = std::max(look().min_marker_radius_pt, std::sqrt(std::max(cloud.size.at(i), 0.0)) * scale);
+        const double half_text = 0.5 * look().bubble_label_font_pt;
+        double name = 0.0;
+        if (i < trace.point_labels().size() && !trace.point_labels()[i].empty())
+          name = look().bubble_label_gap_pt + estimated_text_extent(trace.point_labels()[i], look().bubble_label_font_pt);
+        const double vertical = std::max(radius, half_text);
+        reaches.push_back({x, y, radius, radius + name, vertical, vertical});
+      }
+    }
+    if (!reaches.empty()) {
+      // The range depends on the points' reach and their reach on the range: settle it by repeating until it stops moving.
+      const Bounds2d base = bounds;
+      Bounds2d fitted = base;
+      for (int round = 0; round < 64; ++round) {
+        const double span_x = fitted.max_x - fitted.min_x, span_y = fitted.max_y - fitted.min_y;
+        Bounds2d next = base;
+        for (const Reach& r : reaches) {
+          next.min_x = std::min(next.min_x, r.x - r.left * span_x / plot.width);
+          next.max_x = std::max(next.max_x, r.x + r.right * span_x / plot.width);
+          next.min_y = std::min(next.min_y, r.y - r.below * span_y / plot.height);
+          next.max_y = std::max(next.max_y, r.y + r.above * span_y / plot.height);
+        }
+        const bool still = std::abs(next.min_x - fitted.min_x) + std::abs(next.max_x - fitted.max_x) > 1e-12 * (span_x + 1.0) ||
+                           std::abs(next.min_y - fitted.min_y) + std::abs(next.max_y - fitted.max_y) > 1e-12 * (span_y + 1.0);
+        fitted = next;
+        if (!still || !fitted.valid()) break;
+      }
+      if (fitted.valid()) {
+        if (pane.x_axis().scale.kind != ScaleKind::Log10) { bounds.min_x = fitted.min_x; bounds.max_x = fitted.max_x; }
+        if (pane.y_axis().scale.kind != ScaleKind::Log10) { bounds.min_y = fitted.min_y; bounds.max_y = fitted.max_y; }
+      }
+    }
+  }
   if (only_radial && bounds.valid()) {
     const double radius = std::max(
         {std::abs(bounds.min_x), std::abs(bounds.max_x), std::abs(bounds.min_y), std::abs(bounds.max_y), 1.0});
@@ -7571,7 +7624,7 @@ DrawList build_draw_list(const Studio& studio) {
     if (pane.kind() == PaneKind::Planar) {
       radial_only[i] = pane_is_radial_only(pane);
       wedge_only[i] = pane_is_wedge_only(pane);
-      planar_bounds[i] = bounds_for_planar(pane);
+      planar_bounds[i] = bounds_for_planar(pane, layouts[i].plot);
     } else {
       volume_bounds[i] = bounds_for_volume(pane);
     }

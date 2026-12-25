@@ -3,7 +3,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <sstream>
 #include <limits>
 #include <optional>
 #include <string>
@@ -1073,6 +1076,60 @@ TEST_CASE("PlussPl draws bubbles sized by area, with a name beside each", "[plus
   REQUIRE_THROWS(flash::bubble_chart(pane, std::array<double, 2>{1.0, 2.0}, std::array<double, 2>{1.0, 2.0},
                                      std::array<double, 2>{1.0, 2.0}, {"only one"}));
   REQUIRE_THROWS(flash::bubble_chart(pane, std::array<double, 1>{1.0}, std::array<double, 1>{1.0}, std::array<double, 1>{1.0}, {"a"}, 0.9));
+}
+
+TEST_CASE("PlussPl keeps every bubble and its name inside the plot area", "[plusspl][bubble]") {
+  using namespace pluss::pl;
+  const auto number = [](const std::string& text, const std::string& key) {
+    const auto at = text.find(key + "=\"");
+    REQUIRE(at != std::string::npos);
+    return std::stod(text.substr(at + key.size() + 2));
+  };
+  // Bubbles of very different sizes at the corners of the data: the range must leave room for the largest, at any aspect ratio.
+  for (const double share : {0.08, 0.12, 0.3}) {
+    Studio book("bubble-room");
+    auto& pane = book.pane2("Regions");
+    pane.cloud(pluss::make_series(std::vector<double>{1, 2, 3}), pluss::make_series(std::vector<double>{2, 3, 1}),
+               pluss::make_series(std::vector<double>{10, 60, 200}))
+        .bubbles(share)
+        .point_labels({"small", "medium", "large"});
+    const auto svg = book.to_svg();
+    const auto clip = svg.find("<clipPath");
+    REQUIRE(clip != std::string::npos);
+    const auto rect = svg.substr(svg.find("<rect", clip), 160);
+    const double left = number(rect, "x"), top = number(rect, "y"), right = left + number(rect, "width"), bottom = top + number(rect, "height");
+    std::size_t discs = 0, names = 0;
+    for (std::size_t at = svg.find("<path d=\"M", clip); at != std::string::npos; at = svg.find("<path d=\"M", at + 1)) {
+      const auto end = svg.find("/>", at);
+      const auto path = svg.substr(at, end - at);
+      if (path.find("fill=\"none\"") != std::string::npos) continue;   // an outline, not a disc
+      ++discs;
+      const auto data = path.substr(9, path.find('"', 9) - 9);
+      std::istringstream numbers(data);
+      std::string word;
+      std::vector<double> values;
+      while (numbers >> word) if (word != "M" && word != "L" && word != "Z") values.push_back(std::stod(word));
+      for (std::size_t i = 0; i + 1 < values.size(); i += 2) {
+        REQUIRE(values[i] >= left - 1e-6);
+        REQUIRE(values[i] <= right + 1e-6);
+        REQUIRE(values[i + 1] >= top - 1e-6);
+        REQUIRE(values[i + 1] <= bottom + 1e-6);
+      }
+    }
+    for (std::size_t at = svg.find("<text", clip); at != std::string::npos; at = svg.find("<text", at + 1)) {
+      const auto end = svg.find("</text>", at);
+      const auto tag = svg.substr(at, end - at);
+      if (tag.find("text-anchor=\"start\"") == std::string::npos) continue;   // the names beside discs
+      ++names;
+      const auto name = tag.substr(tag.rfind('>') + 1);
+      const double x = number(tag, "x"), y = number(tag, "y"), size = number(tag, "font-size");
+      REQUIRE(x + static_cast<double>(name.size()) * size * 0.5 <= right);   // a name is about half its size wide per letter
+      REQUIRE(y - size >= top);
+      REQUIRE(y + size <= bottom + size);
+    }
+    REQUIRE(discs == 3);
+    REQUIRE(names == 3);
+  }
 }
 
 TEST_CASE("PlussPl draws an inclined reference line inside the displayed ranges", "[plusspl][rule]") {
