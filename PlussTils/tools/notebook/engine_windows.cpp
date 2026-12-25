@@ -367,7 +367,7 @@ void keep_tables_private(llvm::Module& module) {
   for (llvm::GlobalVariable& global : module.globals()) {
     if (!global.hasLinkOnceLinkage() && !global.hasWeakLinkage()) continue;
     const llvm::StringRef name = global.getName();
-    if (name.starts_with("_TI") || name.starts_with("_CT") || name.starts_with("??_R1") || name.starts_with("??_R2") ||
+    if (name.starts_with("_TI") || name.starts_with("_CT") || name.starts_with("??_R0") || name.starts_with("??_R1") || name.starts_with("??_R2") ||
         name.starts_with("??_R3") || name.starts_with("??_R4")) {
       global.setLinkage(llvm::GlobalValue::InternalLinkage);
       global.setComdat(nullptr);
