@@ -103,6 +103,9 @@ jobs:
             python PlussTils/tools/notebook/smoke_test.py "$PREFIX" --use-installed
           fi
 
+      - name: Stress the notebook kernel
+        run: python -u PlussTils/tools/notebook/stress_test.py --cells 300 --rounds 40
+
   smoke-windows:
     runs-on: windows-2022
     timeout-minutes: 90
@@ -179,3 +182,6 @@ jobs:
 
       - name: Run the notebook smoke test
         run: python PlussTils\tools\notebook\smoke_test.py "$env:PREFIX" --use-installed
+
+      - name: Stress the notebook kernel
+        run: python -u PlussTils\tools\notebook\stress_test.py --cells 300 --rounds 40
