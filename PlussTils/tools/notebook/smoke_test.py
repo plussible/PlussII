@@ -25,7 +25,7 @@ def check(name, ok, detail=""):
     if not ok:
         failures.append(name)
         if log_hook:
-            log_hook[0](25)
+            log_hook[0](60)
 
 
 def main():
@@ -68,7 +68,7 @@ def main():
             # What the kernel and the compile engine said to each other, so a failure on one machine can be read.
             lines = open(log, errors="replace").read().splitlines()
             print("---- engine log (last %d of %d lines) ----" % (min(len(lines), count), len(lines)))
-            print("\n".join(line[:400] for line in lines[-count:]), flush=True)
+            print("\n".join(line[:1200] for line in lines[-count:]), flush=True)
 
     log_hook.append(show_log)  # every failure comes with what the engine said
 
