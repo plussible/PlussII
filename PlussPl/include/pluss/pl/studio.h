@@ -139,12 +139,22 @@ enum class TraceKind : std::uint8_t {
 };
 enum class CueAxis : std::uint8_t { X, Y, Z };
 
+// How a reference line looks when the theme's choice is not wanted: its colour, its width in points, and its dash length in
+// points (0 draws it solid; otherwise the line is cut into dashes of that length with gaps of the same length).
+// Dashes apply to lines on a flat plot; a line through a volume is drawn solid.
+struct RuleStyle {
+  std::optional<Rgba> color{};
+  std::optional<double> width{};
+  double dash{0.0};
+};
+
 struct RuleCue {
   CueAxis axis{CueAxis::X};
   double value{0.0};
   std::string label{};
   Rgba color{Rgba::from_u8(181, 80, 54, 220)};
   double width{1.1};
+  double dash{0.0};
 };
 
 // A straight line y = intercept + slope * x, drawn across the plot where it falls inside the displayed ranges.
@@ -154,6 +164,7 @@ struct SlopeCue {
   std::string label{};
   Rgba color{Rgba::from_u8(181, 80, 54, 220)};
   double width{1.1};
+  double dash{0.0};
 };
 
 struct BandCue {
@@ -818,9 +829,13 @@ class Pane {
   Pane& rule_x(double value, std::string label = {});
   Pane& rule_y(double value, std::string label = {});
   Pane& rule_z(double value, std::string label = {});
+  Pane& rule_x(double value, std::string label, const RuleStyle& style);
+  Pane& rule_y(double value, std::string label, const RuleStyle& style);
+  Pane& rule_z(double value, std::string label, const RuleStyle& style);
   // An inclined reference line y = intercept + slope * x (slope 1 and intercept 0 is the line where y equals x). It never
   // widens the axes: the part inside the displayed ranges is drawn.
   Pane& rule_slope(double slope, double intercept = 0.0, std::string label = {});
+  Pane& rule_slope(double slope, double intercept, std::string label, const RuleStyle& style);
   Pane& band_x(Range1d span, std::string label = {});
   Pane& band_y(Range1d span, std::string label = {});
   Pane& band_z(Range1d span, std::string label = {});

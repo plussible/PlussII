@@ -4147,6 +4147,21 @@ void add_path(
   list.commands.emplace_back(PathCommand{std::move(points), {0U}, style, closed, list.mark});
 }
 
+// A straight line cut into dashes of `dash` points with gaps of the same length (solid when `dash` is 0). The cuts are made here,
+// so every output format draws the same dashes.
+void add_dashed_line(DrawList& list, Point2d from, Point2d to, FillStroke style, double dash) {
+  const double length = std::hypot(to.x - from.x, to.y - from.y);
+  if (!(dash > 0.0) || !(length > 2.0 * dash)) {
+    add_path(list, {from, to}, style, false);
+    return;
+  }
+  const double ux = (to.x - from.x) / length, uy = (to.y - from.y) / length;
+  for (double at = 0.0; at < length; at += 2.0 * dash) {
+    const double end = std::min(length, at + dash);
+    add_path(list, {{from.x + ux * at, from.y + uy * at}, {from.x + ux * end, from.y + uy * end}}, style, false);
+  }
+}
+
 void add_compound_path(
     DrawList& list,
     std::vector<Point2d> points,
@@ -5466,22 +5481,14 @@ void render_planar_cues(
     }
     if (rule.axis == CueAxis::X) {
       const Point2d p = map_planar_point(rule.value, bounds.min_y, pane, bounds, layout.plot, radial_only);
-      add_path(
-          list,
-          {{p.x, layout.plot.y}, {p.x, layout.plot.y + layout.plot.height}},
-          FillStroke{rule.color, {}, true, false, rule.width},
-          false);
+      add_dashed_line(list, {p.x, layout.plot.y}, {p.x, layout.plot.y + layout.plot.height}, FillStroke{rule.color, {}, true, false, rule.width}, rule.dash);
       if (!rule.label.empty()) {
         const Point2d at = top_labels.place({p.x + look().cue_label_beside_line_em * look().cue_label_font_pt, layout.plot.y + look().cue_label_from_edge_em * look().cue_label_font_pt}, rule.label, look().cue_label_font_pt, false, 1.0);
         add_text(list, at, rule.label, look().cue_label_font_pt, rule.color);
       }
     } else if (rule.axis == CueAxis::Y) {
       const Point2d p = map_planar_point(bounds.min_x, rule.value, pane, bounds, layout.plot, radial_only);
-      add_path(
-          list,
-          {{layout.plot.x, p.y}, {layout.plot.x + layout.plot.width, p.y}},
-          FillStroke{rule.color, {}, true, false, rule.width},
-          false);
+      add_dashed_line(list, {layout.plot.x, p.y}, {layout.plot.x + layout.plot.width, p.y}, FillStroke{rule.color, {}, true, false, rule.width}, rule.dash);
       if (!rule.label.empty()) {
         const Point2d at = left_labels.place({layout.plot.x + look().cue_label_inset_em * look().cue_label_font_pt, p.y - look().cue_label_beside_line_em * look().cue_label_font_pt}, rule.label, look().cue_label_font_pt, false, -1.0);
         add_text(list, at, rule.label, look().cue_label_font_pt, rule.color);
@@ -5505,7 +5512,7 @@ void render_planar_cues(
     }
     const Point2d start = map_planar_point(low, line.intercept + line.slope * low, pane, bounds, layout.plot, radial_only);
     const Point2d end = map_planar_point(high, line.intercept + line.slope * high, pane, bounds, layout.plot, radial_only);
-    add_path(list, {start, end}, FillStroke{line.color, {}, true, false, line.width}, false);
+    add_dashed_line(list, start, end, FillStroke{line.color, {}, true, false, line.width}, line.dash);
     if (!line.label.empty()) {
       const Point2d at = left_labels.place({start.x + look().cue_label_inset_em * look().cue_label_font_pt, start.y - look().cue_label_beside_line_em * look().cue_label_font_pt}, line.label, look().cue_label_font_pt, false, -1.0);
       add_text(list, at, line.label, look().cue_label_font_pt, line.color);

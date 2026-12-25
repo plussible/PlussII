@@ -1147,3 +1147,38 @@ TEST_CASE("PlussPl draws an inclined reference line inside the displayed ranges"
   REQUIRE(other.to_svg().find("far") == std::string::npos);
   REQUIRE_THROWS(pane.rule_slope(std::nan(""), 0.0));
 }
+
+TEST_CASE("PlussPl draws a reference line in the colour, width and dashes it is given", "[plusspl][rule]") {
+  const auto count_paths = [](const std::string& svg, const std::string& colour) {
+    std::size_t count = 0;
+    for (auto at = svg.find("<path"); at != std::string::npos; at = svg.find("<path", at + 1)) {
+      const auto end = svg.find('>', at);
+      if (svg.substr(at, end - at).find(colour) != std::string::npos) ++count;
+    }
+    return count;
+  };
+  const auto draw = [&](double dash, double width) {
+    pluss::pl::Studio book("dashes");
+    auto& pane = book.pane2();
+    pane.x_limits(pluss::pl::Range1d{0.0, 10.0}).y_limits(pluss::pl::Range1d{0.0, 10.0});
+    pluss::pl::RuleStyle style;
+    style.color = pluss::pl::Rgba::from_u8(12, 200, 34, 255);
+    style.width = width;
+    style.dash = dash;
+    pane.rule_y(5.0, "target", style);
+    return book.to_svg();
+  };
+  const auto solid = draw(0.0, 2.0), dashed = draw(4.0, 2.0);
+  REQUIRE(count_paths(solid, "rgb(12,200,34)") + count_paths(solid, "#0cc822") >= 1);
+  const auto solid_count = count_paths(solid, "rgb(12,200,34)") + count_paths(solid, "#0cc822");
+  const auto dashed_count = count_paths(dashed, "rgb(12,200,34)") + count_paths(dashed, "#0cc822");
+  REQUIRE(dashed_count > solid_count + 3);                         // the line is cut into several dashes
+  const auto wide = draw(4.0, 6.0);
+  REQUIRE(wide != dashed);                                         // the width that was asked for is the width drawn
+  REQUIRE(draw(4.0, 2.0) == dashed);
+  pluss::pl::Studio bad("bad");
+  auto& pane = bad.pane2();
+  pluss::pl::RuleStyle negative;
+  negative.dash = -1.0;
+  REQUIRE_THROWS(pane.rule_y(1.0, "x", negative));
+}

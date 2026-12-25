@@ -1086,6 +1086,44 @@ Pane& Pane::rule_slope(double slope, double intercept, std::string label) {
   return *this;
 }
 
+namespace {
+void apply_rule_style(const RuleStyle& style, Rgba& color, double& width, double& dash, const char* who) {
+  if (!(style.dash >= 0.0) || !std::isfinite(style.dash)) PLUSS_FAIL(std::string(who) + ": the dash length must be zero or more");
+  if (style.width && (!(*style.width > 0.0) || !std::isfinite(*style.width))) PLUSS_FAIL(std::string(who) + ": the width must be above zero");
+  if (style.color) color = *style.color;
+  if (style.width) width = *style.width;
+  dash = style.dash;
+}
+}  // namespace
+
+Pane& Pane::rule_x(double value, std::string label, const RuleStyle& style) {
+  rule_x(value, std::move(label));
+  auto& cue = rules_.back();
+  apply_rule_style(style, cue.color, cue.width, cue.dash, "rule_x");
+  return *this;
+}
+
+Pane& Pane::rule_y(double value, std::string label, const RuleStyle& style) {
+  rule_y(value, std::move(label));
+  auto& cue = rules_.back();
+  apply_rule_style(style, cue.color, cue.width, cue.dash, "rule_y");
+  return *this;
+}
+
+Pane& Pane::rule_z(double value, std::string label, const RuleStyle& style) {
+  rule_z(value, std::move(label));
+  auto& cue = rules_.back();
+  apply_rule_style(style, cue.color, cue.width, cue.dash, "rule_z");
+  return *this;
+}
+
+Pane& Pane::rule_slope(double slope, double intercept, std::string label, const RuleStyle& style) {
+  rule_slope(slope, intercept, std::move(label));
+  auto& cue = slopes_.back();
+  apply_rule_style(style, cue.color, cue.width, cue.dash, "rule_slope");
+  return *this;
+}
+
 Pane& Pane::band_x(Range1d span, std::string label) {
   require_range(span, "band_x");
   bands_.push_back(make_band(*this, CueAxis::X, span, std::move(label)));
