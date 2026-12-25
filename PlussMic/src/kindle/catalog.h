@@ -422,10 +422,16 @@ struct PayloadValues : std::tuple<std::vector<pluss::Series>, std::vector<pluss:
 
   std::vector<std::string> series_keys{}, note_keys{}, timeline_keys{}, duration_keys{};
 
-  std::span<const pluss::Series> series_span() const noexcept { return std::get<0>(*this); }
-  std::span<const pluss::Note> note_span() const noexcept { return std::get<1>(*this); }
-  std::span<const pluss::Timeline> timeline_span() const noexcept { return std::get<2>(*this); }
-  std::span<const pluss::Duration> duration_span() const noexcept { return std::get<3>(*this); }
+  // The element types may still be incomplete where this header is read (the span's constructor then fails to compile with
+  // some standard libraries), so the span is made by a function template, which is compiled once the types are complete.
+  template <class Vector>
+  static std::span<const typename Vector::value_type> view_of(const Vector& v) noexcept {
+    return std::span<const typename Vector::value_type>(v.data(), v.size());
+  }
+  std::span<const pluss::Series> series_span() const noexcept { return view_of(std::get<0>(*this)); }
+  std::span<const pluss::Note> note_span() const noexcept { return view_of(std::get<1>(*this)); }
+  std::span<const pluss::Timeline> timeline_span() const noexcept { return view_of(std::get<2>(*this)); }
+  std::span<const pluss::Duration> duration_span() const noexcept { return view_of(std::get<3>(*this)); }
   std::size_t size() const noexcept {
     return std::get<0>(*this).size() + std::get<1>(*this).size() + std::get<2>(*this).size() + std::get<3>(*this).size();
   }

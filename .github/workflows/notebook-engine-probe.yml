@@ -1,28 +1,38 @@
-name: Notebook engine against the newest LLVM (probe)
+name: Notebook engine and headers against the newest tools (probe)
 
 on:
   workflow_dispatch:
+    inputs:
+      run_id:
+        type: string
+        required: true
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  mac:
-    runs-on: macos-15
+  headers:
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: PlussTils/tools/notebook
-      - run: brew install llvm
-      - name: Build engine.cpp
+          sparse-checkout: PlussMic/src/kindle
+      - uses: actions/download-artifact@v4
+        with:
+          name: plussii-cpp-ubuntu-24.04
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: archive
+      - name: Compile the umbrella header with clang and libstdc++ 14
         run: |
-          prefix=/opt/homebrew/opt/llvm
-          $prefix/bin/llvm-config --version
-          $prefix/bin/clang++ -std=c++17 -frtti -O1 PlussTils/tools/notebook/engine.cpp -I $prefix/include -L $prefix/lib -lclang-cpp -lLLVM -Wl,-rpath,$prefix/lib -o /tmp/pluss-engine 2>&1 | grep -E "error|Error" | head -30
-          ls -la /tmp/pluss-engine || true
-      - name: Headers
-        run: |
-          prefix=/opt/homebrew/opt/llvm
-          grep -n "getExecutionEngine\|class Interpreter\|IncrementalExecutor" $prefix/include/clang/Interpreter/Interpreter.h | head -20
-          echo ---- IncrementalExecutor.h
-          sed -n 1,200p $prefix/include/clang/Interpreter/IncrementalExecutor.h | grep -v "^//" | head -150
+          sudo apt-get update && sudo apt-get install -y clang-18
+          cd archive && unzip -q *.zip && prefix=$(dirname "$(dirname "$(find "$PWD" -path '*/bin/pluss' | head -1)")")
+          echo '#include <pluss/pluss.h>
+          int main() {}' > /tmp/t.cpp
+          echo "---- before"
+          clang++-18 -std=c++20 -fsyntax-only -I "$prefix/include" /tmp/t.cpp 2>&1 | grep -c "error" || true
+          cp "$GITHUB_WORKSPACE/PlussMic/src/kindle/catalog.h" "$prefix/include/kindle/catalog.h"
+          echo "---- after"
+          clang++-18 -std=c++20 -fsyntax-only -I "$prefix/include" /tmp/t.cpp 2>&1 | grep "error" | head -5 || true
+          echo done
