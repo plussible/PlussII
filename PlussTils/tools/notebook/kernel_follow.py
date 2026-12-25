@@ -23,7 +23,7 @@ import sys
 import time
 
 LIBRARY = "pluss_all.dll" if sys.platform == "win32" else "libpluss_all." + ("dylib" if sys.platform == "darwin" else "so")
-ENGINE = "pluss-engine"
+ENGINE = "pluss-engine.exe" if sys.platform == "win32" else "pluss-engine"
 
 
 def pluss_home():

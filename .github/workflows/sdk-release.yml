@@ -166,6 +166,31 @@ jobs:
           if [ "$RUNNER_OS" != "Windows" ]; then chmod +x "$prefix/bin/pluss"; fi
           "$prefix/bin/pluss" run examples/sdk_consumer/let.pls --release
 
+      # The notebook engine on Windows is built here, against LLVM's libraries (the LLVM installer users have carries none),
+      # and put into the download beside the kernel files.
+      - name: Set up LLVM for the notebook engine
+        if: runner.os == 'Windows'
+        uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: llvm
+          create-args: >-
+            clangdev=20.1.8
+            llvmdev=20.1.8
+            zlib
+            python=3.11
+
+      - name: Build the notebook engine and add it to the download
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $library = "$env:MAMBA_ROOT_PREFIX\envs\llvm\Library"
+          New-Item -ItemType Directory -Force engine-out | Out-Null
+          python PlussTils/tools/notebook/build_windows_engine.py $library engine-out\pluss-engine.exe
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python PlussTils/tools/notebook/engine_windows_test.py engine-out\pluss-engine.exe $library
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python tools/add_to_archive.py (Get-ChildItem dist\plussii-cpp-*.zip).FullName share/pluss/notebook/windows engine-out
+
       # The other way of using the download: a CMake project with find_package(Pluss). This also runs `pluss doctor`.
       - name: Check the download with a CMake project
         shell: bash

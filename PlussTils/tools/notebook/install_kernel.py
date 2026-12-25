@@ -117,9 +117,9 @@ def sysroot_works(clang_repl, sysroot):
     return b"error" not in done.stderr + done.stdout
 
 
-ENGINE_NAME = "pluss-engine"
+ENGINE_NAME = "pluss-engine.exe" if sys.platform == "win32" else "pluss-engine"
 # What a Linux machine needs to build the engine, named in the message when it cannot be built there.
-ENGINE_PACKAGES = ("the engine is not built on Windows" if sys.platform == "win32"
+ENGINE_PACKAGES = ("the download carries it on Windows" if sys.platform == "win32"
                    else "macOS: brew install llvm; Ubuntu: sudo apt install libclang-cpp18-dev llvm-18-dev")
 
 
@@ -127,7 +127,13 @@ def build_engine(clang_repl, output):
     """Builds engine.cpp into `output` against the LLVM that provides clang_repl: the engine that keeps earlier cells
     when a cell throws. (True, "") when it was built, (False, why) when it could not be (the kernel then uses clang-repl)."""
     if sys.platform == "win32":
-        return False, "LLVM for Windows does not carry the libraries the engine is built against"
+        # The installer for LLVM carries no libraries to build the engine against: the download carries it built.
+        shipped = os.path.join(HERE, "windows")
+        if not os.path.exists(os.path.join(shipped, "pluss-engine.exe")):
+            return False, "this download carries no notebook engine for Windows"
+        for name in os.listdir(shipped):
+            shutil.copy2(os.path.join(shipped, name), os.path.join(os.path.dirname(output), name))
+        return True, ""
     prefix = os.path.dirname(os.path.dirname(os.path.realpath(clang_repl)))
     if not os.path.exists(os.path.join(prefix, "include", "clang", "Interpreter", "Interpreter.h")):
         return False, "clang's development headers are not in %s (%s)" % (prefix, ENGINE_PACKAGES)

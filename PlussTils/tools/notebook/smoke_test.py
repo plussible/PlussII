@@ -17,7 +17,6 @@ import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 failures = []
-WINDOWS = sys.platform == "win32"  # no engine of ours there: a cell that throws or is stopped restarts clang-repl, and a loaded library is not replaced
 log_hook = []
 
 
@@ -181,20 +180,12 @@ def main():
         run(many.replace("SEED", "1"))
         r = run(many.replace("SEED", "2"))
         check("a cell run again with many names runs and prints", r["text"].strip() == "31", r)
-        if WINDOWS:
-            # The engine cannot unwind a C++ exception through the cell's own code there: the cell ends the engine, which
-            # is restarted, and the kernel says so.
-            r = run('throw std::runtime_error("boom from a cell");')
-            check("an error a cell throws restarts the engine and says so", r["error"] is not None and "restarted" in r["error"], r)
-            r = run('std::cout << "after a throw" << std::endl;')
-            check("the next cell runs after a throw", r["text"].strip() == "after a throw", r)
-        else:
-            r = run('throw std::runtime_error("boom from a cell");')
-            check("an error a cell throws is shown with its own message", r["error"] is not None and "boom from a cell" in r.get("traceback", ""), r)
-            r = run("pluss::series::arange(0.0, 6.0, 1.0).reshape({5});")
-            check("a PlussII error at run time is shown with its message", r["error"] is not None and "must match" in r.get("traceback", ""), r)
-            r = run("std::cout << kept_through_an_error + 1 << std::endl;")
-            check("a cell that throws keeps the variables of earlier cells", r["text"].strip() == "42", r)
+        r = run('throw std::runtime_error("boom from a cell");')
+        check("an error a cell throws is shown with its own message", r["error"] is not None and "boom from a cell" in r.get("traceback", ""), r)
+        r = run("pluss::series::arange(0.0, 6.0, 1.0).reshape({5});")
+        check("a PlussII error at run time is shown with its message", r["error"] is not None and "must match" in r.get("traceback", ""), r)
+        r = run("std::cout << kept_through_an_error + 1 << std::endl;")
+        check("a cell that throws keeps the variables of earlier cells", r["text"].strip() == "42", r)
         r = run("int* n = nullptr; *n = 1;")
         check("a crash restarts the engine and says so", r["error"] is not None, r)
         r = run('std::cout << "alive" << std::endl;')
@@ -202,14 +193,9 @@ def main():
         run("int kept_through_a_stop = 7;")
         threading.Timer(5, km.interrupt_kernel).start()
         r = run("while (true) {}")
-        if WINDOWS:
-            check("a running cell can be stopped (the engine restarts)", r["error"] is not None and "restarted" in r["error"], r)
-            r = run('std::cout << "alive2" << std::endl;')
-            check("the next cell runs after a stop", r["text"].strip() == "alive2", r)
-        else:
-            check("a running cell can be interrupted", r["error"] is not None and "kept" in r["error"], r)
-            r = run('std::cout << "alive2 " << kept_through_a_stop << std::endl;')
-            check("the next cell runs after an interrupt, with the variables of earlier cells", r["text"].strip() == "alive2 7", r)
+        check("a running cell can be interrupted", r["error"] is not None and "kept" in r["error"], r)
+        r = run('std::cout << "alive2 " << kept_through_a_stop << std::endl;')
+        check("the next cell runs after an interrupt, with the variables of earlier cells", r["text"].strip() == "alive2 7", r)
         def completions(text):
             """What the kernel offers at the end of `text` (the first request waits for the prelude's precompiled header)."""
             mid = kc.complete(text, len(text))
@@ -265,26 +251,20 @@ def main():
         check("including it again is harmless (#pragma once)", r["text"].strip() == "again" and r["error"] is None, r)
         r = run('#if 0\n#include "mylib/does_not_exist.h"\n#endif\nstd::cout << "skipped" << std::endl;')
         check("an include the preprocessor skips is not looked for (#if 0)", r["text"].strip() == "skipped" and r["error"] is None, r)
-        if WINDOWS:
-            # A library that is loaded cannot be replaced there: an edited implementation is built, and the kernel says it takes a restart.
-            write("src/shape.cpp", '#include "mylib/shape.h"\nint answer() { return 42; }\n')
-            r = run("std::cout << answer() << std::endl;")
-            check("an edited implementation is reported as needing a restart", "Restart the kernel" in r["err"], r)
-        else:
-            write("src/shape.cpp", '#include "mylib/shape.h"\nint answer() { return 42; }\n')
-            r = run("std::cout << answer() << std::endl;")
-            check("an edited implementation is built and used by the next cell, without an include and without a restart", r["text"].strip() == "42", r)
-            # A header that gained code (a new declaration, a new function) is read again by the next cell.
-            write("include/mylib/shape.h", "#pragma once\nint answer();\nint twice(int);\nstruct Box { int width; int height; };\ninline int area(const Box& b) { return b.width * b.height; }\ninline int cube(int x) { return x * x * x; }\n")
-            write("src/shape.cpp", '#include "mylib/shape.h"\nint answer() { return 42; }\nint twice(int x) { return 2 * x; }\n')
-            r = run("std::cout << twice(21) << ' ' << cube(3) << std::endl;")
-            check("a header that gained a declaration and an inline function is read again", r["text"].strip() == "42 27", r)
-            # A header that changed lines the session already has cannot be applied: it says so at once and the session lives on.
-            write("include/mylib/shape.h", "#pragma once\nint answer();\nint twice(int);\nstruct Box { int width; int height; int depth = 2; };\ninline int area(const Box& b) { return b.width * b.height; }\ninline int cube(int x) { return x * x * x; }\n")
-            r = run("std::cout << 1 << std::endl;")
-            check("a changed struct is refused at once with a restart hint", r["error"] and "Restart the kernel" in r["error"], r)
-            r = run("std::cout << area(Box{3, 4}) << std::endl;")
-            check("and the session goes on with the header it has", r["text"].strip() == "12" and r["error"] is None, r)
+        write("src/shape.cpp", '#include "mylib/shape.h"\nint answer() { return 42; }\n')
+        r = run("std::cout << answer() << std::endl;")
+        check("an edited implementation is built and used by the next cell, without an include and without a restart", r["text"].strip() == "42", r)
+        # A header that gained code (a new declaration, a new function) is read again by the next cell.
+        write("include/mylib/shape.h", "#pragma once\nint answer();\nint twice(int);\nstruct Box { int width; int height; };\ninline int area(const Box& b) { return b.width * b.height; }\ninline int cube(int x) { return x * x * x; }\n")
+        write("src/shape.cpp", '#include "mylib/shape.h"\nint answer() { return 42; }\nint twice(int x) { return 2 * x; }\n')
+        r = run("std::cout << twice(21) << ' ' << cube(3) << std::endl;")
+        check("a header that gained a declaration and an inline function is read again", r["text"].strip() == "42 27", r)
+        # A header that changed lines the session already has cannot be applied: it says so at once and the session lives on.
+        write("include/mylib/shape.h", "#pragma once\nint answer();\nint twice(int);\nstruct Box { int width; int height; int depth = 2; };\ninline int area(const Box& b) { return b.width * b.height; }\ninline int cube(int x) { return x * x * x; }\n")
+        r = run("std::cout << 1 << std::endl;")
+        check("a changed struct is refused at once with a restart hint", r["error"] and "Restart the kernel" in r["error"], r)
+        r = run("std::cout << area(Box{3, 4}) << std::endl;")
+        check("and the session goes on with the header it has", r["text"].strip() == "12" and r["error"] is None, r)
         write("include/mylib/guarded.h", "#ifndef MYLIB_GUARDED_H\n#define MYLIB_GUARDED_H\ninline int seven() { return 7; }\n#endif\n")
         r = run('#include "mylib/guarded.h"\nstd::cout << seven() << std::endl;')
         check("a header with an #ifndef guard works", r["text"].strip() == "7", r)

@@ -155,6 +155,19 @@ inline const int pluss_binary_streams = (_setmode(_fileno(stdout), _O_BINARY), _
 '''
 
 
+def windows_resource_dir():
+    """The compiler's own headers (the folder `clang -print-resource-dir` names) of the LLVM that is installed: the engine is
+    not in that LLVM's folder, so it is told where they are."""
+    repl = os.environ.get("PLUSS_CLANG_REPL", "")
+    roots = [os.path.dirname(os.path.dirname(repl))] if repl else []
+    roots += [os.path.join(os.environ.get(name, ""), "LLVM") for name in ("ProgramFiles", "ProgramW6432")]
+    for root in roots:
+        found = sorted(glob.glob(os.path.join(root, "lib", "clang", "*", "include")))
+        if found:
+            return os.path.dirname(found[-1])
+    return ""
+
+
 def windows_runtime_libraries():
     """The C++ runtime DLLs the engine loads before PlussII's library: from the newest Visual Studio redistributable folder
     when there is one (the one that matches the headers), otherwise from the system."""
@@ -784,6 +797,10 @@ class PlussKernel(Kernel):
         # The PlussII engine when the install could build it (a cell that throws does not end it), clang-repl otherwise.
         repl = os.environ.get("PLUSS_ENGINE") or os.environ.get("PLUSS_CLANG_REPL", "clang-repl")
         cmd = [repl, "-Xcc", "-std=c++20"]
+        if sys.platform == "win32" and os.environ.get("PLUSS_ENGINE"):
+            resource = windows_resource_dir()
+            if resource:
+                cmd += ["-resource-dir", resource]
         sysroot = os.environ.get("PLUSS_SYSROOT")
         if sysroot:
             cmd += ["-Xcc", "-isysroot", "-Xcc", sysroot, "-Xcc", "-nostdinc++", "-Xcc", "-isystem", "-Xcc", sysroot + "/usr/include/c++/v1"]
@@ -1097,8 +1114,17 @@ class PlussKernel(Kernel):
         self._macros = {}    # name -> the name its latest definition has
         self._ran = []       # the text of each cell the engine ran, as sent: what a new cell is checked against
         self._niche = False  # whether the extra syntax is on in this engine (its support code has been sent)
+        environment = None
+        if sys.platform == "win32" and os.environ.get("PLUSS_ENGINE"):
+            # Stop on Windows is a named event the engine waits for (what Jupyter does to interrupt a Python kernel there).
+            self._close_stop_event()
+            self._stop_name = "pluss_stop_%d_%d" % (os.getpid(), int(time.time() * 1000))
+            kernel32 = ctypes.windll.kernel32
+            kernel32.CreateEventW.restype = ctypes.c_void_p
+            self._stop_handle = kernel32.CreateEventW(None, False, False, self._stop_name)
+            environment = dict(os.environ, PLUSS_STOP_EVENT=self._stop_name)
         self._proc = subprocess.Popen(
-            self._command(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0
+            self._command(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0, env=environment
         )
         for stream, target, name in ((self._proc.stdout, self._out, "stdout"), (self._proc.stderr, self._err, "stderr")):
             threading.Thread(target=self._pump, args=(stream, target, name), daemon=True).start()
@@ -1111,11 +1137,29 @@ class PlussKernel(Kernel):
             for library in windows_runtime_libraries():
                 self._send("%lib " + library + "\n")
         self._send("%lib " + os.environ["PLUSS_LIBRARY"] + "\n")
-        self._run_text((WINDOWS_PRELUDE if sys.platform == "win32" else "") + PRELUDE)
+        self._run_text(self._windows_prelude() + PRELUDE)
         if self._completer is not None:
             self._completer.reset()
             # Compile the prelude into a precompiled header in the background, so the first completion is not slow.
             threading.Thread(target=self._completer.prepare, daemon=True).start()
+
+    @staticmethod
+    def _windows_prelude():
+        """What clang-repl needs given before the headers on Windows; the engine of the download supplies it itself."""
+        return WINDOWS_PRELUDE if sys.platform == "win32" and not os.environ.get("PLUSS_ENGINE") else ""
+
+    def _close_stop_event(self):
+        handle = getattr(self, "_stop_handle", None)
+        if handle:
+            ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(handle))
+        self._stop_handle = None
+
+    def _stop_cell(self):
+        """Asks the engine to stop the cell it is running: SIGINT, or on Windows the engine's stop event."""
+        if getattr(self, "_stop_handle", None):
+            ctypes.windll.kernel32.SetEvent(ctypes.c_void_p(self._stop_handle))
+        else:
+            os.kill(self._proc.pid, signal.SIGINT)
 
     @staticmethod
     def _log(kind, text):
@@ -1525,8 +1569,8 @@ class PlussKernel(Kernel):
             return self._fail(silent, "KeyboardInterrupt", message, message)
         stopped = None
         try:
-            if self._proc and self._proc.poll() is None and sys.platform != "win32":  # Windows has no way to stop one cell: the engine restarts
-                os.kill(self._proc.pid, signal.SIGINT)
+            if self._proc and self._proc.poll() is None and (sys.platform != "win32" or getattr(self, "_stop_handle", None)):
+                self._stop_cell()
                 stopped = self._collect_until_end(10)
         except (OSError, KeyboardInterrupt):
             stopped = None

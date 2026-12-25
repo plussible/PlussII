@@ -118,6 +118,26 @@ jobs:
         with:
           python-version: "3.11"
 
+      # The engine of a download built before this change is not in it: build the one of this repository and put it in.
+      - name: Set up LLVM for the notebook engine
+        if: ${{ inputs.repo_kernel }}
+        uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: llvm
+          create-args: >-
+            clangdev=20.1.8
+            llvmdev=20.1.8
+            zlib
+            python=3.11
+
+      - name: Build the notebook engine
+        if: ${{ inputs.repo_kernel }}
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force engine-out | Out-Null
+          python PlussTils/tools/notebook/build_windows_engine.py "$env:MAMBA_ROOT_PREFIX\envs\llvm\Library" engine-out\pluss-engine.exe
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: Download the archive
         uses: actions/download-artifact@v4
         with:
@@ -135,6 +155,8 @@ jobs:
           # The kernel of this repository, in place of the one the archive carries, when asked to.
           if ("${{ inputs.repo_kernel }}" -eq "true") {
             Copy-Item PlussTils\tools\notebook\*.py, PlussTils\tools\notebook\engine.cpp "$prefix\share\pluss\notebook" -Force
+            New-Item -ItemType Directory -Force "$prefix\share\pluss\notebook\windows" | Out-Null
+            Copy-Item engine-out\* "$prefix\share\pluss\notebook\windows" -Force
           }
 
       - name: Install Jupyter's Python packages

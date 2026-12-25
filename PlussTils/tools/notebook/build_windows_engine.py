@@ -5,6 +5,7 @@ clangdev carry them; the LLVM installer for Windows does not). The program is sh
 """
 import glob
 import os
+import shutil
 import subprocess
 import sys
 
@@ -36,5 +37,18 @@ def build(prefix, out):
     return True
 
 
+def copy_dependents(exe, prefix):
+    """The DLLs of the LLVM package that the program loads (compression libraries) go beside it, so it runs where that package is not."""
+    shown = subprocess.run(["dumpbin", "/dependents", exe], capture_output=True, text=True).stdout
+    for line in shown.splitlines():
+        name = line.strip()
+        if name.lower().endswith(".dll") and os.path.exists(os.path.join(prefix, "bin", name)):
+            shutil.copy2(os.path.join(prefix, "bin", name), os.path.dirname(exe))
+            print("copied", name)
+
+
 if __name__ == "__main__":
-    sys.exit(0 if build(sys.argv[1], os.path.abspath(sys.argv[2])) else 1)
+    ok = build(sys.argv[1], os.path.abspath(sys.argv[2]))
+    if ok:
+        copy_dependents(os.path.abspath(sys.argv[2]), sys.argv[1])
+    sys.exit(0 if ok else 1)
