@@ -216,6 +216,24 @@ def undecorate(name):
     return name
 
 
+def plain_name(mangled):
+    """The qualified name inside an Itanium-mangled symbol (_ZN3foo3barEv gives foo::bar), for when no demangler is installed."""
+    found = re.match(r"_Z(N?)K?", mangled)
+    if not found:
+        return mangled
+    text, parts = mangled[found.end():], []
+    while True:
+        digits = re.match(r"\d+", text)
+        if not digits:
+            break
+        length = int(digits.group(0))
+        parts.append(text[digits.end():digits.end() + length])
+        text = text[digits.end() + length:]
+        if not found.group(1):
+            break
+    return "::".join(parts) or mangled
+
+
 def missing_symbols(said):
     """What the JIT could not find, in words: the names it lists ("Symbols not found: [ a, b ]") demangled, with the usual cause."""
     found = re.search(r"Symbols not found: \[ (.*?) \]", said, re.S)
@@ -230,11 +248,14 @@ def missing_symbols(said):
             shown = [undecorate(n) for n in names]
         else:
             # Mach-O puts one more underscore before every name; ELF names are already as c++filt reads them.
-            demangled = subprocess.run(["c++filt"], input="\n".join(n[1:] if sys.platform == "darwin" and n.startswith("_") else n for n in names), text=True,
+            tool = next((t for t in ("c++filt", "llvm-cxxfilt") if shutil.which(t)), None)
+            if tool is None:
+                raise OSError("no demangler")
+            demangled = subprocess.run([tool], input="\n".join(n[1:] if sys.platform == "darwin" and n.startswith("_") else n for n in names), text=True,
                                        capture_output=True, timeout=10).stdout.split("\n")
             shown = [d for d in demangled if d.strip()] or names
     except (OSError, subprocess.SubprocessError):
-        shown = names
+        shown = [plain_name(n[1:] if sys.platform == "darwin" and n.startswith("_") else n) for n in names]
     listing = "; ".join(shown[:4]) + (" and %d more" % (len(shown) - 4) if len(shown) > 4 else "")
     return ("Nothing defines %s. A function a header of your own declares needs its implementation, in a .cpp beside the header or "
             "in src/ (named like the header, e.g. include/x/y.h and src/y.cpp); a library function needs the library's header included." % listing)
