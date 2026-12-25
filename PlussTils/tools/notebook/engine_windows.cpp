@@ -38,6 +38,7 @@
 #include <io.h>
 
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <iostream>
@@ -357,7 +358,24 @@ void run_line(void* argument) {
 
 }  // namespace
 
+LONG WINAPI crash_report(EXCEPTION_POINTERS* info) {
+  if (info->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION) {
+    char text[512];
+    const auto rip = reinterpret_cast<std::uintptr_t>(info->ExceptionRecord->ExceptionAddress);
+    HMODULE module = nullptr;
+    GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCSTR>(rip), &module);
+    char name[MAX_PATH] = "(jit)";
+    if (module) GetModuleFileNameA(module, name, sizeof(name));
+    std::snprintf(text, sizeof(text), "crash: access violation at %p (%s +%llx) touching %p (%llu); arena %p", reinterpret_cast<void*>(rip), name,
+                  static_cast<unsigned long long>(module ? rip - reinterpret_cast<std::uintptr_t>(module) : 0), reinterpret_cast<void*>(info->ExceptionRecord->ExceptionInformation[1]),
+                  static_cast<unsigned long long>(info->ExceptionRecord->ExceptionInformation[0]), static_cast<void*>(arena().base));
+    std::fprintf(stderr, "%s\n", text);
+  }
+  return EXCEPTION_CONTINUE_SEARCH;
+}
+
 int main(int argc, const char** argv) {
+  AddVectoredExceptionHandler(1, crash_report);
   _setmode(_fileno(stdout), _O_BINARY);  // what a cell prints reaches the kernel byte for byte
   _setmode(_fileno(stderr), _O_BINARY);
   llvm::InitializeNativeTarget();
