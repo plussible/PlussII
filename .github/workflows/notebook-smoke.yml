@@ -60,6 +60,7 @@ jobs:
           # The kernel of this repository, in place of the one the archive carries, when asked to.
           if [ "${{ inputs.repo_kernel }}" = "true" ]; then
             cp "$GITHUB_WORKSPACE"/PlussTils/tools/notebook/*.py "$GITHUB_WORKSPACE"/PlussTils/tools/notebook/engine.cpp "$prefix/share/pluss/notebook/"
+            cp "$GITHUB_WORKSPACE"/PlussTils/include/pluss/tils/kit/parallel.h "$prefix/include/pluss/tils/kit/parallel.h"
           fi
 
       - name: Install Jupyter's Python packages
@@ -166,6 +167,7 @@ jobs:
           # The kernel of this repository, in place of the one the archive carries, when asked to.
           if ("${{ inputs.repo_kernel }}" -eq "true") {
             Copy-Item PlussTils\tools\notebook\*.py, PlussTils\tools\notebook\engine.cpp "$prefix\share\pluss\notebook" -Force
+            Copy-Item PlussTils\include\pluss\tils\kit\parallel.h "$prefix\include\pluss\tils\kit\parallel.h" -Force
             New-Item -ItemType Directory -Force "$prefix\share\pluss\notebook\windows" | Out-Null
             Copy-Item engine-out\* "$prefix\share\pluss\notebook\windows" -Force
           }
