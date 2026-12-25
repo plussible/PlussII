@@ -319,7 +319,7 @@ int main(int argc, const char** argv) {
 #ifdef PLUSS_EXECUTOR_BUILDER
   auto executor_builder = std::make_unique<clang::IncrementalExecutorBuilder>();
   executor_builder->JITBuilder = std::make_unique<llvm::orc::LLJITBuilder>();
-  executor_builder->JITBuilder->setNotifyCreated([](llvm::orc::LLJIT& created) {
+  executor_builder->JITBuilder->setNotifyCreatedCallback([](llvm::orc::LLJIT& created) {
     g_jit = &created;
     return llvm::Error::success();
   });
