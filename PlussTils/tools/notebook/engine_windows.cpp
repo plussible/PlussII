@@ -596,6 +596,19 @@ int main(int argc, const char** argv) {
         }
         report_error(interpreter.LoadDynamicLibrary(path.c_str()));
         patch_runtime_imports();
+        if (std::getenv("PLUSS_ENGINE_TRACE_THROW") != nullptr) {  // which copies of the runtime this process holds
+          HMODULE listed[1024];
+          DWORD size = 0;
+          if (EnumProcessModules(GetCurrentProcess(), listed, sizeof(listed), &size)) {
+            for (DWORD i = 0; i < size / sizeof(HMODULE) && i < 1024; ++i) {
+              char file[MAX_PATH];
+              if (GetModuleFileNameA(listed[i], file, sizeof(file)) == 0) continue;
+              const std::string text = file;
+              if (text.find("vcruntime") != std::string::npos || text.find("msvcp") != std::string::npos || text.find("ucrtbase") != std::string::npos)
+                std::fprintf(stderr, "module %p %s\n", static_cast<void*>(listed[i]), file);
+            }
+          }
+        }
         find_library_code();
       } else if (line.rfind("%userlib ", 0) == 0) {
         load_user_library(line.substr(9));
