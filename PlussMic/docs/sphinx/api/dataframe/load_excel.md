@@ -41,6 +41,11 @@ can hold more than one sheet:
   sheets" for that particular overload.
 - An empty `sheet_names`/`sheet_indices` list on the multi-sheet overloads behaves
   identically to the explicit `nullptr` (all-sheets) overload.
+- When every sheet is read (the `nullptr` overload, or an empty list), a sheet with no rows is
+  left out of the result, and the call fails only when no sheet has any. A sheet named or
+  numbered in the call that has no rows still raises an error.
+- A cell in a date or time number format keeps the serial number the workbook stores unless
+  `ReadExcelOptions::read_dates` is true; then it arrives as a date.
 - `header` applies uniformly to every sheet loaded in a single call — there is no way
   to set a different header mode per sheet within one multi-sheet call.
 - Only `load_excel()` (among all the loaders in this family) can return
@@ -86,6 +91,12 @@ Equivalent settings expressed as a reusable config object, inline entries, or a 
 options — covering sheet selection, header row handling, and multi-row header
 merging, for callers who want to configure everything in one object rather than a
 chain of positional parameters.
+
+**read_dates** (`bool`, field of `ReadExcelOptions`, default `false`)
+
+Whether a cell whose number format shows a date or a time is read as a date. Off, the cell
+is the serial number the file stores (days since 1899-12-30, or since 1904-01-01 in a
+workbook that says so). On, it is a date, with the time of day when the serial has one.
 
 ## Returns
 

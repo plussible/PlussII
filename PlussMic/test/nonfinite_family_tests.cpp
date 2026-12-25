@@ -10,6 +10,8 @@
 #include <string_view>
 #include <vector>
 
+#include <zip.h>
+
 #include "pluss/pluss.h"
 #include "pluss/tils.h"
 #include "bundle/Locus.h"
@@ -287,6 +289,39 @@ void test_workbook_roundtrip() {
   expect(loaded.sheets("Regions").ncases() == 2 && loaded.sheets("Orders").ncases() == 3, "each sheet keeps its rows");
 }
 
+
+// A workbook with a column in a date format: by default the cells arrive as the serial numbers the file stores, and with read_dates on
+// they arrive as dates. The workbook is written here so the cell styles are known.
+void test_excel_read_dates() {
+  const auto path = (std::filesystem::temp_directory_path() / "pluss_read_dates.xlsx").string();
+  {
+    int error = 0;
+    zip_t* archive = zip_open(path.c_str(), ZIP_CREATE | ZIP_TRUNCATE, &error);
+    expect(archive != nullptr, "the workbook can be created");
+    const std::vector<std::pair<std::string, std::string>> parts{
+        {"[Content_Types].xml", R"(<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>)"},
+        {"_rels/.rels", R"(<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>)"},
+        {"xl/workbook.xml", R"(<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>)"},
+        {"xl/_rels/workbook.xml.rels", R"(<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>)"},
+        {"xl/styles.xml", R"(<?xml version="1.0"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs></styleSheet>)"},
+        {"xl/worksheets/sheet1.xml", R"(<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>item</t></is></c><c r="B1" t="inlineStr"><is><t>day</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>opening</t></is></c><c r="B2" s="1"><v>45352</v></c></row><row r="3"><c r="A3" t="inlineStr"><is><t>closing</t></is></c><c r="B3" s="1"><v>45382.5</v></c></row></sheetData></worksheet>)"}};
+    for (const auto& [name, text] : parts) {
+      zip_source_t* source = zip_source_buffer(archive, text.data(), text.size(), 0);
+      expect(source != nullptr && zip_file_add(archive, name.c_str(), source, ZIP_FL_OVERWRITE) >= 0, "a part of the workbook can be added");
+    }
+    expect(zip_close(archive) == 0, "the workbook can be closed");
+  }
+  const auto plain = DataFrame::load_excel(path);
+  expect(plain.features("day").as_series().items<double>() == std::vector<double>({45352.0, 45382.5}), "dates keep their serial numbers by default");
+  pluss::loader::ReadExcelOptions options;
+  options.read_dates = true;
+  const auto dated = DataFrame::load_excel(path, options);
+  std::filesystem::remove(path);
+  const auto text = dated.to_string();
+  expect(dated.features("day").kind() == pluss::table::ShelfKind::Timeline, "with read_dates the column is a timeline");
+  expect(text.find("2024-03-01") != std::string::npos && text.find("2024-03-31") != std::string::npos, "the serial numbers read as the dates they stand for");
+}
+
 }  // namespace
 
 int main() {
@@ -300,6 +335,7 @@ int main() {
     test_html_spelling_and_classes();
     test_timeline_replace_scalar();
     test_workbook_roundtrip();
+    test_excel_read_dates();
   } catch (const std::exception& e) {
     std::cerr << "FAIL: " << e.what() << "\n";
     return 1;
