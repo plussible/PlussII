@@ -191,6 +191,16 @@ jobs:
       - name: Run the notebook smoke test
         run: python PlussTils\tools\notebook\smoke_test.py "$env:PREFIX" --use-installed
 
+      - name: Find the runtime source
+        if: always()
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\*\crt\src\vcruntime\*.cpp" -ErrorAction SilentlyContinue
+          "source files: $($files.Count)"
+          $files | Select-String -Pattern "ExceptionPtrCurrentException" -List | ForEach-Object { $_.Path }
+          $f = $files | Select-String -Pattern "ExceptionPtrCurrentException" -List | Select-Object -First 1
+          if ($f) { Get-Content $f.Path | Select-String -Pattern "ExceptionPtrCurrentException" -Context 3,45 | Select-Object -First 1 | ForEach-Object { $_.Context.PreContext; $_.Line; $_.Context.PostContext } }
+
       - name: Probe a top-level try and catch
         if: always()
         env:
