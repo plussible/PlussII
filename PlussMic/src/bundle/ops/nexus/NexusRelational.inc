@@ -576,6 +576,29 @@ pluss::table::DataFrame Nexus::pull(std::string_view root,
   return nexus_pull_impl(src, *this, root, parse_pull_fields(root, fields, "Nexus::pull"), "Nexus::pull");
 }
 
+pluss::Series Nexus::reach(std::string_view from, std::string_view to, const pluss::Series& keep) const {
+  const auto& src = impl_ref_();
+  require_known_table(src, from, "Nexus::reach");
+  require_known_table(src, to, "Nexus::reach");
+  const auto& target = frame_ref(src, to, "Nexus::reach");
+  PLUSS_CHECK(keep.numel() == target.ncases(),
+              "Nexus::reach: the selection has " + std::to_string(keep.numel()) + " entries but table '" + std::string(to) +
+                  "' has " + std::to_string(target.ncases()) + " rows");
+  const auto flags = keep.to(pluss::ScalarType::Float64);
+  if (from == to) return flags.gt(0.5);
+  // The marks travel as a column of the table they belong to, so the same path and joins as an ordinary pull carry them.
+  static constexpr std::string_view mark = "__reach";
+  auto probe = drop({to}).inject(to, target.assign(std::string(mark), pluss::table::Shelf(flags)));
+  for (const auto& link : relationships()) {   // replacing a table drops its links; the others are still there
+    const auto kept = probe.relationships();
+    if (std::none_of(kept.begin(), kept.end(), [&](const auto& other) { return other.name == link.name; })) probe = probe.add_relationship(link);
+  }
+  const auto pulled = probe.pull(from, {PullSpec{.source = std::string(to) + "." + std::string(mark)}.named(mark)});
+  const auto column = pulled.features(std::string(mark));
+  const auto present = column.notnull().as_series().to(pluss::ScalarType::Float64);   // a row with no match is null, and null is not reached
+  return (column.as_series().to(pluss::ScalarType::Float64).gt(0.5).to(pluss::ScalarType::Float64) * present).gt(0.5);
+}
+
 JoinPath Nexus::path(std::string_view from, std::string_view to) const {
   const auto& src = impl_ref_();
   require_known_table(src, from, "Nexus::path");

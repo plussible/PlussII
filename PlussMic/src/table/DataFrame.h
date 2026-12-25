@@ -1842,6 +1842,8 @@ public:
   DataFrame mask(const Shelf& bool_mask, const NameRange& features, const AlignOptions& options) const {
     return detail::with_stack_name_view(features, [&](auto names) { return mask(bool_mask, names, options); });
   }
+  // The rows of this frame followed by the rows of another that has the same features, by name, kinds and dtypes.
+  DataFrame append(const DataFrame& other) const;
   DataFrameView describe(bool render = false) const;
   DataFrameView transpose(bool render = false) const;
   DataFrame lengthen(

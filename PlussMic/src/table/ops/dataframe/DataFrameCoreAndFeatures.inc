@@ -3673,6 +3673,10 @@ DataFrame DataFrame::encode(
   }
 
   const auto level_parts = unify_key_parts(levels);
+  // The keys compare values; they are not readable (a number is its raw bytes), so the column names come from the text of each level.
+  const auto level_note = levels.kind() == ShelfKind::Note ? levels : levels.cast().note();
+  const auto level_labels = level_note.as_note();
+  const auto level_text = level_labels.vector();
   const auto source_parts = unify_key_parts(source);
   const auto n = source.size();
   const auto valid = source.has_mask()

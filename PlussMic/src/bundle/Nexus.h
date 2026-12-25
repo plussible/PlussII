@@ -271,6 +271,10 @@ public:
                     nexus::RelationshipSide side = nexus::RelationshipSide::Left) const;
   pluss::table::DataFrame audit(std::string_view name) const;
 
+  // Carries a choice across the relationships: "keep" marks rows of table "to" (non-zero keeps the row), and the result says, for each row
+  // of table "from", whether it reaches a kept row of "to" along the declared relationships. A row with no match is not reached. This is
+  // how a selection made on one table (a slicer on a dimension) narrows another table that links to it.
+  pluss::Series reach(std::string_view from, std::string_view to, const pluss::Series& keep) const;
   pluss::table::DataFrame join(std::string_view left, std::string_view right, const nexus::JoinSpec& spec) const;
   pluss::table::DataFrame neighbors(std::string_view table) const;
   NexusPull pull(std::string_view root) const;

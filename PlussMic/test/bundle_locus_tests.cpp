@@ -1381,6 +1381,34 @@ void test_locus_error_names_and_ragged() {
          "a strict alignment of a ragged catalog raises an error the caller can catch");
 }
 
+void test_nexus_reach() {
+  // A choice made on one table narrows another that links to it: reach says which rows of "from" lead to a kept row of "to".
+  const auto zones = pluss::table::DataFrame({{"zone_id", pluss::table::Shelf(pluss::make_series({1.0, 2.0, 3.0}))}});
+  const auto sales = pluss::table::DataFrame({{"zone_id", pluss::table::Shelf(pluss::make_series({1.0, 1.0, 2.0, 9.0}))}});
+  Relationship rel;
+  rel.name = "sales_zones";
+  rel.left_table = "sales";
+  rel.right_table = "zones";
+  rel.keys = {{"zone_id", "zone_id"}};
+  const auto nexus = Nexus({{"zones", zones}, {"sales", sales}}).add_relationship(rel);
+  const auto reached = nexus.reach("sales", "zones", pluss::make_series({1.0, 0.0, 1.0})).to(pluss::ScalarType::Float64).items<double>();
+  expect(reached == std::vector<double>({1.0, 1.0, 0.0, 0.0}), "rows reach a kept row through the link; a row with no match, or an unkept match, does not");
+  const auto same = nexus.reach("zones", "zones", pluss::make_series({0.0, 1.0, 0.0})).to(pluss::ScalarType::Float64).items<double>();
+  expect(same == std::vector<double>({0.0, 1.0, 0.0}), "a table reaches itself by its own selection");
+  // A link that does not touch the chosen table stays declared, and is not declared twice.
+  const auto extra = pluss::table::DataFrame({{"zone_id", pluss::table::Shelf(pluss::make_series({1.0, 2.0}))}});
+  Relationship other;
+  other.name = "sales_extra";
+  other.left_table = "sales";
+  other.right_table = "extra";
+  other.keys = {{"zone_id", "zone_id"}};
+  const auto wider = Nexus({{"zones", zones}, {"sales", sales}, {"extra", extra}}).add_relationship(rel).add_relationship(other);
+  const auto through = wider.reach("sales", "zones", pluss::make_series({1.0, 0.0, 1.0})).to(pluss::ScalarType::Float64).items<double>();
+  expect(through == std::vector<double>({1.0, 1.0, 0.0, 0.0}), "reach works when other links are declared");
+  expect_throw([&] { (void)nexus.reach("sales", "zones", pluss::make_series({1.0})); }, "a selection of the wrong length is refused");
+  expect_throw([&] { (void)nexus.reach("sales", "nowhere", pluss::make_series({1.0})); }, "an unknown table is refused");
+}
+
 void test_nexus_relationship_key_features() {
   const auto customers = pluss::table::DataFrame({{"customer_id", pluss::table::Shelf(pluss::make_series({1.0, 2.0}))}});
   const auto orders = pluss::table::DataFrame({{"order_id", pluss::table::Shelf(pluss::make_series({10.0, 11.0}))},
@@ -1471,6 +1499,7 @@ int main() {
     test_in_place_and_sharing();
     test_enforced_relationships();
     test_nexus_relationship_key_features();
+    test_nexus_reach();
     test_nexus_evaluate();
     test_locus_error_names_and_ragged();
   } catch (const std::exception& e) {

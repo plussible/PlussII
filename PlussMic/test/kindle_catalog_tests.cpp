@@ -3389,6 +3389,20 @@ void test_catalog_rows() {
       for (const auto& k : encoded_frame.features()) df_seen += k + ",";
       expect(seen == df_seen, "the keys come in DataFrame's order: " + seen + " against " + df_seen);
     }
+    {
+      // The indicator columns are named by the text of each value, whatever the value's type, with no key bytes in the name.
+      std::string text_names;
+      const auto text_encoded = coded.encode("g");
+      for (const auto& k : text_encoded.features()) text_names += k + ",";
+      expect(text_names == "g_x,g_y,g_z,v,", "text levels name the indicator columns: " + text_names);
+      pluss::table::DataFrame numbered({{"n", Shelf(pluss::make_series(std::vector<std::int64_t>{3, 1, 3, 2}))}});
+      pluss::table::EncodeOptions sorted;
+      sorted.sort_levels = true;
+      std::string number_names;
+      const auto number_encoded = numbered.encode("n", pluss::table::EncodeMode::OneHot, sorted);
+      for (const auto& k : number_encoded.features()) number_names += k + ",";
+      expect(number_names == "n_1,n_2,n_3,", "numeric levels name the indicator columns by the number: " + number_names);
+    }
     expect_pluss_error([&] { (void)cc.encode("zzz"); }, "encode refuses an unknown key");
     expect_pluss_error([&] { (void)cc.keys({"g"}).bucketize(bins); }, "bucketize needs a numeric key");
     // The named forms bin only the keys asked for, which must be numeric; a ragged key keeps its own entries.

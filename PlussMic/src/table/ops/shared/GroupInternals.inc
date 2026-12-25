@@ -94,8 +94,17 @@ std::string group_key_name_(std::size_t index, const Shelf& key) {
   return index == 0 ? std::string("key") : pluss::tils::OutputEngine::format("key_{}", index + 1);
 }
 
+// Combines a key's hash into a row's hash. The result is finalized so its low bits depend on every bit of the value: whole-day
+// timestamps and other multiples of a power of two share their low bits, and a table that picks its bucket from those bits
+// would otherwise put every such key in a few buckets.
 std::size_t group_hash_mix_(std::size_t seed, std::size_t value) {
-  return seed ^ (value + 0x9e3779b97f4a7c15ULL + (seed << 6U) + (seed >> 2U));
+  std::uint64_t mixed = seed ^ (value + 0x9e3779b97f4a7c15ULL + (seed << 6U) + (seed >> 2U));
+  mixed ^= mixed >> 33U;
+  mixed *= 0xff51afd7ed558ccdULL;
+  mixed ^= mixed >> 33U;
+  mixed *= 0xc4ceb9fe1a85ec53ULL;
+  mixed ^= mixed >> 33U;
+  return static_cast<std::size_t>(mixed);
 }
 
 constexpr std::size_t kGroupNullHash_ = 0x9ae16a3b2f90404fULL;

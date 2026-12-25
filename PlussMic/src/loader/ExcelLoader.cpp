@@ -5,6 +5,8 @@
 #include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -754,12 +756,88 @@ std::pair<std::int64_t, std::int64_t> parse_cell_ref(std::string_view ref) {
   return {row, col};
 }
 
+// Number formats that show a date or a time. The built-in ids are fixed by the format; a custom code is a date when, outside
+// quotes, brackets and escapes, it holds a year, day, hour or second letter (or a month letter beside one of them).
+bool builtin_date_format(std::int64_t id) {
+  return (id >= 14 && id <= 22) || (id >= 27 && id <= 36) || (id >= 45 && id <= 47) || (id >= 50 && id <= 58);
+}
+
+bool custom_date_format(std::string_view code) {
+  bool quoted = false, bracket = false, month = false, other = false;
+  for (std::size_t i = 0; i < code.size(); ++i) {
+    const char ch = code[i];
+    if (quoted) { quoted = ch != '"'; continue; }
+    if (bracket) { bracket = ch != ']'; continue; }
+    if (ch == '"') quoted = true;
+    else if (ch == '[') bracket = true;
+    else if (ch == '\\' || ch == '_' || ch == '*') ++i;
+    else if (ch == 'y' || ch == 'Y' || ch == 'd' || ch == 'D' || ch == 'h' || ch == 'H' || ch == 's' || ch == 'S') other = true;
+    else if (ch == 'm' || ch == 'M') month = true;
+  }
+  return other || month;
+}
+
+// For each cell style (the `s` of a cell), whether its number format is a date format.
+std::vector<bool> parse_date_styles(zip_t* archive) {
+  std::vector<bool> out;
+  const auto xml = read_zip_entry(archive, "xl/styles.xml");
+  if (xml.empty()) return out;
+  std::map<std::int64_t, bool> custom;
+  if (const auto start = xml.find("<numFmts"); start != std::string::npos) {
+    const auto stop = xml.find("</numFmts>", start);
+    for (std::size_t pos = start; (pos = xml.find("<numFmt ", pos)) != std::string::npos && pos < stop;) {
+      const auto end = xml.find('>', pos);
+      const auto tag = std::string_view(xml).substr(pos, end - pos + 1);
+      const auto id = xml_attr(tag, "numFmtId"), code = xml_attr(tag, "formatCode");
+      if (id && code) custom[std::stoll(*id)] = custom_date_format(xml_entity_decode(*code));
+      pos = end + 1;
+    }
+  }
+  const auto start = xml.find("<cellXfs");
+  if (start == std::string::npos) return out;
+  const auto stop = xml.find("</cellXfs>", start);
+  for (std::size_t pos = start; (pos = xml.find("<xf ", pos)) != std::string::npos && pos < stop;) {
+    const auto end = xml.find('>', pos);
+    const auto id = xml_attr(std::string_view(xml).substr(pos, end - pos + 1), "numFmtId");
+    const auto number = id ? std::stoll(*id) : 0;
+    const auto found = custom.find(number);
+    out.push_back(found != custom.end() ? found->second : builtin_date_format(number));
+    pos = end + 1;
+  }
+  return out;
+}
+
+// A date serial (days since 1899-12-30, or 1904-01-01 in a workbook that says so) as ISO text; a time of day follows when the serial has one.
+std::string date_serial_text(double serial, bool system_1904) {
+  const double days = std::floor(serial);
+  const auto seconds = static_cast<std::int64_t>(std::llround((serial - days) * 86400.0));
+  std::int64_t z = static_cast<std::int64_t>(days) - (system_1904 ? 24107 : 25569) + 719468;   // days since 1970-01-01, shifted to the civil epoch
+  const std::int64_t era = (z >= 0 ? z : z - 146096) / 146097;
+  const auto doe = static_cast<std::uint64_t>(z - era * 146097);
+  const auto yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+  const auto doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+  const auto mp = (5 * doy + 2) / 153;
+  const auto day = doy - (153 * mp + 2) / 5 + 1;
+  const auto month = mp < 10 ? mp + 3 : mp - 9;
+  const auto year = static_cast<std::int64_t>(yoe) + era * 400 + (month <= 2 ? 1 : 0);
+  char text[32];
+  if (seconds == 0) std::snprintf(text, sizeof text, "%04lld-%02llu-%02llu", static_cast<long long>(year), static_cast<unsigned long long>(month), static_cast<unsigned long long>(day));
+  else std::snprintf(text, sizeof text, "%04lld-%02llu-%02llu %02lld:%02lld:%02lld", static_cast<long long>(year), static_cast<unsigned long long>(month),
+                     static_cast<unsigned long long>(day), static_cast<long long>(seconds / 3600), static_cast<long long>(seconds / 60 % 60), static_cast<long long>(seconds % 60));
+  return text;
+}
+
 std::vector<std::vector<std::string>> parse_sheet_table(zip_t* archive,
                                                         const SheetRef& sheet,
-                                                        const std::vector<std::string>& shared_strings) {
+                                                        const std::vector<std::string>& shared_strings,
+                                                        bool read_dates) {
   const auto xml = read_zip_entry(archive, sheet.target);
   PLUSS_CHECK(!xml.empty(), "load_excel: missing worksheet xml '" + sheet.target + "'");
 
+  // Cell styles are read only when asked: by default a date cell arrives as its serial number, as stored in the file.
+  const auto date_styles = read_dates ? parse_date_styles(archive) : std::vector<bool>{};
+  const auto workbook = read_dates ? read_zip_entry(archive, "xl/workbook.xml") : std::string{};
+  const bool system_1904 = workbook.find("date1904=\"1\"") != std::string::npos || workbook.find("date1904=\"true\"") != std::string::npos;
   std::map<std::int64_t, std::map<std::int64_t, std::string>> grid;
   std::int64_t max_row = -1;
   std::int64_t max_col = -1;
@@ -809,6 +887,16 @@ std::vector<std::vector<std::string>> parse_sheet_table(zip_t* archive,
       }
 
       value = xml_entity_decode(std::move(value));
+      // A number in a date format is a date: read it as one, so the file's dates arrive as dates and not as serial numbers.
+      if (!value.empty() && !date_styles.empty() && (!type.has_value() || *type == "n")) {
+        const auto style = xml_attr(c_open, "s");
+        const auto index = style ? static_cast<std::size_t>(std::stoll(*style)) : date_styles.size();
+        if (index < date_styles.size() && date_styles[index]) {
+          char* end = nullptr;
+          const double serial = std::strtod(value.c_str(), &end);
+          if (end != value.c_str() && *end == '\0') value = date_serial_text(serial, system_1904);
+        }
+      }
       if (type.has_value() && *type == "s") {
         const auto idx = std::stoll(value);
         if (idx >= 0 && static_cast<std::size_t>(idx) < shared_strings.size()) {
@@ -878,7 +966,7 @@ CsvRawBatch read_excel_raw_batch(std::string_view filepath, const ReadExcelOptio
     target = sheets[static_cast<std::size_t>(idx)];
   }
 
-  auto table = parse_sheet_table(archive, target, shared_strings);
+  auto table = parse_sheet_table(archive, target, shared_strings, options.read_dates);
   table = apply_excel_table_policies(std::move(table), options);
   table = apply_excel_header_policies(std::move(table), options);
   PLUSS_CHECK(!table.empty(), "read_excel_raw_batch: no tabular rows after applying Excel policies");
@@ -908,6 +996,8 @@ ExcelRawBatchWorkbook read_excel_workbook_raw_batch(std::string_view filepath,
   const auto sheets = parse_sheet_refs(archive);
   PLUSS_CHECK(!sheets.empty(), "read_excel_workbook_raw_batch: workbook has no sheets");
 
+  // Without a named or numbered sheet the whole workbook is read, and a sheet with no rows is passed over.
+  const bool whole_workbook = options.sheet_names.empty() && options.sheet_indices.empty();
   std::vector<SheetRef> selected_sheets;
   if (!options.sheet_names.empty()) {
     selected_sheets.reserve(options.sheet_names.size());
@@ -945,13 +1035,15 @@ ExcelRawBatchWorkbook read_excel_workbook_raw_batch(std::string_view filepath,
   csv_opts.header_row = options.header_row;
 
   for (const auto& s : selected_sheets) {
-    auto table = parse_sheet_table(archive, s, shared_strings);
+    auto table = parse_sheet_table(archive, s, shared_strings, options.read_dates);
     table = apply_excel_table_policies(std::move(table), options);
     table = apply_excel_header_policies(std::move(table), options);
+    if (table.empty() && whole_workbook) continue;
     PLUSS_CHECK(!table.empty(),
                 "read_excel_workbook_raw_batch: sheet '" + s.name + "' has no tabular rows after applying policies");
     out.emplace_back(s.name, read_csv_records_raw_batch(table, csv_opts));
   }
+  PLUSS_CHECK(!out.empty(), "read_excel_workbook_raw_batch: the workbook has no sheet with tabular rows");
   return out;
 #else
   (void)filepath;
@@ -992,7 +1084,7 @@ CsvBatch read_excel_batch(std::string_view filepath, const ReadExcelOptions& opt
     target = sheets[static_cast<std::size_t>(idx)];
   }
 
-  auto table = parse_sheet_table(archive, target, shared_strings);
+  auto table = parse_sheet_table(archive, target, shared_strings, options.read_dates);
   table = apply_excel_table_policies(std::move(table), options);
   table = apply_excel_header_policies(std::move(table), options);
   PLUSS_CHECK(!table.empty(), "read_excel_batch: no tabular rows after applying Excel policies");
@@ -1023,6 +1115,8 @@ ExcelBatchWorkbook read_excel_workbook_batch(
   const auto sheets = parse_sheet_refs(archive);
   PLUSS_CHECK(!sheets.empty(), "read_excel_workbook_batch: workbook has no sheets");
 
+  // Without a named or numbered sheet the whole workbook is read, and a sheet with no rows is passed over.
+  const bool whole_workbook = options.sheet_names.empty() && options.sheet_indices.empty();
   std::vector<SheetRef> selected_sheets;
   if (!options.sheet_names.empty()) {
     selected_sheets.reserve(options.sheet_names.size());
@@ -1060,13 +1154,15 @@ ExcelBatchWorkbook read_excel_workbook_batch(
   csv_opts.header_row = options.header_row;
 
   for (const auto& s : selected_sheets) {
-    auto table = parse_sheet_table(archive, s, shared_strings);
+    auto table = parse_sheet_table(archive, s, shared_strings, options.read_dates);
     table = apply_excel_table_policies(std::move(table), options);
     table = apply_excel_header_policies(std::move(table), options);
+    if (table.empty() && whole_workbook) continue;
     PLUSS_CHECK(!table.empty(),
                 "read_excel_workbook_batch: sheet '" + s.name + "' has no tabular rows after applying policies");
     out.emplace_back(s.name, read_csv_records_batch(table, csv_opts));
   }
+  PLUSS_CHECK(!out.empty(), "read_excel_workbook_batch: the workbook has no sheet with tabular rows");
   return out;
 #else
   (void)filepath;

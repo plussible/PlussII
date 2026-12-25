@@ -83,8 +83,8 @@ pluss::Series reshape_validity(
   return masks.front().unite(tail, 0);
 }
 
-Shelf concatenate_reshape_shelves(const std::vector<Shelf>& blocks) {
-  PLUSS_CHECK(!blocks.empty(), "DataFrame::lengthen: no value features selected");
+Shelf concatenate_reshape_shelves(const std::vector<Shelf>& blocks, std::string_view where = "DataFrame::lengthen") {
+  PLUSS_CHECK(!blocks.empty(), std::string(where) + ": no value features selected");
   const auto kind = blocks.front().kind();
   const auto platform = reshape_shelf_platform(blocks.front());
   const bool any_missing = std::any_of(
@@ -94,10 +94,10 @@ Shelf concatenate_reshape_shelves(const std::vector<Shelf>& blocks) {
   for (const auto& block : blocks) {
     PLUSS_CHECK(
         block.kind() == kind,
-        "DataFrame::lengthen: value features must use the same Shelf kind");
+        std::string(where) + ": value features must use the same Shelf kind");
     PLUSS_CHECK(
         reshape_shelf_platform(block) == platform,
-        "DataFrame::lengthen: value features must use the same platform");
+        std::string(where) + ": value features must use the same platform");
   }
 
   Shelf output;
@@ -109,7 +109,7 @@ Shelf concatenate_reshape_shelves(const std::vector<Shelf>& blocks) {
       for (std::size_t i = 1; i < blocks.size(); ++i) {
         PLUSS_CHECK(
             blocks[i].as_series().scalar_type() == dtype,
-            "DataFrame::lengthen: numeric value features must use the same dtype");
+            std::string(where) + ": numeric value features must use the same dtype");
         tail.push_back(blocks[i].as_series());
       }
       output = Shelf(blocks.front().as_series().unite(tail, 0));
@@ -282,6 +282,20 @@ Shelf repeated_names_(const std::vector<std::string>& names, std::int64_t repeat
 }
 
 }  // namespace
+
+DataFrame DataFrame::append(const DataFrame& other) const {
+  const auto names = features();
+  const auto theirs = other.features();
+  PLUSS_CHECK(names.size() == theirs.size(), "DataFrame::append: both frames must have the same features");
+  std::vector<std::pair<std::string, Shelf>> columns;
+  columns.reserve(names.size());
+  for (const auto& name : names) {
+    PLUSS_CHECK(std::find(theirs.begin(), theirs.end(), name) != theirs.end(),
+                "DataFrame::append: the other frame has no feature " + name);
+    columns.emplace_back(name, concatenate_reshape_shelves({features(name), other.features(name)}, "DataFrame::append"));
+  }
+  return DataFrame(std::move(columns));
+}
 
 DataFrame DataFrame::lengthen(
     pluss::msharp::RangeView::Of<std::string_view> id_features,

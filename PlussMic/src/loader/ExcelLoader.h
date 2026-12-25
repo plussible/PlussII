@@ -33,6 +33,8 @@ struct ReadExcelOptions {
   std::optional<std::int64_t> end_row{};
   std::optional<std::int64_t> start_col{};
   std::optional<std::int64_t> end_col{};
+  // A number in a date or time format becomes a date (ISO text, read on as a date); false keeps the serial number the file stores.
+  bool read_dates{false};
   bool trim_outer_empty{true};
   bool auto_table_block{false};
   std::size_t auto_min_non_empty_cells{2};

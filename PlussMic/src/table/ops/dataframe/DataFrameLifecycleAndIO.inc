@@ -498,6 +498,11 @@ DataFrame DataFrame::load_parquet(std::string_view filepath) {
 
 DataFrame DataFrame::load_parquet(std::string_view filepath, const pluss::loader::Config& config) {
   auto infer_options = pluss::loader::csv_options_from_config(config);
+  // A Parquet file records the type of every column. Unless the options ask for another type, missing marker or date reading,
+  // the columns are used as stored, without writing every cell out as text and reading it back.
+  const bool as_stored = infer_options.dtype.empty() && infer_options.na_values.empty() && infer_options.parse_dates.empty() &&
+                         infer_options.parse_dates_idx.empty();
+  if (as_stored) return pluss::loader::load_parquet(filepath, config);
   return dataframe_from_raw_batch_padded(pluss::loader::read_parquet_raw_batch(filepath, config), infer_options);
 }
 
