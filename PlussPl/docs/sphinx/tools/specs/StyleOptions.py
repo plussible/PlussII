@@ -55,6 +55,10 @@ There are 331 values, in the groups below. A pair such as `pane_left_inset` hold
 | `spatial_tick_length_em` | length of a tick mark on the x and y axes of a 3D pane | 0.6 |
 | `spatial_z_tick_length_em` | length of a tick mark on the z axis of a 3D pane | 0.55 |
 | `spatial_tick_text_gap_em` | gap from a tick to its text on a 3D pane | 1.4 |
+| `bubble_label_font_pt` | size of the name written beside a bubble | 9 |
+| `bubble_label_gap_pt` | space between the edge of a bubble and its name | 3 |
+| `mark_label_font_pt` | size of the value written on a bar or a histogram bin | 10 |
+| `mark_label_gap_em` | gap between the tip of a bar and its value, in em of the mark font | 0.35 |
 | `spatial_axis_label_base_gap_em` | of the axis-label font | 2.1 |
 | `text_ascent_em` | a line of text above its baseline | 0.8 |
 | `text_descent_em` | and below it | 0.2 |

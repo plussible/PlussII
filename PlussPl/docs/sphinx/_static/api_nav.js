@@ -17,6 +17,7 @@ window.PLUSS_API_NAV = {
       "axes_visible",
       "axis_accessors",
       "axis_label_font_scale",
+      "band",
       "band_x",
       "band_y",
       "band_z",
@@ -180,13 +181,16 @@ window.PLUSS_API_NAV = {
     "landing": "trace_api_reference.html",
     "methods": [
       "annotate_levels",
+      "bubbles",
       "color_limits",
+      "hole",
       "kind",
       "label",
       "lighting",
       "material",
       "palette",
       "payload",
+      "point_labels",
       "shade",
       "stroke",
       "transparent",
@@ -233,6 +237,7 @@ window.PLUSS_API_NAV = {
         "title": "Relational",
         "methods": [
           "scatterplot",
+          "bubble_chart",
           "lineplot",
           "stepplot",
           "relplot"
@@ -262,6 +267,7 @@ window.PLUSS_API_NAV = {
           "barplot",
           "countplot",
           "pieplot",
+          "donutplot",
           "catplot"
         ]
       },

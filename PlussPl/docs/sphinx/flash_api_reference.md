@@ -161,4 +161,6 @@ api/flash/dataset_frame
 api/flash/dataset_nrows
 api/flash/dataset_ncols
 api/flash/dataset_size
+api/flash/donutplot
+api/flash/bubble_chart
 ```

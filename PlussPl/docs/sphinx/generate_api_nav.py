@@ -46,11 +46,11 @@ ALPHABETICAL_CLASSES = {
 # ---------------------------------------------------------------------------
 
 FLASH_FAMILIES = [
-    {"title": "Relational", "methods": ["scatterplot", "lineplot", "stepplot", "relplot"]},
+    {"title": "Relational", "methods": ["scatterplot", "bubble_chart", "lineplot", "stepplot", "relplot"]},
     {"title": "Distribution", "methods": ["histplot", "displot", "kdeplot", "ecdfplot", "areaplot", "rugplot"]},
     {"title": "Categorical", "methods": [
         "stripplot", "swarmplot", "boxplot", "violinplot", "boxenplot",
-        "pointplot", "whiskplot", "barplot", "countplot", "pieplot", "catplot",
+        "pointplot", "whiskplot", "barplot", "countplot", "pieplot", "donutplot", "catplot",
     ]},
     {"title": "Regression and Residual Diagnostics", "methods": ["regplot", "lmplot", "residplot", "qqplot", "resid_histplot"]},
     {"title": "Matrix", "methods": ["heatmap", "clustermap"]},

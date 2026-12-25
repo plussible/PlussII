@@ -49,13 +49,16 @@ same-named bool overload -- see Trace::visible for the contrast.
 :maxdepth: 1
 
 api/trace/annotate_levels
+api/trace/bubbles
 api/trace/color_limits
+api/trace/hole
 api/trace/kind
 api/trace/label
 api/trace/lighting
 api/trace/material
 api/trace/palette
 api/trace/payload
+api/trace/point_labels
 api/trace/shade
 api/trace/stroke
 api/trace/transparent

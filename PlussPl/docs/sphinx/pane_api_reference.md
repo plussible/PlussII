@@ -98,6 +98,7 @@ api/pane/auto_z
 api/pane/axes_visible
 api/pane/axis_accessors
 api/pane/axis_label_font_scale
+api/pane/band
 api/pane/band_x
 api/pane/band_y
 api/pane/band_z
