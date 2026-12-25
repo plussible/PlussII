@@ -113,7 +113,7 @@ jobs:
           PLUSS_NOTEBOOK_LOG: ${{ github.workspace }}/probe.log
         run: |
           python -u PlussTils/tools/notebook/stress_test.py --probe || true
-          tail -c 6000 "$PLUSS_NOTEBOOK_LOG" || true
+          tail -c 12000 "$PLUSS_NOTEBOOK_LOG" || true
 
       - name: Stress the notebook kernel
         run: python -u PlussTils/tools/notebook/stress_test.py --cells 300 --rounds 40

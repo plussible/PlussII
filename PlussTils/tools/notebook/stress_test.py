@@ -81,6 +81,7 @@ def main():
     if args.probe:
         for code in ("#include <pluss/pluss.h>\n#include <pluss/tils.h>\nnamespace tils = pluss::tils;",
                      "tils::parfor(50, [](std::int64_t i) { if (i == 7) throw std::runtime_error(\"iteration 7\"); });",
+                     "std::cout << tils::parmap(4, [](std::int64_t i) { return double(i); }).sum().item<double>() << std::endl;",
                      "try { tils::parfor(50, [](std::int64_t i) { if (i == 7) throw std::runtime_error(\"iteration 7\"); }); } catch (const std::exception& e) { std::cout << \"caught \" << e.what() << std::endl; }",
                      "std::atomic<int> reached{0};\nstd::atomic<int> thrown{0};\nstd::exception_ptr saved;",
                      "std::thread([] { try { throw std::runtime_error(\"in thread\"); } catch (const std::exception& e) { std::cout << \"thread caught \" << e.what() << std::endl; } }).join();",
