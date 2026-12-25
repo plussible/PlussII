@@ -209,8 +209,27 @@ def main():
             if gg == g:
                 lines.append(f"| `{q}` | {src} | {n} | {fmt(d)} |")
         lines.append("")
+    lines.append("## How to read the tables\n")
     lines.append("Table 1 lists the quantities of the classification report; the tables after it list those of `ols_report` and `glm_report`. "
-                 "Wald statistics of a generalised fit differ from the reference by the stopping tolerance of the iteration (1e-8 on the coefficients), which the reference test allows for.\n")
+                 "A row whose reference is \"definition\" is checked against the textbook formula worked out directly on the same data, because the libraries do not "
+                 "offer that quantity.\n")
+    lines.append("The permanent reference tests next to the sources accept a value when it lies within a relative tolerance of the reference "
+                 "(1e-8 for the classification report, 1e-7 for the regression reports), with a small absolute floor for values that are zero up to rounding. "
+                 "Nearly every difference in the tables is at rounding level, between 1e-17 and 1e-12; the tolerances only leave room for the few quantities "
+                 "that come from an iteration.\n")
+    lines.append("## Where the difference is larger\n")
+    lines.append("Wald statistics of a generalised fit differ from the reference by up to 4.8e-07, and the likelihood-ratio and deviance statistics by 4e-10 and 4e-09. "
+                 "A generalised fit is found by iteratively reweighted least squares, and the iteration stops when the coefficients move by less than 1e-8. "
+                 "The coefficients therefore agree to about that size, and a statistic that squares a coefficient and divides by a small variance carries the "
+                 "difference further. The reference test allows 1e-5 for the Wald statistic for this reason. It is a property of the stopping rule, not of the formula.\n")
+    lines.append("## Differences by design\n")
+    lines.append("- **McNemar with equal off-diagonal counts.** When the two off-diagonal counts of a two-class table are equal, the statistic is 0 and the "
+                 "p-value is 1, the convention of R. SciPy and statsmodels return 0.1 for the same table. A unit test of the classification report covers this case, and it is not one of the compared values above.\n"
+                 "- **Binary Brier score.** For two classes `brier` is the usual single-class form, the mean squared difference between the probability of the "
+                 "positive class and the outcome. The multi-class form sums over the classes and is twice that value for two classes.\n")
+    lines.append("## Not yet covered\n")
+    lines.append("The categorical tests `binomtest`, `fisher_exact`, `symmetry_test`, `cohen_kappa`, `normaltest` and the Wilson interval have a permanent reference test of "
+                 "100 comparisons against SciPy and statsmodels (`categorical_reference_test.cpp`) but are not yet part of this runner, so they are not in the tables above.\n")
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text("\n".join(lines))
     print("wrote", REPORT, "largest difference", worst, "values", total)

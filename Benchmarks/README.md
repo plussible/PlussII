@@ -55,6 +55,7 @@ How to read them:
 | [Fluids and spectral solvers](PlussMa/NATSCI_FLUIDS_BENCHMARKING.md) | Spectral transform and Poisson solve, Taylor-Green vortex, Sod shock tube, reacting step |
 | [Biology against numpy and scipy](PlussMa/NATSCI_BIOLOGY_BENCHMARKING.md) | Growth laws, delayed-growth roots, enzyme progress-curve fits, flux balance |
 | [Chemistry against numpy and scipy](PlussMa/NATSCI_CHEMISTRY_BENCHMARKING.md) | JMAK and Avrami, Eyring, Flory-Huggins binodals, Langmuir and BET isotherms |
+| [Classification and regression reports against scikit-learn, SciPy and statsmodels](PlussMa/REGRESSION_REPORT_PARITY.md) | Accuracy of `classification::report`, `ols_report` and `glm_report` on 1192 values |
 
 ## PlussAI: machine learning
 

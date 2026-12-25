@@ -15,6 +15,7 @@
 - [Optima clone parity](OPTIMA_CLONE_PARITY_BENCHMARKING.md)
 - [Optima structured clone parity](OPTIMA_STRUCTURED_CLONE_PARITY_BENCHMARKING.md)
 - [Optima pathology clone parity](OPTIMA_PATHOLOGY_CLONE_PARITY_BENCHMARKING.md)
+- [Classification and regression reports against scikit-learn, SciPy and statsmodels](REGRESSION_REPORT_PARITY.md): confusion-matrix scores, tests and calibration, least-squares influence, collinearity and diagnostics, Poisson and binomial fits; 1192 values, largest relative difference 4.8e-07 (2026-12-24). Programs: [`regression_report_parity.cpp`](../../PlussMa/benchmarks/regression_report_parity.cpp), [`regression_report_parity.py`](../../PlussMa/benchmarks/regression_report_parity.py).
 
 The reports below the first entry are historical, written against MATLAB-style baselines; only the GARCH slice has been re-measured against MATLAB (R2025b); see the MATLAB report above for what was not.
 
