@@ -1703,6 +1703,9 @@ class PlussKernel(Kernel):
                 return self._fail(silent, "UncaughtError", first, text)
             message = ("The C++ engine stopped while running this cell (a crash in the code, such as using a null pointer, ends it). "
                        "It has been restarted, so the variables and functions from earlier cells are gone: run them again.")
+            crash = re.search(r"pluss-engine: crashed with signal \d+", stopped.report)
+            if crash:
+                message += "\n\n" + crash.group(0).replace("pluss-engine: crashed", "The engine crashed")
             return self._fail(silent, "EngineRestarted", message, message)
         except BrokenPipeError:
             self._restart_engine()

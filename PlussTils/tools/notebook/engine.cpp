@@ -35,6 +35,8 @@
 #include <vector>
 
 #include <dlfcn.h>
+#include <execinfo.h>
+#include <unistd.h>
 #include <sys/time.h>
 #if defined(__APPLE__)
 #include <mach-o/dyld.h>
@@ -261,7 +263,25 @@ void on_interrupt(int signal_number, siginfo_t*, void* context) {
   retry_in(g_request_stop != nullptr && signal_number == SIGINT ? 100000 : 5000);
 }
 
+// A crash in a cell's code ends the engine at once; this says which signal it was and where, on the engine's error stream, so
+// the kernel's note about the stopped engine has something to show.
+void on_crash(int signal_number) {
+  const char head[] = "\npluss-engine: crashed with signal ";
+  (void)!write(2, head, sizeof(head) - 1);
+  char digits[8];
+  int n = 0, v = signal_number;
+  do { digits[n++] = char('0' + v % 10); v /= 10; } while (v > 0 && n < 7);
+  for (int i = n - 1; i >= 0; --i) (void)!write(2, &digits[i], 1);
+  (void)!write(2, "\n", 1);
+  void* frames[48];
+  const int count = backtrace(frames, 48);
+  backtrace_symbols_fd(frames, count, 2);
+  signal(signal_number, SIG_DFL);
+  raise(signal_number);
+}
+
 void install_interrupt_handlers() {
+  for (const int crash : {SIGSEGV, SIGBUS, SIGABRT, SIGILL, SIGFPE}) signal(crash, on_crash);
   struct sigaction action{};
   action.sa_sigaction = on_interrupt;
   action.sa_flags = SA_SIGINFO | SA_RESTART;
