@@ -26,6 +26,8 @@
 #include <llvm/ExecutionEngine/Orc/RTDyldObjectLinkingLayer.h>
 #include <llvm/ExecutionEngine/RTDyldMemoryManager.h>
 #include <llvm/ExecutionEngine/RuntimeDyld.h>
+#include <llvm/IR/GlobalVariable.h>
+#include <llvm/IR/Module.h>
 #include <llvm/Object/ObjectFile.h>
 #include <llvm/Support/DynamicLibrary.h>
 #include <llvm/Support/Error.h>
@@ -358,13 +360,34 @@ void cell_over() {
   if (g_after_stop != nullptr) g_after_stop();
 }
 
+// The tables a `throw` and a `dynamic_cast` read (the thrown type's description, its list of catchable types, a class's
+// hierarchy) hold 32-bit offsets from the base of the object that holds them. The JIT lets a later cell use an earlier cell's
+// copy of such a table, which the system would then read with the later cell's base. Each cell keeps its own copies.
+void keep_tables_private(llvm::Module& module) {
+  for (llvm::GlobalVariable& global : module.globals()) {
+    if (!global.hasLinkOnceLinkage() && !global.hasWeakLinkage()) continue;
+    const llvm::StringRef name = global.getName();
+    if (name.starts_with("_TI") || name.starts_with("_CT") || name.starts_with("??_R1") || name.starts_with("??_R2") ||
+        name.starts_with("??_R3") || name.starts_with("??_R4")) {
+      global.setLinkage(llvm::GlobalValue::InternalLinkage);
+      global.setComdat(nullptr);
+    }
+  }
+}
+
 struct Line {
   Interpreter* interpreter;
   const std::string* text;
 };
 void run_line(void* argument) {
   auto* line = static_cast<Line*>(argument);
-  report_error(line->interpreter->ParseAndExecute(*line->text));
+  auto unit = line->interpreter->Parse(*line->text);
+  if (!unit) {
+    report_error(unit.takeError());
+    return;
+  }
+  if (unit->TheModule) keep_tables_private(*unit->TheModule);
+  report_error(line->interpreter->Execute(*unit));
 }
 
 }  // namespace
