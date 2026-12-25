@@ -283,6 +283,16 @@ Shelf repeated_names_(const std::vector<std::string>& names, std::int64_t repeat
 
 }  // namespace
 
+// A case axis that is only the default numbering 0..n-1 names nothing; any other axis holds labels worth keeping.
+bool keeps_labels(const Shelf& cases) {
+  if (cases.size() == 0) return false;
+  if (cases.kind() != ShelfKind::Series || cases.as_series().scalar_type() != pluss::codem::ScalarType::Int64) return true;
+  const auto values = cases.as_series().items<std::int64_t>();
+  for (std::size_t i = 0; i < values.size(); ++i)
+    if (values[i] != static_cast<std::int64_t>(i)) return true;
+  return false;
+}
+
 DataFrame DataFrame::append(const DataFrame& other) const {
   const auto names = features();
   const auto theirs = other.features();
@@ -294,7 +304,13 @@ DataFrame DataFrame::append(const DataFrame& other) const {
                 "DataFrame::append: the other frame has no feature " + name);
     columns.emplace_back(name, concatenate_reshape_shelves({features(name), other.features(name)}, "DataFrame::append"));
   }
-  return DataFrame(std::move(columns));
+  // Labelled cases keep their labels, left then right, as in extend. When either frame has no labels of its own the result has the
+  // default numbering, since half a set of labels would name only some of its cases.
+  const auto left_labels = case_labels_();
+  const auto right_labels = other.case_labels_();
+  if (!keeps_labels(left_labels) || !keeps_labels(right_labels) || left_labels.kind() != right_labels.kind())
+    return DataFrame(std::move(columns)).title(title());
+  return DataFrame(std::move(columns), left_labels.append(right_labels)).title(title());
 }
 
 DataFrame DataFrame::lengthen(

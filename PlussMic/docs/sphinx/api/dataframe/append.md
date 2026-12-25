@@ -14,7 +14,18 @@ DataFrame DataFrame::append(const DataFrame& other) const
 
 Puts the cases of `other` beneath the cases of this frame and returns the longer frame. It is the strict form of [`extend`](extend.md): the two frames must have exactly the same features, matched by name, and each feature must have the same kind and, for numbers, the same dtype in both. Nothing is padded, converted or promoted to make two frames fit. The result lists its features in the order of this frame.
 
-Use `append` when two pieces of one table, such as the orders of two months, are put back together. Use `extend` when the frames differ in their features and a rule for the difference is wanted, and use [`combine`](combine.md) to bring in more features about the same cases.
+### Case labels
+
+When both frames label their cases, the result keeps the labels, this frame's first and then the other's, and a repeated label is allowed. When either frame has no labels of its own, that is, only the default numbering from 0, the result is numbered from 0 across all its cases. The title of this frame is kept.
+
+### How it differs from `extend`
+
+| | `append` | [`extend`](extend.md) |
+|---|---|---|
+| Features | Must be the same names in both frames, in any order. A difference is an error. | Reconciled by a rule: `Unite` (the default) keeps every feature and fills the missing cells with `NULL`; `Common`, `KeepLeft` and `KeepRight` drop the rest. |
+| Kinds and dtypes | Must agree; nothing is converted. | Kinds must agree for the features that are stacked. |
+| Case labels | Kept when both frames are labelled, otherwise numbered afresh. | Both axes are joined as they are; `fresh_cases` numbers afresh, and `reject_repeated_cases` refuses a repeated label. |
+| Use it for | Putting back together pieces of one table that must have the same shape, and failing loudly when they do not. | Stacking frames whose features may differ. |
 
 ## Parameters
 
@@ -24,7 +35,7 @@ Use `append` when two pieces of one table, such as the orders of two months, are
 
 ## Returns
 
-A new `DataFrame` with the cases of this frame followed by the cases of `other`. Neither input changes.
+A new `DataFrame` with the cases of this frame followed by the cases of `other`, titled as this frame is. Neither input changes.
 
 ## Errors
 
@@ -235,6 +246,93 @@ Output
 
 ```text
 DataFrame::append: numeric value features must use the same dtype
+```
+<!-- /example -->
+
+### Example 7
+
+Labelled frames. `append` and `extend` both keep the labels of the two frames, this frame's first.
+
+<!-- example: table/reference/dataframe/append_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  pluss::tils::OutputEngine out;
+  // Each frame labels its cases. The labelled frames are stacked with append and with extend.
+  const DataFrame january({{"amount", Shelf(pluss::make_series({100.0, 150.0}))}}, Shelf(pluss::make_note({"a", "b"})));
+  const DataFrame february({{"amount", Shelf(pluss::make_series({200.0, 50.0}))}}, Shelf(pluss::make_note({"c", "d"})));
+  out.writeln("append");
+  out.writeln(january.append(february).to_string());
+  out.writeln("extend");
+  out.writeln(january.extend(february).to_string());
+  return 0;
+}
+```
+
+Output
+
+```text
+append
+=============
+     | amount
+-------------
+a    | 100   
+b    | 150   
+c    | 200   
+d    | 50    
+-------------
+[4 cs x 1 feat]
+extend
+=============
+     | amount
+-------------
+a    | 100   
+b    | 150   
+c    | 200   
+d    | 50    
+-------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 8
+
+Frames without labels of their own are numbered from 0 across both.
+
+<!-- example: table/reference/dataframe/append_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  pluss::tils::OutputEngine out;
+  // Frames with no labels of their own: the result is numbered from 0 across both.
+  const DataFrame first({{"amount", Shelf(pluss::make_series({100.0, 150.0}))}});
+  const DataFrame second({{"amount", Shelf(pluss::make_series({200.0}))}});
+  out.writeln(first.append(second).to_string());
+  return 0;
+}
+```
+
+Output
+
+```text
+=============
+     | amount
+-------------
+0    | 100   
+1    | 150   
+2    | 200   
+-------------
+[3 cs x 1 feat]
 ```
 <!-- /example -->
 

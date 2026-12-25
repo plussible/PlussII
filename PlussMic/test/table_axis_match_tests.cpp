@@ -1742,10 +1742,26 @@ void test_error_names_the_call_made() {
   expect(message_of([&] { (void)frame.truediv(small); }), "DataFrame::truediv(DataFrame)");
 }
 
+// append stacks two frames of the same features; labelled cases keep their labels, and unlabelled ones are numbered afresh.
+void test_append_keeps_case_labels() {
+  const auto left = make_frame({{"v", Shelf(pluss::make_series(std::vector<double>{1.0, 2.0}))}}, {"a", "b"});
+  const auto right = make_frame({{"v", Shelf(pluss::make_series(std::vector<double>{3.0}))}}, {"c"});
+  const auto joined = left.append(right);
+  expect(joined.labels().values().as_note().vector() == std::vector<std::string_view>({"a", "b", "c"}), "append keeps the labels of both frames, left then right");
+  expect(joined.features("v").as_series().items<double>() == std::vector<double>({1.0, 2.0, 3.0}), "append stacks the values");
+  const DataFrame bare_left({{"v", Shelf(pluss::make_series(std::vector<double>{1.0, 2.0}))}});
+  const DataFrame bare_right({{"v", Shelf(pluss::make_series(std::vector<double>{3.0}))}});
+  const auto bare = bare_left.append(bare_right);
+  expect(bare.ncases() == 3 && bare.labels().values().size() == 3, "frames without labels give a frame numbered from 0");
+  const auto mixed = left.append(bare_right);
+  expect(mixed.ncases() == 3 && mixed.labels().values().size() == 3, "when only one frame has labels the result is numbered afresh");
+}
+
 int main(int argc, char** argv) {
   using Test = std::pair<std::string, std::function<void()>>;
   const std::vector<Test> tests{
       {"error_names_the_call_made", test_error_names_the_call_made},
+      {"append_keeps_case_labels", test_append_keeps_case_labels},
       {"union_matching_for_frame_math", test_union_matching_for_frame_math},
       {"explicit_common_matching", test_explicit_common_matching},
       {"repeated_caselbl_pair_in_order", test_repeated_caselbl_pair_in_order},
