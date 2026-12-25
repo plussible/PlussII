@@ -12,7 +12,7 @@ std::vector<std::int32_t> pluss::cuda::best_devices(std::int64_t count)
 
 ## What It Does
 
-The `count` devices that are best to train on, best first. A device counts as free when no more than a tenth of its memory is in use; the free ones are ranked by [`speed`](speed.md) times the share of memory that is free. The result is a list of device numbers to build replicas on, one replica per device, for [`DataParallel`](../../../../../../PlussAI/docs/sphinx/api/nn/parallel/DataParallel.md).
+The `count` devices that are best to train on, best first. A device counts as free when no more than a tenth of its memory is in use; the free ones are ranked by [`speed`](speed.md) times the share of memory that is free. The result is a list of device numbers to build replicas on, one replica per device, for `DataParallel`.
 
 ## Parameters
 

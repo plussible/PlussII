@@ -12,7 +12,7 @@ double pluss::cuda::speed(std::int32_t index)
 
 ## What It Does
 
-How fast device `index` multiplies matrices, in billions of float operations a second. The first call for a device times a few 2048 by 2048 products on it; the answer is kept, so later calls return the same number at once. It is what [`best_devices`](best_devices.md) ranks by and what `Shards::Speed` uses to size the shards of a [`DataParallel`](../../../../../../PlussAI/docs/sphinx/api/nn/parallel/DataParallelOptions.md) step. The number compares devices on one machine; it is not a promise of what a model reaches.
+How fast device `index` multiplies matrices, in billions of float operations a second. The first call for a device times a few 2048 by 2048 products on it; the answer is kept, so later calls return the same number at once. It is what [`best_devices`](best_devices.md) ranks by and what `Shards::Speed` uses to size the shards of a `DataParallel` step. The number compares devices on one machine; it is not a promise of what a model reaches.
 
 ## Parameters
 
