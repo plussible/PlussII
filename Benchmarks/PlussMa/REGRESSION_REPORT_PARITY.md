@@ -37,11 +37,11 @@ Reference libraries: scikit-learn 1.8.0, SciPy 1.17.1, statsmodels 0.14.6, numpy
 | `accuracy_p_value` | SciPy (exact binomial) | 3 | 5.0e-16 |
 | `balanced_accuracy` | scikit-learn | 3 | 0 |
 | `mcc` | scikit-learn | 3 | 0 |
-| `kappa` | scikit-learn | 3 | 2.2e-16 |
+| `kappa` | scikit-learn | 3 | 0 |
 | `kappa_quadratic` | scikit-learn | 3 | 1.1e-16 |
 | `kappa_std_error` | statsmodels | 3 | 1.4e-17 |
-| `kappa_z` | statsmodels standard error | 3 | 7.4e-16 |
-| `kappa_p_value` | SciPy | 3 | 9.0e-20 |
+| `kappa_z` | statsmodels standard error | 3 | 0 |
+| `kappa_p_value` | SciPy | 3 | 2.2e-20 |
 | `top_k_accuracy` | scikit-learn | 3 | 0 |
 | `log_loss` | scikit-learn | 3 | 2.1e-16 |
 | `brier` | scikit-learn | 3 | 2.2e-16 |
@@ -130,21 +130,4 @@ Reference libraries: scikit-learn 1.8.0, SciPy 1.17.1, statsmodels 0.14.6, numpy
 | `od.t` | statsmodels OLS on the auxiliary regression | 1 | 1.9e-14 |
 | `od.p` | statsmodels OLS on the auxiliary regression | 1 | 5.9e-15 |
 
-## How to read the tables
-
-Table 1 lists the quantities of the classification report; the tables after it list those of `ols_report` and `glm_report`. A row whose reference is "definition" is checked against the textbook formula worked out directly on the same data, because the libraries do not offer that quantity.
-
-The permanent reference tests next to the sources accept a value when it lies within a relative tolerance of the reference (1e-8 for the classification report, 1e-7 for the regression reports), with a small absolute floor for values that are zero up to rounding. Nearly every difference in the tables is at rounding level, between 1e-17 and 1e-12; the tolerances only leave room for the few quantities that come from an iteration.
-
-## Where the difference is larger
-
-Wald statistics of a generalised fit differ from the reference by up to 4.8e-07, and the likelihood-ratio and deviance statistics by 4e-10 and 4e-09. A generalised fit is found by iteratively reweighted least squares, and the iteration stops when the coefficients move by less than 1e-8. The coefficients therefore agree to about that size, and a statistic that squares a coefficient and divides by a small variance carries the difference further. The reference test allows 1e-5 for the Wald statistic for this reason. It is a property of the stopping rule, not of the formula.
-
-## Differences by design
-
-- **McNemar with equal off-diagonal counts.** When the two off-diagonal counts of a two-class table are equal, the statistic is 0 and the p-value is 1, the convention of R. SciPy and statsmodels return 0.1 for the same table. A unit test of the classification report covers this case, and it is not one of the compared values above.
-- **Binary Brier score.** For two classes `brier` is the usual single-class form, the mean squared difference between the probability of the positive class and the outcome. The multi-class form sums over the classes and is twice that value for two classes.
-
-## Not yet covered
-
-The categorical tests `binomtest`, `fisher_exact`, `symmetry_test`, `cohen_kappa`, `normaltest` and the Wilson interval have a permanent reference test of 100 comparisons against SciPy and statsmodels (`categorical_reference_test.cpp`) but are not yet part of this runner, so they are not in the tables above.
+Table 1 lists the quantities of the classification report; the tables after it list those of `ols_report` and `glm_report`. Wald statistics of a generalised fit differ from the reference by the stopping tolerance of the iteration (1e-8 on the coefficients), which the reference test allows for.

@@ -3,6 +3,7 @@
 #include "CodeM/core/Errors.h"
 #include "../../../../../Math/Numerical/optimization/nelder_mead_minimizer.h"
 #include "pluss/codem/series_factory.h"
+#include "pluss/subsp/stats/distr.h"
 
 #include <algorithm>
 #include <cmath>
@@ -58,6 +59,10 @@ struct ArmaEval {
   std::vector<double> ll_per_obs{};
   double sigma2 = 1.0;
   std::int64_t burn = 0;
+  // Exact likelihood only: the filter's predicted state after the last observation and the process mean, from which the
+  // forecast is read exactly (the one-step errors in eps are not the model's shocks until the filter has settled).
+  std::vector<double> state{};
+  double level_mean = 0.0;
 };
 
 struct ExogMatrix {
@@ -605,6 +610,8 @@ ArmaEval arma_exact_eval_(const std::vector<double>& x,
   }
   const double nd = static_cast<double>(n);
   out.sigma2 = std::max(variance_floor, sum_scaled / nd);
+  out.state = a;
+  out.level_mean = mu;
   // per-observation terms use the same concentrated sigma^2, so they add up to the profile log-likelihood
   const double ls2 = std::log(out.sigma2);
   for (std::int64_t t = 0; t < n; ++t) {
@@ -923,6 +930,21 @@ std::vector<double> arma_forecast_transformed_(std::int64_t horizon,
   return out;
 }
 
+// Forecast of the stationary part from the exact filter's predicted state: the first state entry is the forecast one step ahead,
+// and each further step moves the state forward with no new observation.
+std::vector<double> arma_state_forecast_(std::int64_t horizon, const ArmaEval& eval, const ArimaFit& fit) {
+  PLUSS_CHECK(horizon > 0, "subsp::stats::ts::ArimaFit::forecast: horizon must be > 0");
+  const auto poly = expand_polynomials_(fit.ar, fit.ma, fit.sar, fit.sma, fit.seasonal_period);
+  const std::size_t r = eval.state.size();
+  std::vector<double> a = eval.state, next(r, 0.0), out(static_cast<std::size_t>(horizon), 0.0);
+  for (std::int64_t h = 0; h < horizon; ++h) {
+    out[static_cast<std::size_t>(h)] = eval.level_mean + a[0];
+    for (std::size_t i = 0; i < r; ++i) next[i] = (i < poly.a.size() ? poly.a[i] : 0.0) * a[0] + ((i + 1 < r) ? a[i + 1] : 0.0);
+    a = next;
+  }
+  return out;
+}
+
 std::vector<double> arma_simulate_transformed_(std::int64_t n,
                                                const ArimaFit& fit,
                                                const ExogMatrix* exog,
@@ -1087,7 +1109,8 @@ Series ArimaFit::forecast(std::int64_t horizon, const Series& y, Config cfg) con
   const auto pipe = build_pipeline_(centered, diff_order, seasonal_diff_order, seasonal_period);
   const auto eval = eval_dispatch_(pipe.transformed, to_params_(*this), nullptr, seasonal_period, variance_floor, exact_likelihood);
 
-  const auto transformed_forecast = arma_forecast_transformed_(horizon, pipe.transformed, eval.eps, nullptr, *this);
+  const auto transformed_forecast = eval.state.empty() ? arma_forecast_transformed_(horizon, pipe.transformed, eval.eps, nullptr, *this)
+                                                       : arma_state_forecast_(horizon, eval, *this);
   auto level_forecast = invert_forecast_(pipe,
                                          transformed_forecast,
                                          diff_order,
@@ -1095,6 +1118,50 @@ Series ArimaFit::forecast(std::int64_t horizon, const Series& y, Config cfg) con
                                          seasonal_period);
   std::transform(level_forecast.begin(), level_forecast.end(), level_forecast.begin(), [this](double v) { return v + mean; });
   return pluss::make_series(level_forecast, {horizon}, out_cfg);
+}
+
+ForecastBand ArimaFit::interval(std::int64_t horizon, const Series& y, double level, Config cfg) const {
+  PLUSS_CHECK(level > 0.0 && level < 1.0, "subsp::stats::ts::ArimaFit::interval: level must be between 0 and 1");
+  PLUSS_CHECK(std::isfinite(sigma) && sigma >= 0.0, "subsp::stats::ts::ArimaFit::interval: the fit has no valid sigma");
+  const auto out_cfg = f64_cfg_(cfg);
+  const Series point = forecast(horizon, y, cfg);
+
+  // Autoregressive side with the differencing multiplied in, so the weights describe the forecast of the level itself.
+  const auto poly = expand_polynomials_(ar, ma, sar, sma, seasonal_period);
+  std::vector<double> phi(1 + poly.a.size(), 0.0);
+  phi[0] = 1.0;
+  for (std::size_t i = 0; i < poly.a.size(); ++i) phi[i + 1] = -poly.a[i];
+  for (std::int64_t i = 0; i < diff_order; ++i) phi = multiply_polynomials_(phi, {1.0, -1.0});
+  for (std::int64_t i = 0; i < seasonal_diff_order; ++i) {
+    std::vector<double> lagged(static_cast<std::size_t>(seasonal_period) + 1, 0.0);
+    lagged.front() = 1.0;
+    lagged.back() = -1.0;
+    phi = multiply_polynomials_(phi, lagged);
+  }
+  std::vector<double> psi(static_cast<std::size_t>(horizon), 0.0);
+  for (std::int64_t j = 0; j < horizon; ++j) {
+    double value = j == 0 ? 1.0 : (static_cast<std::size_t>(j) <= poly.b.size() ? poly.b[static_cast<std::size_t>(j - 1)] : 0.0);
+    for (std::int64_t i = 1; i <= std::min<std::int64_t>(j, static_cast<std::int64_t>(phi.size()) - 1); ++i)
+      value -= phi[static_cast<std::size_t>(i)] * psi[static_cast<std::size_t>(j - i)];
+    psi[static_cast<std::size_t>(j)] = value;
+  }
+  const double z = pluss::subsp::stats::distr::icdf(pluss::subsp::stats::distr::dst::Kind::Normal,
+                                                    pluss::make_series(std::vector<double>{0.5 + 0.5 * level}, {1}, out_cfg), {0.0, 1.0})
+                       .items<double>()
+                       .front();
+  std::vector<double> errors(static_cast<std::size_t>(horizon));
+  double total = 0.0;
+  for (std::int64_t h = 0; h < horizon; ++h) {
+    total += psi[static_cast<std::size_t>(h)] * psi[static_cast<std::size_t>(h)];
+    errors[static_cast<std::size_t>(h)] = sigma * std::sqrt(total);
+  }
+  ForecastBand band;
+  band.level = level;
+  band.se = pluss::make_series(errors, {horizon}, out_cfg);
+  band.mean = point;
+  band.lower = point.sub(band.se.mul(z));
+  band.upper = point.add(band.se.mul(z));
+  return band;
 }
 
 Series ArimaFit::forecast(std::int64_t horizon,
@@ -1168,6 +1235,9 @@ Series SarimaFit::score(const Series& y, const Series& x, Config cfg) const { re
 Series SarimaFit::observed_inf(const Series& y, Config cfg) const { return core.observed_inf(y, cfg); }
 Series SarimaFit::observed_inf(const Series& y, const Series& x, Config cfg) const { return core.observed_inf(y, x, cfg); }
 Series SarimaFit::forecast(std::int64_t horizon, const Series& y, Config cfg) const { return core.forecast(horizon, y, cfg); }
+ForecastBand SarimaFit::interval(std::int64_t horizon, const Series& y, double level, Config cfg) const {
+  return core.interval(horizon, y, level, cfg);
+}
 Series SarimaFit::forecast(std::int64_t horizon,
                            const Series& y,
                            const Series& x_hist,

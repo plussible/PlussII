@@ -327,6 +327,33 @@ enum class AcfNorm : std::uint8_t {
   Unbiased = 1,
 };
 
+// Classical seasonal decomposition: observed = trend + seasonal + residual (Additive) or trend * seasonal * residual (Multiplicative).
+// The trend is a centred moving average over one period (a half weight at each end when the period is even), so it is NaN for the
+// first and last period / 2 values and the residual with it. The seasonal part repeats every `period` values: each position's mean of
+// the detrended values, centred to mean 0 (Additive) or mean 1 (Multiplicative).
+enum class DecomposeModel : std::uint8_t {
+  Additive = 0,
+  Multiplicative = 1,
+};
+
+struct DecomposeOptions {
+  DecomposeModel model = DecomposeModel::Additive;
+};
+
+struct Decomposition {
+  pluss::codem::Series observed = pluss::series::undefined();
+  pluss::codem::Series trend = pluss::series::undefined();
+  pluss::codem::Series seasonal = pluss::series::undefined();
+  pluss::codem::Series residual = pluss::series::undefined();
+  // One value per position in the period, starting at the first observation's position.
+  pluss::codem::Series seasonal_cycle = pluss::series::undefined();
+};
+
+CODEM_API Decomposition decompose(const pluss::codem::Series& x,
+                                  std::int64_t period,
+                                  const DecomposeOptions& options = {},
+                                  pluss::codem::Config cfg = {});
+
 struct AcfOptions {
   std::int64_t max_lag = 20;
   AcfNorm norm = AcfNorm::Biased;
@@ -818,6 +845,15 @@ struct ArimaOptions {
   bool exact_likelihood = true;
 };
 
+// A forecast with its prediction band. se is the standard error of each forecast, growing with the horizon.
+struct ForecastBand {
+  pluss::codem::Series mean = pluss::series::undefined();
+  pluss::codem::Series lower = pluss::series::undefined();
+  pluss::codem::Series upper = pluss::series::undefined();
+  pluss::codem::Series se = pluss::series::undefined();
+  double level = 0.95;
+};
+
 struct ArimaFit {
   double mean = 0.0;
   double intercept = 0.0;
@@ -853,6 +889,12 @@ struct ArimaFit {
   [[nodiscard]] pluss::codem::Series observed_inf(const pluss::codem::Series& y,
                                                   const pluss::codem::Series& x,
                                                   pluss::codem::Config cfg = {}) const;
+  // The forecast with a prediction band of the given level (0 < level < 1): the standard error of step h is sigma times the
+  // square root of the summed squares of the first h moving-average weights of the model with its differencing included.
+  [[nodiscard]] ForecastBand interval(std::int64_t horizon,
+                                      const pluss::codem::Series& y,
+                                      double level = 0.95,
+                                      pluss::codem::Config cfg = {}) const;
   [[nodiscard]] pluss::codem::Series forecast(std::int64_t horizon,
                                               const pluss::codem::Series& y,
                                               pluss::codem::Config cfg = {}) const;
@@ -932,6 +974,12 @@ struct SarimaFit {
   [[nodiscard]] pluss::codem::Series observed_inf(const pluss::codem::Series& y,
                                                   const pluss::codem::Series& x,
                                                   pluss::codem::Config cfg = {}) const;
+  // The forecast with a prediction band of the given level (0 < level < 1): the standard error of step h is sigma times the
+  // square root of the summed squares of the first h moving-average weights of the model with its differencing included.
+  [[nodiscard]] ForecastBand interval(std::int64_t horizon,
+                                      const pluss::codem::Series& y,
+                                      double level = 0.95,
+                                      pluss::codem::Config cfg = {}) const;
   [[nodiscard]] pluss::codem::Series forecast(std::int64_t horizon,
                                               const pluss::codem::Series& y,
                                               pluss::codem::Config cfg = {}) const;
