@@ -1,6 +1,6 @@
-name: Notebook on Windows probe
+name: Notebook on Windows engine
 
-# Tries a notebook engine on Windows against the LLVM libraries of a package (a temporary probe).
+# Builds the Windows notebook engine against conda-forge's LLVM and runs cells through it.
 on:
   workflow_dispatch:
 
@@ -23,14 +23,12 @@ jobs:
             llvmdev=20.1.8
             zlib
             python=3.11
-      - name: Runtime source
+      - name: Build the engine
         shell: pwsh
         run: |
-          $root = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC" -Directory | Sort-Object Name | Select-Object -Last 1
-          $src = Join-Path $root.FullName "crt\src\vcruntime"
-          Write-Host "---- frame.cpp 1795-1910"
-          Get-Content "$src\frame.cpp" | Select-Object -Skip 1794 -First 116 | ForEach-Object { "| $_" }
-      - name: Engine
+          python PlussTils/tools/notebook/build_windows_engine.py "$env:MAMBA_ROOT_PREFIX\envs\llvm\Library" pluss-engine.exe
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Run cells
         shell: pwsh
         run: |
-          python PlussTils/tools/notebook/probe/build_probe.py "$env:MAMBA_ROOT_PREFIX\envs\llvm\Library"
+          python PlussTils/tools/notebook/engine_windows_test.py pluss-engine.exe "$env:MAMBA_ROOT_PREFIX\envs\llvm\Library"
