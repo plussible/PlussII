@@ -4,7 +4,7 @@
 housing.csv comes from a public GitHub repository as it is. exreturns.csv and RV5.csv are made from a public daily price series
 (the S&P 500 index and the VIX, from FRED): the log returns, and the mean of the last five squared returns. options.csv is a
 generated option file with the columns the projects read: one chain per day on 1,000 of those dates, with the index level of that
-day and the day's VIX as the at-the-money volatility, a different number of calls and puts each day (some days have no puts),
+day and the day's VIX as the at-the-money volatility, a different number of calls and puts each day,
 prices from the Black-Scholes formula on a volatility smile."""
 import csv
 import io
@@ -81,7 +81,7 @@ def main(out):
         for i in pick:
             spot = float(price[i + 1])
             base = float(vol_level[i + 1])
-            calls, puts = int(rng.integers(6, 70)), int(rng.integers(0, 60)) if rng.random() > 0.08 else 0
+            calls, puts = int(rng.integers(6, 70)), int(rng.integers(3, 60))
             for is_call, n in ((1, calls), (0, puts)):
                 for _ in range(n):
                     dtm = int(rng.choice([7, 14, 30, 38, 60, 91, 182]))
