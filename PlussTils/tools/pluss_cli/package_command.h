@@ -251,6 +251,12 @@ inline fs::path make(const project::Project& project, const project::BuildOption
   fs::remove_all(stage, ec);
   fs::create_directories(stage, ec);
   if (ec) throw Mistake{"could not make " + stage.string() + ": " + ec.message()};
+  // A Transient has no release number of its own, so `pluss version` says which Transient it is: "transient", with the flavour of the download
+  // after it ("transient-mps", "transient-cuda").
+  if (request.channel == "transient") {
+    fs::create_directories(stage / "share" / "pluss", ec);
+    std::ofstream(stage / "share" / "pluss" / "download-name.txt") << "transient" << (request.suffix.empty() ? "" : "-" + request.suffix) << "\n";
+  }
 
   project::Planner planner(project, options);
   const auto used = planner.consumption(package.targets);

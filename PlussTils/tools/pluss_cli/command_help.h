@@ -790,7 +790,7 @@ USAGE
   pluss --version
 
 WHAT IT PRINTS
-  The first line, on standard output, is the version and the channel, for example "0.0.6 transient".
+  The first line, on standard output, is the version and the channel, for example "0.0.6 steady"; a Transient has no release number and gives its name, for example "transient-mps" (the flavour of the download follows "transient").
   After it, on the error stream, up to two notes:
     - the pluss command in your terminals runs a different download than this one. The note names that download and
       the command that switches to this one: <this download>/bin/pluss setup. Downloading a newer zip does not change

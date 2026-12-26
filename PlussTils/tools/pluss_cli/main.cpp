@@ -3087,7 +3087,17 @@ int main(int argc, char** argv) {
   if (command == "doctor") return command_doctor();
   if (command == "translate") return command_translate(args);
   if (command == "version" || command == "--version") {
-    std::cout << PLUSS_VERSION_STRING << " " << PLUSS_RELEASE_CHANNEL << "\n";
+    // A Transient carries no release number: its first line is its name, "transient" and the flavour of the download (written when it was packaged).
+    std::string name;
+    if (std::string(PLUSS_RELEASE_CHANNEL) == "transient") {
+      const fs::path prefix = sdk_prefix();
+      if (!prefix.empty()) {
+        std::ifstream file(prefix / "share" / "pluss" / "download-name.txt");
+        std::getline(file, name);
+      }
+    }
+    if (!name.empty()) std::cout << name << "\n";
+    else std::cout << PLUSS_VERSION_STRING << " " << PLUSS_RELEASE_CHANNEL << "\n";
     command_version_notices();
     return 0;
   }
