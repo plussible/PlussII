@@ -29,6 +29,7 @@ jobs:
     env:
       JUPYTER_DATA_DIR: ${{ github.workspace }}/jupyter-data
       PYTHONUTF8: "1"
+      PLUSS_NOTEBOOK_LOG: ${{ github.workspace }}/broad/results/kernel.log
     steps:
       - uses: actions/checkout@v4
         with:
