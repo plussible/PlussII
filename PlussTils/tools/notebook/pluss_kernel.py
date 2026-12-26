@@ -1268,7 +1268,8 @@ class PlussKernel(Kernel):
             if done.returncode != 0:
                 if os.path.exists(staged):
                     os.remove(staged)
-                return "", done.stderr.strip()
+                said = (done.stderr or "").strip() or (done.stdout or "").strip()
+                return "", said or "the compiler stopped with exit code %d and printed nothing" % done.returncode
             os.replace(staged, output)
             old = sorted((os.path.join(folder, n) for n in os.listdir(folder) if n.endswith((".dylib", ".so", ".dll"))), key=os.path.getmtime, reverse=True)
             for stale in old[24:]:

@@ -47,8 +47,25 @@ def copy_dependents(exe, prefix):
             print("copied", name)
 
 
+def copy_runtime(exe):
+    """The newest Visual C++ runtime of the Visual Studio this was built with goes beside the program, so the one it holds is the one
+    that matches the headers its cells are compiled against (an older copy in the system folder lacks functions the headers call)."""
+    vswhere = os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"), "Microsoft Visual Studio", "Installer", "vswhere.exe")
+    if not os.path.exists(vswhere):
+        return
+    root = subprocess.run([vswhere, "-latest", "-products", "*", "-property", "installationPath"], capture_output=True, text=True).stdout.strip()
+    found = sorted(glob.glob(os.path.join(root, "VC", "Redist", "MSVC", "*", "x64", "Microsoft.VC*.CRT"))) if root else []
+    if not found:
+        return
+    for name in ("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "msvcp140_atomic_wait.dll"):
+        if os.path.exists(os.path.join(found[-1], name)):
+            shutil.copy2(os.path.join(found[-1], name), os.path.dirname(exe))
+            print("copied", name, "from", found[-1])
+
+
 if __name__ == "__main__":
     ok = build(sys.argv[1], os.path.abspath(sys.argv[2]))
     if ok:
         copy_dependents(os.path.abspath(sys.argv[2]), sys.argv[1])
+        copy_runtime(os.path.abspath(sys.argv[2]))
     sys.exit(0 if ok else 1)

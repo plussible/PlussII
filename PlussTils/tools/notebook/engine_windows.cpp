@@ -41,6 +41,7 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <cctype>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
@@ -587,7 +588,13 @@ int main(int argc, const char** argv) {
         // would be a second copy with a second set of per-thread state, and the cell's code and the libraries would disagree
         // about which exception is being handled.
         const std::string name = path.substr(path.find_last_of("\\/") + 1);
-        if (HMODULE held = GetModuleHandleA(name.c_str())) {
+        // Only the libraries that keep the exception state (the compiler runtime and the C runtime) are shared that way. The C++ library
+        // (msvcp140 and its companions) keeps none, and a copy older than the headers the cells are compiled against lacks functions
+        // they call (a sleep, a timed wait), so the one the kernel names is the one to load.
+        std::string lowered = name;
+        for (char& c : lowered) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        const bool shared = lowered.rfind("vcruntime", 0) == 0 || lowered.rfind("ucrtbase", 0) == 0;
+        if (HMODULE held = shared ? GetModuleHandleA(name.c_str()) : nullptr) {
           char held_path[MAX_PATH];
           if (GetModuleFileNameA(held, held_path, sizeof(held_path)) > 0) {
             if (std::getenv("PLUSS_ENGINE_TRACE_THROW") != nullptr && path != held_path) std::fprintf(stderr, "library %s is held as %s\n", path.c_str(), held_path);
