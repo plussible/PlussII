@@ -8,6 +8,8 @@ day and the day's VIX as the at-the-money volatility, a different number of call
 prices from the Black-Scholes formula on a volatility smile."""
 import csv
 import io
+import shutil
+import tempfile
 import math
 import os
 import sys
@@ -18,6 +20,8 @@ import numpy as np
 HOUSING = "https://raw.githubusercontent.com/ageron/handson-ml/master/datasets/housing/housing.csv"
 SP500 = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500"
 VIX = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=VIXCLS"
+# Real end-of-day SPY option chains (MIT licence), one Parquet file per year: github.com/anahatsingh-ui/options-dataset-hist
+SPY_YEAR = "https://raw.githubusercontent.com/anahatsingh-ui/options-dataset-hist/main/spy/options_2012.parquet"
 
 
 def get(url):
@@ -40,6 +44,48 @@ def bs(spot, strike, t, r, vol, call):
     if call:
         return spot * phi(d1) - strike * math.exp(-r * t) * phi(d2), math.exp(-0.5 * d1 * d1) / math.sqrt(2 * math.pi) * spot * math.sqrt(t)
     return strike * math.exp(-r * t) * phi(-d2) - spot * phi(-d1), math.exp(-0.5 * d1 * d1) / math.sqrt(2 * math.pi) * spot * math.sqrt(t)
+
+
+def real_options(path):
+    """The 2012 SPY chains cut down to contracts 14 to 90 days out and within 15% of the index, as the columns the projects read.
+    Returns the number of rows, or None when the files cannot be read (no pyarrow, no network)."""
+    try:
+        import pandas as pd
+        folder = tempfile.mkdtemp()
+        for name, url in (("o.parquet", SPY_YEAR), ("u.parquet", SPY_YEAR.rsplit("/", 1)[0] + "/underlying_prices.parquet")):
+            with open(os.path.join(folder, name), "wb") as f:
+                for attempt in range(4):
+                    try:
+                        with urllib.request.urlopen(url, timeout=120) as r:
+                            f.write(r.read())
+                        break
+                    except Exception:
+                        if attempt == 3:
+                            raise
+        d = pd.read_parquet(os.path.join(folder, "o.parquet"))
+        u = pd.read_parquet(os.path.join(folder, "u.parquet"))
+        shutil.rmtree(folder, ignore_errors=True)
+    except Exception as e:
+        print("real option chains not available (%s)" % e)
+        return None
+    d["date"] = pd.to_datetime(d["date"])
+    d["expiration"] = pd.to_datetime(d["expiration"])
+    u["date"] = pd.to_datetime(u["date"])
+    d = d.merge(u[["date", "close"]].rename(columns={"close": "spot"}), on="date", how="inner")
+    d["dtm"] = (d["expiration"] - d["date"]).dt.days
+    d["money"] = d["strike"] / d["spot"]
+    d = d[(d.dtm >= 14) & (d.dtm <= 90) & (d.money >= 0.85) & (d.money <= 1.15) & (d.implied_volatility > 0) & (d["mark"] > 0)]
+    r = 0.01
+    t = d["dtm"] / 365.0
+    table = pd.DataFrame({
+        "Date": d["date"].dt.strftime("%Y%m%d").astype(int), "DTM": d["dtm"], "YTM": t, "RiskFree": r, "StockPrice": d["spot"],
+        "ForwardPrice": d["spot"] * (r * t).apply(math.exp), "ExDivPrice": d["spot"], "Dividends": 0.02, "bDTM": (d["dtm"] * 0.7).astype(int),
+        "OptionID": range(11000001, 11000001 + len(d)), "isCall": (d["type"] == "call").astype(int), "Strike": d["strike"],
+        "Moneyness": d["money"], "OptionAsk": d["ask"], "OptionBid": d["bid"], "OptionPrice": d["mark"], "Volume": d["volume"],
+        "OpenInterest": d["open_interest"], "ImpliedVolOM": d["implied_volatility"], "isWeekly": (d["dtm"] <= 14).astype(int),
+        "ImpliedVol": d["implied_volatility"], "RD": 0.0001, "Vega": d["vega"]})
+    table.to_csv(path, index=False)
+    return len(table), int(table["Date"].nunique())
 
 
 def main(out):
@@ -71,6 +117,10 @@ def main(out):
         f.write("Date,rv5\n")
         for d, v in zip(day, rv):
             f.write("%d,%r\n" % (d, float(v)))
+    real = real_options(os.path.join(out, "options.csv"))
+    if real is not None:
+        print("housing %d rows, returns %d days, options %d rows over %d days (real SPY chains)" % (text.count("\n") - 1, len(day), real[0], real[1]))
+        return
     rng = np.random.default_rng(20261226)
     pick = np.linspace(0, len(day) - 1, min(1000, len(day))).astype(int)
     head = ("Date,DTM,YTM,RiskFree,StockPrice,ForwardPrice,ExDivPrice,Dividends,bDTM,OptionID,isCall,Strike,Moneyness,OptionAsk,OptionBid,"
