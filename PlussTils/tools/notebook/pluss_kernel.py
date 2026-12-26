@@ -241,8 +241,9 @@ def missing_symbols(said):
         return ""
     names = [n.strip() for n in found.group(1).split(",") if n.strip()]
     if any("emutls" in n for n in names):
-        return ("This code uses a thread_local variable, which the notebook engine cannot run. Declare it in a .cpp file under src/ "
-                "(next to the header that needs it) and reach it through a function.")
+        return ("This code uses a thread_local variable, which the notebook engine cannot run. Your own: declare it in a .cpp file under src/ "
+                "(next to the header that needs it) and reach it through a function. The C++ library of this system uses one inside "
+                "std::async and std::call_once: run background work with pluss::tils::spawn or parfor (from <pluss/tils.h>), or std::thread, instead.")
     try:
         if sys.platform == "win32":
             shown = [undecorate(n) for n in names]
@@ -461,7 +462,8 @@ def wrap_statements(code):
     is called at once (a function of its own name: lambdas of different cells share names in the engine, and a second one
     ends it). A try statement declares its catch variable as a global that nothing defines, and a lambda that
     captures by default is refused as "non-local", in clang-repl before version 19. A function body is parsed the
-    ordinary way, so the same cell behaves the same on every system; and clang-repl 23 ends the engine when it
+    ordinary way, so the same cell behaves the same on every system (a `for` at the top level keeps its variable, and its hidden range, for
+    the next cell in clang-repl on Linux: the next `for` of the same name is a redefinition); and clang-repl 23 ends the engine when it
     names the type of a lambda written inside a statement at the top level (its mangled name has no function to belong to); nothing a cell declares is hidden, since the
     wrapped statements declare only inside themselves."""
     out, i, n, at_start = [], 0, len(code), True
@@ -484,7 +486,7 @@ def wrap_statements(code):
             end = statement_end(code, i)
             if end is not None:
                 text = code[i:end]
-                if re.search(r"\btry\b", text) or CAPTURE_DEFAULT.search(text) or LAMBDA.search(text):
+                if re.search(r"\btry\b", text) or re.match(r"for\b", text) or CAPTURE_DEFAULT.search(text) or LAMBDA.search(text):
                     name = "__pluss_statement_%d" % next(STATEMENT_NUMBER)
                     out.append("void %s() {%s} %s();" % (name, text, name))
                     i = end

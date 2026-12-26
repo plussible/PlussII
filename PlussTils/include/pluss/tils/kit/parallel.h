@@ -619,7 +619,16 @@ class Future {
       s.finished.wait(lock, done);
       return true;
     }
-    return s.finished.wait_for(lock, std::chrono::duration<double>(seconds), done);
+    // A timed wait on a condition variable needs a newer runtime library on Windows than some computers have, and a notebook cell
+    // is compiled against it as a whole; so a bounded wait looks again every millisecond instead.
+    const auto end = std::chrono::steady_clock::now() + std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(seconds));
+    while (!done()) {
+      if (std::chrono::steady_clock::now() >= end) return false;
+      lock.unlock();
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+      lock.lock();
+    }
+    return true;
   }
 
   // Stops the task if it has not started; says whether it did. A task already running or finished is not touched.
