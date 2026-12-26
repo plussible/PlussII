@@ -36,6 +36,7 @@ jobs:
           sparse-checkout: |
             broad
             PlussTils/tools/notebook
+            PlussTils/include/pluss/tils/kit/parallel.h
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -61,6 +62,7 @@ jobs:
         shell: bash
         run: |
           cp PlussTils/tools/notebook/pluss_kernel.py "$PREFIX/share/pluss/notebook/pluss_kernel.py"
+          cp PlussTils/include/pluss/tils/kit/parallel.h "$PREFIX/include/pluss/tils/kit/parallel.h"
           ls "$PREFIX/share/pluss/notebook" | head -20
           which pluss || echo "pluss is not on PATH"
       - name: Python packages (the notebook client and the oracles)
