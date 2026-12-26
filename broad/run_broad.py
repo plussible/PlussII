@@ -43,6 +43,9 @@ def run(label, command, cwd, timeout, env=None):
 
 def main():
     OUT.mkdir(exist_ok=True)
+    for project in ROOT.glob("[0-9][0-9]_*"):
+        for folder in ("results", "models"):
+            (project / folder).mkdir(exist_ok=True)
     data = ROOT / "data" / "market"
     run("data", [sys.executable, "fetch_data.py", str(data)], ROOT, 900)
     env = {"BROAD_DATA": str(data), "PYTHONUTF8": "1"}
