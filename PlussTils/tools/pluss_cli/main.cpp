@@ -93,9 +93,19 @@ constexpr int kTimedOut = 124;
 
 [[nodiscard]] std::wstring wide(const std::string& text) {
   if (text.empty()) return {};
-  const int size = MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
+  // An argument is UTF-8 when it came from the command line or a project file, and in the system's code page when it came from
+  // a path's string() on Windows: text that is not valid UTF-8 is read in the code page, so a name with accents reaches the
+  // program as it is on disk either way.
+  UINT page = CP_UTF8;
+  DWORD flags = MB_ERR_INVALID_CHARS;
+  int size = MultiByteToWideChar(page, flags, text.data(), static_cast<int>(text.size()), nullptr, 0);
+  if (size == 0) {
+    page = CP_ACP;
+    flags = 0;
+    size = MultiByteToWideChar(page, flags, text.data(), static_cast<int>(text.size()), nullptr, 0);
+  }
   std::wstring out(static_cast<std::size_t>(size), L'\0');
-  MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), out.data(), size);
+  MultiByteToWideChar(page, flags, text.data(), static_cast<int>(text.size()), out.data(), size);
   return out;
 }
 
