@@ -9,7 +9,7 @@ on:
       run_id:
         description: Id of the release run whose archives are tested
         type: string
-        default: "51878676234"
+        default: "51906013721"
 
 permissions:
   contents: read
@@ -44,7 +44,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: plussii-cpp-${{ matrix.name }}
-          run-id: ${{ inputs.run_id || '51878676234' }}
+          run-id: ${{ inputs.run_id || '51906013721' }}
           github-token: ${{ github.token }}
           path: archive
       - name: Unpack
@@ -58,13 +58,6 @@ jobs:
           echo "PREFIX=$prefix" >> "$GITHUB_ENV"
           echo "$prefix/bin" >> "$GITHUB_PATH"
           chmod +x "$prefix"/bin/* 2>/dev/null || true
-      - name: Use the notebook kernel of this branch
-        shell: bash
-        run: |
-          cp PlussTils/tools/notebook/pluss_kernel.py "$PREFIX/share/pluss/notebook/pluss_kernel.py"
-          cp PlussTils/include/pluss/tils/kit/parallel.h "$PREFIX/include/pluss/tils/kit/parallel.h"
-          ls "$PREFIX/share/pluss/notebook" | head -20
-          which pluss || echo "pluss is not on PATH"
       - name: Python packages (the notebook client and the oracles)
         run: python -m pip install ipykernel jupyter_client numpy pandas pyarrow scipy scikit-learn torch --extra-index-url https://download.pytorch.org/whl/cpu
       - name: Install clang-repl (Linux)
