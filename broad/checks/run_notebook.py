@@ -19,7 +19,7 @@ for cell in nb["cells"]:
     src = cell["source"] if isinstance(cell["source"], str) else "".join(cell["source"])
     got, t = [], time.time()
     stop = re.match(r"\s*// interrupt-after (\d+)", src)
-    timer = threading.Timer(int(stop.group(1)), km.interrupt_kernel) if stop else None
+    timer = threading.Timer(int(stop.group(1)) * float(os.environ.get("INTERRUPT_SCALE", "1")), km.interrupt_kernel) if stop else None
     if timer: timer.start()
     try:
         r = kc.execute_interactive(src, timeout=timeout, output_hook=lambda m: got.append(m))

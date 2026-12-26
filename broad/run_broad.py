@@ -22,8 +22,15 @@ def run(label, command, cwd, timeout, env=None):
     log = OUT / "logs" / (re.sub(r"[^\w-]+", "_", label) + ".txt")
     log.parent.mkdir(parents=True, exist_ok=True)
     start = time.time()
-    process = subprocess.Popen([shutil.which(command[0]) or command[0], *command[1:]], cwd=cwd, env={**os.environ, **(env or {})},
-                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+    try:
+        process = subprocess.Popen([shutil.which(command[0]) or command[0], *command[1:]], cwd=cwd, env={**os.environ, **(env or {})},
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+    except OSError as e:
+        message = "could not start %s in %s: %s (which: %s)" % (command[0], cwd, e, shutil.which(command[0]))
+        log.write_text(message + "\n", encoding="utf-8")
+        rows.append((label, "could not start", 0))
+        print("::group::%s -> could not start\n%s\n::endgroup::" % (label, message), flush=True)
+        return 1
     try:
         output = process.communicate(timeout=timeout)[0]
         code = process.returncode
@@ -44,11 +51,11 @@ def run(label, command, cwd, timeout, env=None):
 def main():
     OUT.mkdir(exist_ok=True)
     for project in ROOT.glob("[0-9][0-9]_*"):
-        for folder in ("results", "models"):
+        for folder in ("results", "models", "notebooks"):
             (project / folder).mkdir(exist_ok=True)
     data = ROOT / "data" / "market"
     run("data", [sys.executable, "fetch_data.py", str(data)], ROOT, 900)
-    env = {"BROAD_DATA": str(data), "PYTHONUTF8": "1"}
+    env = {"BROAD_DATA": str(data), "PYTHONUTF8": "1", "INTERRUPT_SCALE": "4"}
     for nb in sorted(ROOT.glob("*/notebooks/*.ipynb")):
         run("notebook " + nb.parent.parent.name + "/" + nb.stem, [sys.executable, str(ROOT / "checks" / "run_notebook.py"), str(nb), "pluss", "--timeout", "900"], ROOT, 3000, env)
         for extra in nb.parent.glob("*.transcript.txt"):

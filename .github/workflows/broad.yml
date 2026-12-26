@@ -32,7 +32,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: broad
+          sparse-checkout: |
+            broad
+            PlussTils/tools/notebook
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -54,8 +56,14 @@ jobs:
           echo "PREFIX=$prefix" >> "$GITHUB_ENV"
           echo "$prefix/bin" >> "$GITHUB_PATH"
           chmod +x "$prefix"/bin/* 2>/dev/null || true
+      - name: Use the notebook kernel of this branch
+        shell: bash
+        run: |
+          cp PlussTils/tools/notebook/pluss_kernel.py "$PREFIX/share/pluss/notebook/pluss_kernel.py"
+          ls "$PREFIX/share/pluss/notebook" | head -20
+          which pluss || echo "pluss is not on PATH"
       - name: Python packages (the notebook client and the oracles)
-        run: python -m pip install ipykernel jupyter_client numpy pandas scipy scikit-learn torch --extra-index-url https://download.pytorch.org/whl/cpu
+        run: python -m pip install ipykernel jupyter_client numpy pandas pyarrow scipy scikit-learn torch --extra-index-url https://download.pytorch.org/whl/cpu
       - name: Install clang-repl (Linux)
         if: runner.os == 'Linux'
         run: |
