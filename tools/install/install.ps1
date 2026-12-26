@@ -1,6 +1,6 @@
 # Install PlussII on Windows and make `pluss` a command:
 #
-#     irm https://plussible.org/install.ps1 | iex
+#     irm https://plussii.com/install.ps1 | iex
 #
 # Before it, $env:PLUSS_CHANNEL chooses "steady" or "transient", and $env:PLUSS_INSTALL_DIR a folder to put it in
 # instead of ~\.pluss. The download is checked against the release's checksums, unpacked into <folder>\sdk\<channel>,
@@ -14,10 +14,10 @@ function Install-PlussII {
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
   $steadyUrl = 'https://github.com/plussible/PlussII/releases/latest/download'
-  $transientUrl = 'https://plussible.org/downloads/releases/transient'
+  $transientUrl = 'https://plussii.com/downloads/releases/transient'
   $system = 'Windows-AMD64'
   if ($env:PROCESSOR_ARCHITECTURE -notin 'AMD64', 'ARM64') {
-    throw "PlussII install: there is no download for $env:PROCESSOR_ARCHITECTURE; see https://plussible.org/download"
+    throw "PlussII install: there is no download for $env:PROCESSOR_ARCHITECTURE; see https://plussii.com/download"
   }
   function Read-Sums($url) {
     $answer = (Invoke-WebRequest -UseBasicParsing -Uri "$url/SHA256SUMS.txt").Content

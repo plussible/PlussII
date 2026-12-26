@@ -36,7 +36,7 @@ const Row kRows[] = {
 };
 constexpr std::size_t kRowCount = sizeof(kRows) / sizeof(kRows[0]) - 1;
 
-constexpr const char* kSite = "https://plussible.org";
+constexpr const char* kSite = "https://plussii.com";
 
 std::string lower(std::string_view text) {
   std::string out(text);

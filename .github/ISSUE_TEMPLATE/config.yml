@@ -1,7 +1,7 @@
 blank_issues_enabled: true
 contact_links:
   - name: Documentation
-    url: https://plussible.org/docs
+    url: https://plussii.com/docs
     about: Guides and the API reference.
   - name: Security problem
     url: https://github.com/plussible/PlussII/security/advisories/new

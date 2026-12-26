@@ -83,7 +83,7 @@ Set `PLUSS_USE_CMAKE=1` to build programs with CMake instead. Setting `PLUSS_CMA
 
 ## Typing `pluss` from anywhere
 
-The one-line installer on the [download page](https://plussible.org/download) downloads PlussII and does this for
+The one-line installer on the [download page](https://plussii.com/download) downloads PlussII and does this for
 you. With a ZIP you unpacked yourself, `pluss` is a file in its `bin` folder. Set it up once, from that folder:
 
 ```bash
@@ -324,7 +324,7 @@ Set `PLUSS_USE_CMAKE=1` to build programs with CMake instead. Setting `PLUSS_CMA
 
 ## Typing `pluss` from anywhere
 
-The one-line installer on the [download page](https://plussible.org/download) downloads PlussII and does this for
+The one-line installer on the [download page](https://plussii.com/download) downloads PlussII and does this for
 you. With a ZIP you unpacked yourself, `pluss` is a file in its `bin` folder. Set it up once, from that folder:
 
 ```bash

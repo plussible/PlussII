@@ -20,7 +20,7 @@ Thank you for helping improve the PlussII C++ technical computing ecosystem. Con
    ```
 
    On Windows, follow the ClangCL and vcpkg source-build commands on the
-   [download page](https://plussible.org/download), selecting Windows and
+   [download page](https://plussii.com/download), selecting Windows and
    “Build from source.”
 
 4. Run the tests relevant to the code you changed. If you add a test target, build and run it explicitly; include the exact commands and results in your pull request.

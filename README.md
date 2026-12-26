@@ -7,8 +7,8 @@ Not sure it is right or fast enough for you? The [benchmark reports](Benchmarks/
 
 ## Download PlussII C++
 
-Choose the archive for your system on the [download page](https://plussible.org/download).
-The [installation guide](https://plussible.org/docs/guide/installation) covers setup,
+Choose the archive for your system on the [download page](https://plussii.com/download).
+The [installation guide](https://plussii.com/docs/guide/installation) covers setup,
 source builds, and using PlussII from an existing CMake project.
 
 ## Quick Start
@@ -68,7 +68,7 @@ pluss run main.cpp
 
 For a project with multiple source files, `pluss run .` builds and runs its
 executable; `pluss build .` builds without running it, and `pluss test` runs
-its tests. The [command guide](https://plussible.org/docs/tils/manual/tils-cli)
+its tests. The [command guide](https://plussii.com/docs/tils/manual/tils-cli)
 explains project layouts, targets, dependencies, and build options. The
 `pluss` project commands are available in Transient builds and releases from
 0.0.7 onward; earlier releases use CMake.
@@ -113,11 +113,11 @@ int main() {
 
 ## Documentation
 
-- [Documentation home](https://plussible.org/docs)
-- [Installation](https://plussible.org/docs/guide/installation)
-- [Quickstart](https://plussible.org/docs/guide/quickstart)
-- [User guide](https://plussible.org/docs/guide/user_guide)
-- [API reference by space](https://plussible.org/docs/api)
+- [Documentation home](https://plussii.com/docs)
+- [Installation](https://plussii.com/docs/guide/installation)
+- [Quickstart](https://plussii.com/docs/guide/quickstart)
+- [User guide](https://plussii.com/docs/guide/user_guide)
+- [API reference by space](https://plussii.com/docs/api)
 - [Documentation source](docs/sphinx/index.md) for contributors
 - [Benchmark reports](Benchmarks/README.md): measured speed and accuracy against the usual libraries, with the programs and raw output behind each table
 

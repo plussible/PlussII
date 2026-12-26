@@ -29,7 +29,7 @@ review comments, and any channel where someone represents the project.
 ## Reporting and enforcement
 
 Report a problem privately to the maintainers using the contact details on
-[plussible.org](https://plussible.org). Reports are handled confidentially.
+[plussii.com](https://plussii.com). Reports are handled confidentially.
 
 Maintainers may remove comments, close or lock threads, and limit or end a
 person's participation when conduct breaks these rules. Where it is fair, we

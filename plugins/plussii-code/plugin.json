@@ -5,9 +5,9 @@
   "description": "Write and explain PlussII C++ programs using the published documentation.",
   "author": {
     "name": "Plussible",
-    "url": "https://plussible.org"
+    "url": "https://plussii.com"
   },
-  "homepage": "https://plussible.org",
+  "homepage": "https://plussii.com",
   "license": "BSD-3-Clause",
   "keywords": ["plussii", "c++", "technical-computing"]
 }

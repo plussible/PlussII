@@ -1,7 +1,7 @@
 # PlussII C++ Distribution
 
 For published versions, select your operating system and download the matching
-ZIP from the [PlussII download page](https://plussible.org/download).
+ZIP from the [PlussII download page](https://plussii.com/download).
 Extract it and set `CMAKE_PREFIX_PATH` to the extracted folder. Each archive
 contains public headers, compiled libraries, and CMake package files.
 

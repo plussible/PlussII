@@ -166,7 +166,7 @@ Save as main.cpp, then run: pluss check main.cpp && pluss run main.cpp
 The program was not compiled by pluss ask.
 Docs: bundled with this PlussII download
 Sources:
-  https://plussible.org/docs/qit/api/series/inner
+  https://plussii.com/docs/qit/api/series/inner
 ```
 
 ### Example 2: group and sum a column
@@ -194,10 +194,10 @@ Save as main.cpp, then run: pluss check main.cpp && pluss run main.cpp
 The program was not compiled by pluss ask.
 Docs: bundled with this PlussII download
 Sources:
-  https://plussible.org/docs/mic/api/dataframe/load_csv
-  https://plussible.org/docs/mic/api/dataframe/group
-  https://plussible.org/docs/mic/api/dataframe-group/by
-  https://plussible.org/docs/mic/api/dataframe-group/sum
+  https://plussii.com/docs/mic/api/dataframe/load_csv
+  https://plussii.com/docs/mic/api/dataframe/group
+  https://plussii.com/docs/mic/api/dataframe-group/by
+  https://plussii.com/docs/mic/api/dataframe-group/sum
 ```
 
 ## Compose a DataFrame workflow without a model
@@ -326,7 +326,7 @@ pluss ask --offline --json --top 1 "what does movmean do"
 Output
 
 ```json
-{"route":"search","revision":"bundled","pages":[{"slug":"qit/api/series-stat/movmean","title":"Series::StatAccessor::movmean","url":"https://plussible.org/docs/qit/api/series-stat/movmean","signatures":["Series Series::StatAccessor::movmean() const","Series Series::StatAccessor::movmean(std::int64_t window) const","Series Series::StatAccessor::movmean(std::int64_t window, std::int64_t dim) const","Series SeriesStatProxy::movmean() const","Series SeriesStatProxy::movmean(std::int64_t window) const","Series SeriesStatProxy::movmean(std::int64_t window, std::int64_t dim) const"],"summary":"Series Series::StatAccessor::movmean() const\u000aSeries Series::StatAccessor::movmean(std::int64_t window) const\u000aSeries Series::StatAccessor::movmean(std::int64_t window, std::int64_t dim) const\u000a… 3 more signature lines in the reference\u000a`movmean()` computes a trailing arithmetic mean at every position while preserving shape. The default is a three-value window on the last axis. Startup positions use only values that exist. Their divisor is the actual partial-window length, not the requested full window. This avoids implicit zero padding and makes the prefix statistically meaningful."}],"program":null,"checked":{"signatures_matched":false,"syntax_checked":false,"compiled":false,"executed":false},"message":null}
+{"route":"search","revision":"bundled","pages":[{"slug":"qit/api/series-stat/movmean","title":"Series::StatAccessor::movmean","url":"https://plussii.com/docs/qit/api/series-stat/movmean","signatures":["Series Series::StatAccessor::movmean() const","Series Series::StatAccessor::movmean(std::int64_t window) const","Series Series::StatAccessor::movmean(std::int64_t window, std::int64_t dim) const","Series SeriesStatProxy::movmean() const","Series SeriesStatProxy::movmean(std::int64_t window) const","Series SeriesStatProxy::movmean(std::int64_t window, std::int64_t dim) const"],"summary":"Series Series::StatAccessor::movmean() const\u000aSeries Series::StatAccessor::movmean(std::int64_t window) const\u000aSeries Series::StatAccessor::movmean(std::int64_t window, std::int64_t dim) const\u000a… 3 more signature lines in the reference\u000a`movmean()` computes a trailing arithmetic mean at every position while preserving shape. The default is a three-value window on the last axis. Startup positions use only values that exist. Their divisor is the actual partial-window length, not the requested full window. This avoids implicit zero padding and makes the prefix statistically meaningful."}],"program":null,"checked":{"signatures_matched":false,"syntax_checked":false,"compiled":false,"executed":false},"message":null}
 ```
 
 ### Example 2
@@ -340,7 +340,7 @@ pluss ask --offline --json --top 1 "mean of the squares of [1, 4, 9]"
 Output
 
 ```json
-{"route":"composed","revision":"bundled","pages":[{"slug":"qit/api/series/square","title":"Series::square","url":"https://plussible.org/docs/qit/api/series/square","signatures":["Series Series::square() const","Series& Series::square_()","Series& Series::square_() const"],"summary":"Series Series::square() const\u000aSeries& Series::square_()\u000aSeries& Series::square_() const\u000a`square()` returns `x * x` elementwise. It is a named primitive rather than `x.mul(x)` or `x.pow(2.0)` for two reasons: - it reads the intent directly, and - its backward is `2 * x`, which is cheaper and more numerically direct than routing a general power rule through `pow()`. Unlike most of the unary math methods, `square()` **preserves the input dtype**. Squaring an `int64` series gives an `int64` series (subject to integer overflow), and squaring a `float32` series gives …"},{"slug":"qit/api/series/mean","title":"Series::mean","url":"https://plussible.org/docs/qit/api/series/mean","signatures":["Series Series::mean() const","Series Series::mean(std::int64_t dim) const","Series Series::mean(std::int64_t dim, bool keepdim) const"],"summary":"Series Series::mean() const\u000aSeries Series::mean(std::int64_t dim) const\u000aSeries Series::mean(std::int64_t dim, bool keepdim) const\u000a`mean()` computes the arithmetic mean, either over the whole `Series` or along one axis. Shape-wise, `mean()` behaves like `sum()`: full reduction returns a scalar, and `mean(dim, keepdim)` removes or preserves the reduced axis depending on `keepdim`. The main extra detail is dtype behavior. A mean is inherently fractional, so integral inputs are promoted in the current CPU implementation instead of staying integral. That gives `mean()` two jobs at once: - it is a reduction, …"}],"program":"#include <pluss/codem/series_factory.h>\u000a#include <iostream>\u000a\u000aint main() {\u000a  const auto input = pluss::make_series({1.0, 4.0, 9.0});\u000a  const auto result = input.square().mean();\u000a  std::cout << \"result = \" << result.item<double>() << '\\n';\u000a}","checked":{"signatures_matched":false,"syntax_checked":false,"compiled":false,"executed":false},"message":null}
+{"route":"composed","revision":"bundled","pages":[{"slug":"qit/api/series/square","title":"Series::square","url":"https://plussii.com/docs/qit/api/series/square","signatures":["Series Series::square() const","Series& Series::square_()","Series& Series::square_() const"],"summary":"Series Series::square() const\u000aSeries& Series::square_()\u000aSeries& Series::square_() const\u000a`square()` returns `x * x` elementwise. It is a named primitive rather than `x.mul(x)` or `x.pow(2.0)` for two reasons: - it reads the intent directly, and - its backward is `2 * x`, which is cheaper and more numerically direct than routing a general power rule through `pow()`. Unlike most of the unary math methods, `square()` **preserves the input dtype**. Squaring an `int64` series gives an `int64` series (subject to integer overflow), and squaring a `float32` series gives …"},{"slug":"qit/api/series/mean","title":"Series::mean","url":"https://plussii.com/docs/qit/api/series/mean","signatures":["Series Series::mean() const","Series Series::mean(std::int64_t dim) const","Series Series::mean(std::int64_t dim, bool keepdim) const"],"summary":"Series Series::mean() const\u000aSeries Series::mean(std::int64_t dim) const\u000aSeries Series::mean(std::int64_t dim, bool keepdim) const\u000a`mean()` computes the arithmetic mean, either over the whole `Series` or along one axis. Shape-wise, `mean()` behaves like `sum()`: full reduction returns a scalar, and `mean(dim, keepdim)` removes or preserves the reduced axis depending on `keepdim`. The main extra detail is dtype behavior. A mean is inherently fractional, so integral inputs are promoted in the current CPU implementation instead of staying integral. That gives `mean()` two jobs at once: - it is a reduction, …"}],"program":"#include <pluss/codem/series_factory.h>\u000a#include <iostream>\u000a\u000aint main() {\u000a  const auto input = pluss::make_series({1.0, 4.0, 9.0});\u000a  const auto result = input.square().mean();\u000a  std::cout << \"result = \" << result.item<double>() << '\\n';\u000a}","checked":{"signatures_matched":false,"syntax_checked":false,"compiled":false,"executed":false},"message":null}
 ```
 
 ### Example 3
@@ -354,7 +354,7 @@ pluss ask --offline --json --top 1 "write a program that trains a neural network
 Output
 
 ```json
-{"route":"declined","revision":"bundled","pages":[{"slug":"ai/api/plussai_nn","title":"PlussAI nn","url":"https://plussible.org/docs/ai/api/plussai_nn","signatures":[],"summary":""}],"program":null,"checked":{"signatures_matched":false,"syntax_checked":false,"compiled":false,"executed":false},"message":"pluss ask could not write a program for this."}
+{"route":"declined","revision":"bundled","pages":[{"slug":"ai/api/plussai_nn","title":"PlussAI nn","url":"https://plussii.com/docs/ai/api/plussai_nn","signatures":[],"summary":""}],"program":null,"checked":{"signatures_matched":false,"syntax_checked":false,"compiled":false,"executed":false},"message":"pluss ask could not write a program for this."}
 ```
 
 ### Example 4

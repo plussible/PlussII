@@ -566,7 +566,7 @@ inline Finding analyse(const Record& record) {
       if (about_pluss && (detail::contains(m, "no matching") || detail::contains(m, "no viable") || detail::contains(m, "no member named") ||
           detail::contains(m, "no type named") || detail::contains(m, "cannot convert") || detail::contains(m, "no known conversion"))) {
         finding.steps.push_back("The name or the argument types do not match what PlussII offers. Look the function up in the API "
-                                "reference (https://plussible.org/docs/api) and compare the arguments. Method names are one or "
+                                "reference (https://plussii.com/docs/api) and compare the arguments. Method names are one or "
                                 "two lowercase words.");
       }
       if (about_pluss) {

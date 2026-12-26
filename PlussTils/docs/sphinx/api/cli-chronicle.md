@@ -205,7 +205,7 @@ pluss chronicle
 The program does not compile: no member named 'averge' in 'pluss::codem::Series'
 Open first: ~/chronicle_demo/ce.cpp:5
   1. Open ~/chronicle_demo/ce.cpp:5 (in ce.cpp or a file it includes) and fix the first error only: no member named 'averge' in 'pluss::codem::Series'. Later errors are often caused by it.
-  2. The name or the argument types do not match what PlussII offers. Look the function up in the API reference (https://plussible.org/docs/api) and compare the arguments. Method names are one or two lowercase words.
+  2. The name or the argument types do not match what PlussII offers. Look the function up in the API reference (https://plussii.com/docs/api) and compare the arguments. Method names are one or two lowercase words.
 
 The full report is in pluss-chronicle.md. Read it, then attach it to an issue. Nothing was sent.
 ```
@@ -225,7 +225,7 @@ The page, in `pluss-chronicle.md`:
 ## Where to begin
 
 1. Open ~/chronicle_demo/ce.cpp:5 (in ce.cpp or a file it includes) and fix the first error only: no member named 'averge' in 'pluss::codem::Series'. Later errors are often caused by it.
-2. The name or the argument types do not match what PlussII offers. Look the function up in the API reference (https://plussible.org/docs/api) and compare the arguments. Method names are one or two lowercase words.
+2. The name or the argument types do not match what PlussII offers. Look the function up in the API reference (https://plussii.com/docs/api) and compare the arguments. Method names are one or two lowercase words.
 3. If the code matches the documentation and still does not compile, report it as a library bug: attach this report and the smallest program that fails.
 
 ## The lines that matter
@@ -720,7 +720,7 @@ pluss chronicle --out reports/ce-failure.md
 The program does not compile: no member named 'averge' in 'pluss::codem::Series'
 Open first: ~/chronicle_demo/ce.cpp:5
   1. Open ~/chronicle_demo/ce.cpp:5 (in ce.cpp or a file it includes) and fix the first error only: no member named 'averge' in 'pluss::codem::Series'. Later errors are often caused by it.
-  2. The name or the argument types do not match what PlussII offers. Look the function up in the API reference (https://plussible.org/docs/api) and compare the arguments. Method names are one or two lowercase words.
+  2. The name or the argument types do not match what PlussII offers. Look the function up in the API reference (https://plussii.com/docs/api) and compare the arguments. Method names are one or two lowercase words.
 
 The full report is in reports/ce-failure.md. Read it, then attach it to an issue. Nothing was sent.
 ```

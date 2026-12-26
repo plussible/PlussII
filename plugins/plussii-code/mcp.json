@@ -3,7 +3,7 @@
   "mcpServers": {
     "docs": {
       "type": "streamable-http",
-      "url": "https://plussible.org/api/plussii-docs",
+      "url": "https://plussii.com/api/plussii-docs",
       "extensions": {
         "com.openai": { "auth": { "type": "none" } }
       }

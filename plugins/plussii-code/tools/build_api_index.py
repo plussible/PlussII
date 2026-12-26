@@ -9,7 +9,7 @@ parameters, before it writes code, instead of reading whole pages to find out. E
     {"name": "Catalog::head", "slug": "mic/api/catalog/head", "space": "mic",
      "signatures": ["Catalog Catalog::head(std::int64_t n = 5) const"], "summary": "Keeps the first n rows of every stream ..."}
 
-The slugs are the manifest's, so an entry leads straight to read_doc and to https://plussible.org/docs/<slug>. Publish the
+The slugs are the manifest's, so an entry leads straight to read_doc and to https://plussii.com/docs/<slug>. Publish the
 file beside docs-manifest.json; its "revision" is the docs revision it was built from (docs-source-revision.txt).
 """
 import argparse
@@ -19,7 +19,7 @@ import re
 import sys
 import urllib.request
 
-PUBLISHED = "https://plussible.org/"
+PUBLISHED = "https://plussii.com/"
 CODE_BLOCK = re.compile(r"```(?:cpp|c\+\+)?\n(.*?)```", re.S)
 
 

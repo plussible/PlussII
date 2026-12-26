@@ -43,7 +43,7 @@ inline std::optional<std::array<int, 3>> parse(std::string_view text) {
 inline std::string notice(std::string_view manifest, std::string_view channel, std::string_view version, std::string_view revision) {
   const auto parsed = JsonReader(manifest).parse();
   if (!parsed || parsed->kind != Json::Kind::Object) return {};
-  const std::string page = "https://plussible.org/download";
+  const std::string page = "https://plussii.com/download";
   if (channel == "steady") {
     const auto* published = parsed->get("version");
     const auto theirs = published ? parse(published->scalar) : std::nullopt;

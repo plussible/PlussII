@@ -153,7 +153,7 @@ static int run_tests() {
       {"name":"size","words":["step size"],"default":"0.5"},
       {"name":"limit","words":["limit"],"scale":{"of":["start","size"],"factor":3}}]},
     "inputs":["start"],"preconditions":["start is finite"],"checks":["converges"],
-    "references":["https://plussible.org/docs/qit/api/series/sum"]
+    "references":["https://plussii.com/docs/qit/api/series/sum"]
   })contract";
   std::ofstream(algorithms / "stepper.cpp") << "#include <cstdlib>\nint main(int argc, char** argv) { return argc == 4 ? std::atoi(argv[1]) : 1; }\n";
   std::ofstream(algorithms / "solver.json") << R"contract({
@@ -162,7 +162,7 @@ static int run_tests() {
     "usage":"pluss run main.cpp","match":{"required":[["root"],["bisection","bisect"]],
     "accepted":["find","the","a","root","with","bisection","bisect","please"]},
     "inputs":["interval"],"preconditions":["interval is finite"],"checks":["root residual is small"],
-    "references":["https://plussible.org/docs/qit/api/series/sum"]
+    "references":["https://plussii.com/docs/qit/api/series/sum"]
   })contract";
   std::ofstream(algorithms / "solver.cpp") << "int main() { return 0; }\n";
   const auto algorithm = pluss_cli::ask::algorithm_contract_answer(root, "find a root with bisection");
@@ -184,7 +184,7 @@ static int run_tests() {
   okay &= require(!pluss_cli::ask::parse_algorithm_contract(R"contract({
     "version":2,"id":"bad","title":"Bad","template":"../escape.cpp","code_marker":"int main()",
     "description":"bad","usage":"bad","match":{"required":[["bad"]],"accepted":[]},
-    "references":["https://plussible.org/docs"]
+    "references":["https://plussii.com/docs"]
   })contract"), "reject contract path traversal");
   // Whole-sentence requests: the pattern files shipped in the repository, with an index that documents every call they name.
   {

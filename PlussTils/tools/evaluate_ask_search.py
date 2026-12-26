@@ -28,7 +28,7 @@ def main():
         result = subprocess.run([str(args.pluss.resolve()), "ask", "--offline", "--search", "--top", "3", case["query"]],
                                 capture_output=True, text=True)
         elapsed.append(time.perf_counter() - start)
-        urls = [line.strip() for line in result.stdout.splitlines() if line.strip().startswith("https://plussible.org/docs/")]
+        urls = [line.strip() for line in result.stdout.splitlines() if line.strip().startswith("https://plussii.com/docs/")]
         selected = urls[:3]
         expected = case["expected"]
         if expected is None:

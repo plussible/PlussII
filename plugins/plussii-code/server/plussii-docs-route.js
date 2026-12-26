@@ -9,7 +9,7 @@ const handlers = new Map();
 function originFor(request) {
   const host = String(request.headers.host || '').toLowerCase();
   const deployed = process.env.VERCEL_URL?.toLowerCase();
-  const production = host === 'plussible.org' || host === 'www.plussible.org';
+  const production = host === 'plussii.com' || host === 'www.plussii.com';
   const preview = deployed && host === deployed;
   const local = !deployed && /^localhost:\d+$/.test(host);
   if (!production && !preview && !local) return null;
@@ -27,7 +27,7 @@ function handlerFor(origin) {
     if (!response.ok) throw new Error(`Published documentation is unavailable (${response.status})`);
     return response.text();
   };
-  handler = toNodeHandler(createPlussiiDocsHandler(readText, { baseUrl: 'https://plussible.org' }));
+  handler = toNodeHandler(createPlussiiDocsHandler(readText, { baseUrl: 'https://plussii.com' }));
   handlers.set(origin, handler);
   return handler;
 }

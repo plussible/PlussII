@@ -319,7 +319,7 @@ OPTIONS
 
 WHERE PAGES COME FROM
   The documentation in this download, so no network is needed. PLUSS_DOCS_DIR reads a folder of documentation sources
-  instead. A page that is in neither is fetched from plussible.org once and kept in your cache folder.
+  instead. A page that is in neither is fetched from plussii.com once and kept in your cache folder.
 
 WHICH COMMAND
   You know the name:            pluss doc
@@ -358,7 +358,7 @@ OPTIONS
   --top N               how many pages the answer may draw from, 1 to 8 (default 5)
   --json                print the answer as one JSON object on standard output (route, revision, pages, program, checked,
                         message); cannot be combined with --example or --provider
-  --offline             use only the documentation in this download; contact nothing on plussible.org
+  --offline             use only the documentation in this download; contact nothing on plussii.com
   --refresh             check for newer published documentation now (otherwise every six hours)
                         --offline and --refresh cannot be used together
   --provider ollama|openai
@@ -798,7 +798,7 @@ WHAT IT PRINTS
     - a newer release can be downloaded. A Steady download compares its version number with the published one; a
       Transient download compares the build it was made from with the published Transient. A download built from
       source is not compared.
-  The published list (https://plussible.org/release-manifest.json) is asked for at most once a day and kept in the
+  The published list (https://plussii.com/release-manifest.json) is asked for at most once a day and kept in the
   cache folder. Nothing but that request is sent, and nothing is said when there is no network.
 
 ENVIRONMENT

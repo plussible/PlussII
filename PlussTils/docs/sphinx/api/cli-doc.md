@@ -63,7 +63,7 @@ It always ends with the `pluss ask` command that searches for what you typed.
 
 The documentation in the download, in `share/pluss/docs`. Set `PLUSS_DOCS_DIR` to a folder of documentation sources to
 read that instead, which is how you read pages while writing them. A page found in neither place is fetched from
-plussible.org once with `curl` and kept in your cache folder.
+plussii.com once with `curl` and kept in your cache folder.
 
 ## Exit codes
 
@@ -84,7 +84,7 @@ pluss doc Series::cumsum
 ```
 
 ```text
-Series::cumsum  -  https://plussible.org/docs/qit/api/series/cumsum
+Series::cumsum  -  https://plussii.com/docs/qit/api/series/cumsum
 
   Series Series::cumsum(std::int64_t dim) const
   Series Series::cumsum(std::int64_t dim, bool keepdim) const
@@ -124,7 +124,7 @@ pluss doc series.movmean | head -n 11
 ```
 
 ```text
-Series::StatAccessor::movmean  -  https://plussible.org/docs/qit/api/series-stat/movmean
+Series::StatAccessor::movmean  -  https://plussii.com/docs/qit/api/series-stat/movmean
 
   Series Series::StatAccessor::movmean() const
   Series Series::StatAccessor::movmean(std::int64_t window) const
@@ -146,7 +146,7 @@ pluss doc Note | head -n 14
 ```
 
 ```text
-Note  -  https://plussible.org/docs/qit/note_api_reference
+Note  -  https://plussii.com/docs/qit/note_api_reference
 
 This is the per-method reference for pluss::Note — one page per method, in the same handwritten,
 compiled-and-verified style as the rest of the PlussQit object references. For *building* a Note,
@@ -171,7 +171,7 @@ pluss doc DataFrame::head --full | head -n 14
 ```
 
 ```text
-DataFrame::head  -  https://plussible.org/docs/mic/api/dataframe/head
+DataFrame::head  -  https://plussii.com/docs/mic/api/dataframe/head
 
 # DataFrame::head
 
@@ -263,7 +263,7 @@ pluss doc Series::sum --link
 ```text
 Series::sum
   file: /tmp/pluss-cache/docs/PlussQit/docs/sphinx/api/series/sum.md:1
-  web:  https://plussible.org/docs/qit/api/series/sum
+  web:  https://plussii.com/docs/qit/api/series/sum
 ```
 
 ## See also

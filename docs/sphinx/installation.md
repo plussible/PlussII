@@ -1,7 +1,7 @@
 # Installation
 
 The PlussII C++ distribution contains headers, compiled libraries, the `pluss`
-command and CMake package files. Download the archive directly from the [PlussII download page](https://plussible.org/download),
+command and CMake package files. Download the archive directly from the [PlussII download page](https://plussii.com/download),
 extract it, and build your C++ project against the extracted folder with `pluss` or with CMake.
 
 ## Requirements
@@ -19,13 +19,13 @@ required; the package configuration reports a missing dependency.
 On macOS or Linux:
 
 ```bash
-curl -fsSL https://plussible.org/install.sh | sh
+curl -fsSL https://plussii.com/install.sh | sh
 ```
 
 On Windows, in PowerShell:
 
 ```powershell
-irm https://plussible.org/install.ps1 | iex
+irm https://plussii.com/install.ps1 | iex
 ```
 
 The installer picks the download for your system, checks it against the release's checksums, unpacks it into
@@ -36,7 +36,7 @@ one, the Transient build.
 To keep PlussII in another folder:
 
 ```bash
-curl -fsSL https://plussible.org/install.sh | sh -s -- --dir /opt/tools/pluss
+curl -fsSL https://plussii.com/install.sh | sh -s -- --dir /opt/tools/pluss
 ```
 
 On Windows, set `$env:PLUSS_INSTALL_DIR` to the folder before the command. `--transient` or `--steady` after `sh -s --`
@@ -46,7 +46,7 @@ backend.
 ## Download a release
 
 Choose your operating system and architecture on the
-[PlussII download page](https://plussible.org/download), then download the
+[PlussII download page](https://plussii.com/download), then download the
 matching ZIP. The page gives the checksum and extraction commands for your
 selection. The extracted folder contains `bin/`, `include/`, `lib/`, and
 `lib/cmake/Pluss/`. Keep that folder in any stable location.
@@ -175,7 +175,7 @@ cmake --build build --config Release --target plussii_distribution_stage --paral
 ```
 
 On Windows, select Windows and “Build from source” on the
-[download page](https://plussible.org/download) for the ClangCL and vcpkg
+[download page](https://plussii.com/download) for the ClangCL and vcpkg
 commands.
 
 The result is `build/plussii-cpp/plussii-cpp-<version>-<system>-<architecture>/`. That

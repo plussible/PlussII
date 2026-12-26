@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install PlussII on macOS or Linux and make `pluss` a command:
 #
-#     curl -fsSL https://plussible.org/install.sh | sh
+#     curl -fsSL https://plussii.com/install.sh | sh
 #
 # Options, after `sh -s --`:  --steady | --transient   which builds      --cpu   Apple Silicon without the GPU backend
 #                             --dir <folder>           where to put it, instead of ~/.pluss  (or PLUSS_INSTALL_DIR)
@@ -11,7 +11,7 @@
 set -eu
 
 steady_url="https://github.com/plussible/PlussII/releases/latest/download"
-transient_url="https://plussible.org/downloads/releases/transient"
+transient_url="https://plussii.com/downloads/releases/transient"
 
 say() { printf '%s\n' "$*"; }
 stop() { printf 'PlussII install: %s\n' "$*" >&2; exit 1; }
@@ -55,7 +55,7 @@ main() {
     Darwin-x86_64) system=Darwin-x86_64 ;;
     Linux-x86_64) system=Linux-x86_64 ;;
     Linux-aarch64 | Linux-arm64) system=Linux-aarch64 ;;
-    *) stop "there is no download for $(uname -s) on $(uname -m); see https://plussible.org/download" ;;
+    *) stop "there is no download for $(uname -s) on $(uname -m); see https://plussii.com/download" ;;
   esac
 
   if [ "$channel" != transient ]; then

@@ -87,7 +87,7 @@ int main() {
   // Finding pages by name: exact, case-insensitive, dotted, and a type by its bare name.
   const auto sum = find("Series::sum");
   require(sum && sum->title == "Series::sum" && sum->slug == "qit/api/series/sum", "a method page is found by its title");
-  require(sum && sum->url == "https://plussible.org/docs/qit/api/series/sum", "the website address is the page's slug");
+  require(sum && sum->url == "https://plussii.com/docs/qit/api/series/sum", "the website address is the page's slug");
   require(find("series.SUM") && find("series.SUM")->slug == sum->slug, "case and '.' do not matter");
   const auto type = find("Series");
   require(type && type->title == "Series API Reference", "a bare type name finds the type's own page");

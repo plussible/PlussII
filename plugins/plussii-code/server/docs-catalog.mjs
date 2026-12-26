@@ -7,7 +7,7 @@ const normalize = value => String(value ?? '').normalize('NFKD').toLowerCase();
 const terms = value => [...new Set(normalize(value).match(/[\p{L}\p{N}_]+/gu) ?? [])]
   .filter(term => term.length > 1 && !STOP_WORDS.has(term));
 
-export function createDocsCatalog(readText, { baseUrl = 'https://plussible.org', refreshMs = 300_000 } = {}) {
+export function createDocsCatalog(readText, { baseUrl = 'https://plussii.com', refreshMs = 300_000 } = {}) {
   let snapshot;
   let inFlight;
   let expiresAt = 0;

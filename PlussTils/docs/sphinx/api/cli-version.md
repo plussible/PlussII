@@ -26,7 +26,7 @@ that reads the version line is not affected:
 
 ```text
 A newer PlussII is available: 0.0.9 (this is 0.0.6).
-Download it at https://plussible.org/download, then run its bin/pluss setup.
+Download it at https://plussii.com/download, then run its bin/pluss setup.
 ```
 
 The published list is asked for at most once a day, kept in the cache folder, and sends nothing but the request itself.
