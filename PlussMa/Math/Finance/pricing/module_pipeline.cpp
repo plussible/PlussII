@@ -5,6 +5,7 @@
 #include "CodeM/core/Errors.h"
 #include "pluss/codem/losses.h"
 #include "pluss/codem/series_factory.h"
+#include "pluss/tils/kit/parallel.h"
 #include "pluss/tils/kit/rng_seed.h"
 
 #include <algorithm>
@@ -14,6 +15,7 @@
 #include <tuple>
 #include <vector>
 #include <cstdlib>
+#include <functional>
 #include <string>
 #include <type_traits>
 
@@ -1044,6 +1046,68 @@ std::vector<double> broadcast_host_(const Series& x, std::int64_t n, const char*
   return v.contiguous().host<double>();
 }
 
+
+// The Black-Scholes volatility that makes an American option's model price equal one quote, found by Illinois steps inside a bracket. An American
+// price is never below the European one at the same volatility, so the European implied volatility of the quote is the upper end of the bracket.
+// `value` prices the option at a trial volatility and says NaN where its engine cannot (a boundary that does not converge at an extreme volatility):
+// that is read as "too low" below 5% and "too high" above it. Gives NaN where the quote is not attainable.
+double american_implied_vol_(pricing::OptionType type, double quote, double spot, double strike, double rate, double dividend_yield, double maturity,
+                             const pricing::ImpliedVolOptions& options, const std::function<double(double)>& value) {
+  constexpr double nan = std::numeric_limits<double>::quiet_NaN();
+  if (!(std::isfinite(quote) && quote > 0.0 && std::isfinite(spot) && spot > 0.0 && std::isfinite(strike) && strike > 0.0 && std::isfinite(rate) &&
+        std::isfinite(dividend_yield) && std::isfinite(maturity) && maturity > 0.0)) {
+    return nan;
+  }
+  const double intrinsic = type == pricing::OptionType::Call ? std::max(spot - strike, 0.0) : std::max(strike - spot, 0.0);
+  if (quote < intrinsic * (1.0 - 1e-12)) return nan;
+  double high = options.upper_vol;
+  try {
+    const double european = pricing::detail::implied_vol(type, quote, spot, strike, rate, dividend_yield, maturity, options);
+    if (std::isfinite(european) && european > options.lower_vol) high = std::min(high, european * (1.0 + 1e-9));
+  } catch (const pluss::Error&) {
+  }
+  double low = options.lower_vol;
+  const auto gap = [&](double volatility) {
+    const double v = value(volatility);
+    if (std::isfinite(v)) return v - quote;
+    return volatility < 0.05 ? -std::numeric_limits<double>::infinity() : std::numeric_limits<double>::infinity();
+  };
+  double f_low = gap(low), f_high = gap(high);
+  // The engine's price is only as exact as its tolerance, so where early exercise is worth next to nothing the price at the European volatility can
+  // fall a hair under the quote; that is the answer, and a larger gap is searched upward from the bracket's end.
+  const double slack = 1e-5 * std::max(1.0, quote);
+  if (f_high < 0.0 && f_high >= -slack) return high;
+  for (int widen = 0; f_high < 0.0 && high < options.upper_vol && widen < 24; ++widen) {
+    low = high;
+    f_low = f_high;
+    high = std::min(high * 1.25, options.upper_vol);
+    f_high = gap(high);
+  }
+  if (f_low > 0.0 || f_high < 0.0) return nan;  // the quote is below what the lowest volatility gives, or above what the highest gives
+  if (f_low == 0.0) return low;
+  if (f_high == 0.0) return high;
+  int side = 0;
+  for (std::int64_t i = 0; i < options.max_iterations; ++i) {
+    double mid = std::isfinite(f_low) && std::isfinite(f_high) ? high - f_high * (high - low) / (f_high - f_low) : 0.5 * (low + high);
+    if (!(mid > low && mid < high)) mid = 0.5 * (low + high);
+    const double f_mid = gap(mid);
+    if (f_mid == 0.0 || (high - low) < options.tolerance) return mid;
+    if ((f_mid < 0.0) == (f_low < 0.0)) {
+      low = mid;
+      f_low = f_mid;
+      if (side == -1 && std::isfinite(f_high)) f_high *= 0.5;
+      side = -1;
+    } else {
+      high = mid;
+      f_high = f_mid;
+      if (side == 1 && std::isfinite(f_low)) f_low *= 0.5;
+      side = 1;
+    }
+    if (std::abs(f_mid) < options.tolerance * std::max(1.0, quote) * 1e-3) return mid;
+  }
+  return 0.5 * (low + high);
+}
+
 }  // namespace
 
 pluss::codem::Series Field::implied_vol(const pricing::ImpliedVolOptions& options, pluss::codem::Config cfg) const {
@@ -1053,8 +1117,8 @@ pluss::codem::Series Field::implied_vol(const pricing::ImpliedVolOptions& option
 pluss::codem::Series Field::implied_vol(const pluss::codem::Series& quotes,
                                         const pricing::ImpliedVolOptions& options,
                                         pluss::codem::Config cfg) const {
-  PLUSS_CHECK(instrument.exercise == pricing::ExerciseStyle::European,
-              "subsp::math::finance::module::Field::implied_vol: only European instruments have a Black-Scholes implied volatility");
+  PLUSS_CHECK(instrument.exercise != pricing::ExerciseStyle::Bermudan,
+              "subsp::math::finance::module::Field::implied_vol: a Bermudan instrument has no implied volatility here; use European or American exercise");
   PLUSS_CHECK(quotes.defined(), "subsp::math::finance::module::Field::implied_vol: quotes must be defined");
   const std::int64_t n = std::max<std::int64_t>({quotes.numel(), instrument.strike.numel(), instrument.maturity.numel(), market.spot.numel()});
   const auto q = broadcast_host_(quotes, n, "quotes");
@@ -1066,11 +1130,35 @@ pluss::codem::Series Field::implied_vol(const pluss::codem::Series& quotes,
   std::vector<double> call;
   if (instrument.type == pricing::OptionType::Auto) call = broadcast_host_(instrument.is_call, n, "is_call");
   std::vector<double> out(static_cast<std::size_t>(n));
-  for (std::size_t i = 0; i < out.size(); ++i) {
-    const auto type = instrument.type == pricing::OptionType::Auto
-                          ? (call[i] > 0.5 ? pricing::OptionType::Call : pricing::OptionType::Put)
-                          : instrument.type;
-    out[i] = pricing::detail::implied_vol(type, q[i], s[i], k[i], r[i], d[i], t[i], options);
+  const bool american = instrument.exercise == pricing::ExerciseStyle::American;
+  if (american) {
+    // The implied volatility is that of this field's own American model price, so the engine is the field's: the Lattice engine, or the Spectral one.
+    PLUSS_CHECK(controls.engine == Engine::Lattice || controls.engine == Engine::Spectral,
+                "subsp::math::finance::module::Field::implied_vol: an American instrument needs the Lattice or Spectral engine (controls.engine)");
+  }
+  const auto type_of = [&](std::size_t i) {
+    return instrument.type == pricing::OptionType::Auto ? (call[i] > 0.5 ? pricing::OptionType::Call : pricing::OptionType::Put) : instrument.type;
+  };
+  if (!american) {
+    for (std::size_t i = 0; i < out.size(); ++i) out[i] = pricing::detail::implied_vol(type_of(i), q[i], s[i], k[i], r[i], d[i], t[i], options);
+  } else {
+    const bool lattice = controls.engine == Engine::Lattice;
+    const auto steps = controls.lattice.steps;
+    const pricing::SpectralOptions spectral{.nodes = controls.spectral.nodes, .quadrature = controls.spectral.quadrature,
+                                            .max_iterations = controls.spectral.max_iterations, .tolerance = controls.spectral.tolerance};
+    pluss::tils::parfor(n, [&](std::int64_t lane) {
+      const auto i = static_cast<std::size_t>(lane);
+      const auto type = type_of(i);
+      const auto value = [&](double volatility) {
+        try {
+          return lattice ? pricing::detail::lattice_price(type, pricing::ExerciseStyle::American, s[i], k[i], r[i], d[i], t[i], volatility, steps, {}, cfg)
+                         : pricing::detail::spectral_price(type, s[i], k[i], r[i], d[i], t[i], volatility, spectral);
+        } catch (const pluss::Error&) {
+          return std::numeric_limits<double>::quiet_NaN();
+        }
+      };
+      out[i] = american_implied_vol_(type, q[i], s[i], k[i], r[i], d[i], t[i], options, value);
+    });
   }
   return pluss::make_series(out, {n}, f64_cfg_(cfg, cfg.platform));
 }

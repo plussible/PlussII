@@ -654,8 +654,14 @@ PriceResult price(const Vanilla& inst,
   std::vector<double> px(static_cast<std::size_t>(n));
   for (std::int64_t i = 0; i < n; ++i) {
     const auto k = static_cast<std::size_t>(i);
-    px[k] = pricing::detail::spectral_price(is_call[k] >= 0.5 ? pricing::OptionType::Call : pricing::OptionType::Put, spot[k], strike[k], rate[k], q[k],
-                                    maturity[k], vol[k], eng.options);
+    try {
+      px[k] = pricing::detail::spectral_price(is_call[k] >= 0.5 ? pricing::OptionType::Call : pricing::OptionType::Put, spot[k], strike[k], rate[k], q[k],
+                                              maturity[k], vol[k], eng.options);
+    } catch (const pluss::Error& e) {
+      PLUSS_CHECK(false, "subsp::math::finance::object::price: option " + std::to_string(i) + " of " + std::to_string(n) + " (spot " + std::to_string(spot[k]) +
+                             ", strike " + std::to_string(strike[k]) + ", maturity " + std::to_string(maturity[k]) + ", volatility " + std::to_string(vol[k]) +
+                             "): " + e.message());
+    }
   }
   return PriceResult{.price = pluss::make_series(px, {n}, out_cfg).reshape(ref.sizes())};
 }
@@ -843,8 +849,14 @@ PriceResult price(const Vanilla& inst,
   std::vector<double> px(static_cast<std::size_t>(n));
   for (std::int64_t i = 0; i < n; ++i) {
     const auto k = static_cast<std::size_t>(i);
-    px[k] = pricing::detail::lattice_price(is_call[k] >= 0.5 ? pricing::OptionType::Call : pricing::OptionType::Put, inst.exercise, spot[k],
-                                   strike[k], rate[k], q[k], maturity[k], vol[k], eng.steps, dates, out_cfg);
+    try {
+      px[k] = pricing::detail::lattice_price(is_call[k] >= 0.5 ? pricing::OptionType::Call : pricing::OptionType::Put, inst.exercise, spot[k],
+                                             strike[k], rate[k], q[k], maturity[k], vol[k], eng.steps, dates, out_cfg);
+    } catch (const pluss::Error& e) {
+      PLUSS_CHECK(false, "subsp::math::finance::object::price: option " + std::to_string(i) + " of " + std::to_string(n) + " (spot " + std::to_string(spot[k]) +
+                             ", strike " + std::to_string(strike[k]) + ", maturity " + std::to_string(maturity[k]) + ", volatility " + std::to_string(vol[k]) +
+                             "): " + e.message());
+    }
   }
   return PriceResult{.price = pluss::make_series(px, {n}, out_cfg).reshape(ref.sizes())};
 }

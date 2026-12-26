@@ -9,6 +9,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -74,6 +75,16 @@ public:
   ::std::vector<::std::int64_t> sizes() const;
   ::std::span<const ::std::int64_t> sizes_view() const;
   ::std::string_view at(::std::int64_t linear) const;
+  // Every cell as an owning string, in linear order, like Series::items<T>(): Note::items<std::string>() is a rank-1 vector of the cells.
+  template <typename T>
+  ::std::vector<T> items() const {
+    static_assert(::std::is_same_v<T, ::std::string>, "Note::items<T>() holds text: T must be std::string");
+    ::std::vector<::std::string> out;
+    const auto count = this->numel();
+    out.reserve(static_cast<::std::size_t>(count));
+    for (::std::int64_t i = 0; i < count; ++i) out.emplace_back(this->at(i));
+    return out;
+  }
 
   // Stable, versioned binary representation. Unlike print()/host(), pack()
   // preserves dtype, rank, shape, scalar identity, and every payload bit.

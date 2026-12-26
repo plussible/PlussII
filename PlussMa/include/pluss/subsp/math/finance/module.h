@@ -253,7 +253,8 @@ struct Field {
   // Black-Scholes implied volatilities of the field's own model prices (the smile the model implies), one per strike/maturity/spot.
   CODEM_API pluss::codem::Series implied_vol(const pricing::ImpliedVolOptions& options = {},
                                              pluss::codem::Config cfg = {}) const;
-  // Black-Scholes implied volatilities of market quotes for this field's instrument and market; NaN where a quote is not attainable.
+  // Black-Scholes implied volatilities of market quotes for this field's instrument and market; NaN where a quote is not attainable. For an American
+  // instrument it is the volatility at which this field's own engine (Lattice or Spectral) prices the option at the quote.
   CODEM_API pluss::codem::Series implied_vol(const pluss::codem::Series& quotes,
                                              const pricing::ImpliedVolOptions& options = {},
                                              pluss::codem::Config cfg = {}) const;
