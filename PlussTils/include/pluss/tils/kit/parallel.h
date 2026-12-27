@@ -51,7 +51,22 @@ struct ParforOptions {
   bool ordered = true;                // what the body prints to std::cout comes out in iteration order
 };
 
+#if defined(_WIN32) && !defined(_WINDOWS_)
+// The standard library's sleep_for calls a function that only the static runtime library holds, which a notebook cell cannot reach;
+// the system's own Sleep is always there.
+extern "C" __declspec(dllimport) void __stdcall Sleep(unsigned long milliseconds);
+#endif
+
 namespace detail {
+
+// Gives up the processor for about a millisecond.
+inline void nap_ms() {
+#if defined(_WIN32)
+  Sleep(1);
+#else
+  std::this_thread::sleep_for(std::chrono::milliseconds(1));
+#endif
+}
 
 // What the exception being handled says, read inside its catch block. The text is taken there, and not through a saved
 // std::exception_ptr, so that it does not depend on the runtime's copy of the exception (a notebook cell on Windows keeps
@@ -625,7 +640,7 @@ class Future {
     while (!done()) {
       if (std::chrono::steady_clock::now() >= end) return false;
       lock.unlock();
-      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+      detail::nap_ms();
       lock.lock();
     }
     return true;
@@ -767,7 +782,7 @@ std::size_t next(std::vector<Future<T>>& futures) {
         break;
       }
     }
-    std::this_thread::sleep_for(std::chrono::microseconds(200));
+    detail::nap_ms();
   }
 }
 
