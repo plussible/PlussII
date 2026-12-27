@@ -13,6 +13,10 @@
 #include <string_view>
 #include <vector>
 
+#if defined(__APPLE__)
+#include <sys/xattr.h>
+#endif
+
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -275,6 +279,24 @@ inline int command(const fs::path& program, const std::vector<std::string>& args
     std::cerr << "pluss setup: could not write " << (*home / ".pluss" / "current").string() << "\n";
     return 1;
   }
+#if defined(__APPLE__)
+  // A ZIP saved by a browser and unpacked by Finder marks every file in it "downloaded from the internet", and macOS then
+  // refuses to load the download's libraries the first time a program uses them. Clearing the mark here, once, is what the
+  // user would otherwise do by hand in System Settings. A download made by the install command carries no mark.
+  {
+    const fs::path download = program.parent_path().parent_path();
+    // The program itself is unmarked once the user has allowed it, so the folders are looked at.
+    bool marked = false;
+    for (const fs::path& each : {download, download / "lib", download / "include"})
+      marked = marked || getxattr(each.c_str(), "com.apple.quarantine", nullptr, 0, 0, XATTR_NOFOLLOW) >= 0;
+    if (marked) {
+      std::string quoted;
+      for (const char c : download.string()) quoted += c == '\'' ? std::string("'\\''") : std::string(1, c);
+      if (std::system(("xattr -dr com.apple.quarantine '" + quoted + "' 2>/dev/null").c_str()) == 0)
+        std::cout << "Cleared the \"downloaded from the internet\" mark macOS put on " << download.string() << "\n";
+    }
+  }
+#endif
   std::cout << "pluss now means " << program.string() << "\n";
   if (!edit_path) {
     std::cout << "Add " << folder.string() << " to your PATH to type `pluss` from anywhere.\n";
