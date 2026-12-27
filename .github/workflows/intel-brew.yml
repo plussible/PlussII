@@ -1,0 +1,21 @@
+name: intel brew probe
+on:
+  push:
+    branches: [field-intel]
+jobs:
+  probe:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - name: What brew will do
+        run: |
+          brew --version
+          date
+          brew install --dry-run llvm | head -30
+      - name: Install llvm, verbosely
+        run: |
+          date
+          brew install --verbose llvm 2>&1 | tail -80
+          date
+      - name: clang-repl
+        run: ls "$(brew --prefix llvm)/bin" | grep -i repl || echo "no clang-repl"
