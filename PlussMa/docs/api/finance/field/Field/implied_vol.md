@@ -22,7 +22,7 @@ The Black-Scholes price is a strictly increasing function of volatility, so a ma
 
 The two forms answer two questions. **Without quotes** it prices the field with its own model and engine and inverts those prices: the smile the model implies (flat for Black-Scholes, skewed for Heston, and so on). **With quotes** it inverts the prices you pass, for this instrument and market: the smile the market implies. Because it is a method, the model of the field is irrelevant to the second form.
 
-**Where it returns NaN.** A price that no volatility can produce does not throw; its entry is NaN, so one bad quote does not spoil the strip. A price is unattainable if it is below the discounted intrinsic value (an arbitrage), above the value at `upper_vol`, or negative. Invalid *options* (a bad bracket, a non-positive tolerance) throw. Only European instruments have a Black-Scholes implied volatility; an American or Bermudan field throws.
+**Where it returns NaN.** A price that no volatility can produce does not throw; its entry is NaN, so one bad quote does not spoil the strip. A price is unattainable if it is below the discounted intrinsic value (an arbitrage), above the value at `upper_vol`, or negative. Invalid *options* (a bad bracket, a non-positive tolerance) throw. European and American instruments have an implied volatility. An American one is solved option by option with the field's Lattice or Spectral engine, bracketed above by the European implied volatility of the same price; a price an American option cannot reach gives NaN, and a failing option in a strip names itself in the error. A Bermudan field throws.
 
 ## Parameters
 
@@ -42,7 +42,7 @@ A `Series` with one implied volatility per option, NaN where none exists.
 ## Errors
 
 - Invalid `options` throw (`pluss::Error`).
-- A non-European instrument throws.
+- A Bermudan instrument throws, and so does an American instrument whose engine (`controls.engine`) is neither Lattice nor Spectral.
 - Quotes, strikes, maturities and spots whose lengths are neither one nor equal throw.
 
 ## Practical Examples
@@ -263,6 +263,68 @@ Output
 upper_vol 0.4: [nan]
 upper_vol 2.0: [0.60000000]
 subsp::math::finance::pricing::implied_vol: tolerance must be finite and > 0
+```
+
+### Example 7: American options
+
+An American put priced at known volatilities with the Spectral engine gives its prices back as quotes, and the same field recovers the volatilities from them. The early-exercise premium makes each price higher than the European one, so the implied volatility is solved with the American engine, not read from the European formula.
+
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+using namespace pluss::tils;
+
+namespace fin = pluss::subsp::math::finance;
+namespace mod = fin::module;
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(6));
+  mod::Field f{.instrument = fin::instrument::american(fin::pricing::Put, 100.0, 1.0), .market = fin::market::make(100.0, 0.04, 0.01),
+               .model = fin::model::BlackScholes{.volatility = pluss::make_series({0.20})}, .controls = {.engine = mod::Engine::Spectral}};
+  const pluss::Series quote = f.price().price;
+  out.writeln("American put price:", quote.items<double>());
+  out.writeln("implied volatility:", f.implied_vol(quote).items<double>());
+}
+```
+
+Output
+
+```text
+American put price: [6.701498]
+implied volatility: [0.200000]
+```
+
+### Example 8: an engine that cannot price an American option
+
+An American instrument needs the Lattice or Spectral engine; any other engine is refused, and the message names the setting to change.
+
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+using namespace pluss::tils;
+
+namespace fin = pluss::subsp::math::finance;
+namespace mod = fin::module;
+
+int main() {
+  OutputEngine out;
+  mod::Field f{.instrument = fin::instrument::american(fin::pricing::Put, 100.0, 1.0), .market = fin::market::make(100.0, 0.04, 0.01),
+               .model = fin::model::BlackScholes{.volatility = pluss::make_series({0.20})}, .controls = {.engine = mod::Engine::Analytic}};
+  try {
+    (void)f.implied_vol(pluss::make_series({7.5}));
+  } catch (const pluss::Error &e) {
+    out.writeln(e.message());
+  }
+}
+```
+
+Output
+
+```text
+subsp::math::finance::module::Field::implied_vol: an American instrument needs the Lattice or Spectral engine (controls.engine)
 ```
 
 ## See Also

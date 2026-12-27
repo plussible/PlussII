@@ -1,7 +1,7 @@
 <!-- generated from implied_vol.md.in by PlussMa/docs/tools/render_guide.py; edit the template -->
 
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 21ed5f89b4f0 -->
+<!-- pluss-signature-hash: 4b24cd33fca1 -->
 
 # `module::Fields::implied_vol`
 
@@ -37,7 +37,7 @@ One `Series` per asset, in the order of adding, each of the length of that asset
 
 ## Errors
 
-Throws the report of [`validate`](validate.md) for an invalid asset, and `subsp::math::finance::module::Field::implied_vol: only European instruments have a Black-Scholes implied volatility` when an asset is not European.
+Throws the report of [`validate`](validate.md) for an invalid asset, and the error of [`Field::implied_vol`](../../field/Field/implied_vol.md) for an asset it refuses: a Bermudan one, or an American one whose engine is neither Lattice nor Spectral.
 
 ## Practical Examples
 
@@ -191,7 +191,7 @@ Output
 
 ### Example 5: the errors
 
-An American asset has no Black-Scholes implied volatility, and the whole call is refused.
+An American asset priced with an engine other than Lattice or Spectral cannot be inverted, and the whole call is refused.
 
 ```cpp
 #include <pluss/ma.h>
@@ -208,7 +208,7 @@ static mod::Field bs(double spot, double strike, double vol, double maturity = 1
 
 static mod::Field american_put(double spot) {
   return mod::Field{.instrument = fin::instrument::american(fin::pricing::Put, 100.0, 1.0), .market = fin::market::make(spot, 0.02, 0.01),
-                    .model = fin::model::BlackScholes{.volatility = pluss::make_series({0.25})}, .controls = {.engine = mod::Engine::Lattice}};
+                    .model = fin::model::BlackScholes{.volatility = pluss::make_series({0.25})}, .controls = {.engine = mod::Engine::Analytic}};
 }
 
 int main() {
@@ -230,7 +230,8 @@ int main() {
 Output
 
 ```text
-subsp::math::finance::module::Field::implied_vol: only European instruments have a Black-Scholes implied volatility
+subsp::math::finance::module::Fields:
+asset 'american': subsp::math::finance::module::Field: controls.engine Analytic prices European exercise only; American and Bermudan options need the MonteCarlo engine (any model) or the Lattice or Spectral engine (BlackScholes) or the Pde engine (Heston)
 ```
 
 ### Example 6: an asset with your own model

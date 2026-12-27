@@ -35,7 +35,7 @@ One `Series` per asset, in the order of adding, each of the length of that asset
 
 ## Errors
 
-Throws the report of [`validate`](validate.md) for an invalid asset, and `subsp::math::finance::module::Field::implied_vol: only European instruments have a Black-Scholes implied volatility` when an asset is not European.
+Throws the report of [`validate`](validate.md) for an invalid asset, and the error of [`Field::implied_vol`](../../field/Field/implied_vol.md) for an asset it refuses: a Bermudan one, or an American one whose engine is neither Lattice nor Spectral.
 
 ## Practical Examples
 
@@ -166,7 +166,7 @@ int main() {
 
 ### Example 5: the errors
 
-An American asset has no Black-Scholes implied volatility, and the whole call is refused.
+An American asset priced with an engine other than Lattice or Spectral cannot be inverted, and the whole call is refused.
 
 @@run@@
 ```cpp
@@ -184,7 +184,7 @@ static mod::Field bs(double spot, double strike, double vol, double maturity = 1
 
 static mod::Field american_put(double spot) {
   return mod::Field{.instrument = fin::instrument::american(fin::pricing::Put, 100.0, 1.0), .market = fin::market::make(spot, 0.02, 0.01),
-                    .model = fin::model::BlackScholes{.volatility = pluss::make_series({0.25})}, .controls = {.engine = mod::Engine::Lattice}};
+                    .model = fin::model::BlackScholes{.volatility = pluss::make_series({0.25})}, .controls = {.engine = mod::Engine::Analytic}};
 }
 
 int main() {
