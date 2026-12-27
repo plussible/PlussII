@@ -1208,19 +1208,26 @@ class PlussKernel(Kernel):
             self._user_headers[header] = current
         return ""
 
-    def _link_user_dll(self, flags, implementation, output):
-        """On Windows a DLL exports only what it is told to, so the implementation is compiled to an object, its names are
-        read from it, and every one is exported (a script's build has all of them in one program). The result is the
-        compiler's process, whose return code and messages the caller reads."""
+    def _link_user_dll(self, flags, implementations, output):
+        """On Windows a DLL exports only what it is told to and resolves every name when it is linked, so the implementations
+        are compiled to objects, their names are read, and all of them go into one DLL with every name exported (a script's
+        build has all of them in one program, and one implementation calls another). The result is the compiler's process,
+        whose return code and messages the caller reads."""
         flags = [f for f in flags if f != "-shared" and not f.endswith(".lib") and f != "-fuse-ld=lld"]
         libraries = [f for f in self._user_link_inputs()]
         clang = self._completer.clang
-        obj = output + ".obj"
-        done = subprocess.run([clang, *flags, "-c", implementation, "-o", obj], capture_output=True, text=True, timeout=600)
-        if done.returncode != 0:
-            return done
+        objs = []
+        for number, implementation in enumerate(implementations):
+            obj = "%s.%d.obj" % (output, number)
+            objs.append(obj)
+            done = subprocess.run([clang, *flags, "-c", implementation, "-o", obj], capture_output=True, text=True, timeout=600)
+            if done.returncode != 0:
+                for leftover in objs:
+                    if os.path.exists(leftover):
+                        os.remove(leftover)
+                return done
         nm = os.path.join(os.path.dirname(clang), "llvm-nm.exe")
-        listing = subprocess.run([nm, "-g", "--defined-only", obj], capture_output=True, text=True, timeout=120).stdout
+        listing = subprocess.run([nm, "-g", "--defined-only", *objs], capture_output=True, text=True, timeout=120).stdout
         names = {"code": set(), "data": set()}
         for line in listing.splitlines():
             parts = line.split()
@@ -1231,9 +1238,9 @@ class PlussKernel(Kernel):
             handle.write("EXPORTS\n")
             handle.writelines("    %s\n" % name for name in sorted(names["code"] - names["data"]))
             handle.writelines("    %s DATA\n" % name for name in sorted(names["data"]))
-        done = subprocess.run([clang, "-shared", "-fuse-ld=lld", "-fms-runtime-lib=dll", obj, *libraries, "-Wl,/DEF:" + definition, "-o", output],
+        done = subprocess.run([clang, "-shared", "-fuse-ld=lld", "-fms-runtime-lib=dll", *objs, *libraries, "-Wl,/DEF:" + definition, "-o", output],
                               capture_output=True, text=True, timeout=600)
-        for leftover in (obj, definition, os.path.splitext(output)[0] + ".lib", os.path.splitext(output)[0] + ".exp"):
+        for leftover in (*objs, definition, os.path.splitext(output)[0] + ".lib", os.path.splitext(output)[0] + ".exp"):
             if os.path.exists(leftover):
                 os.remove(leftover)
         return done
@@ -1247,14 +1254,17 @@ class PlussKernel(Kernel):
 
     def _build_user_library(self, implementation, headers, dirs):
         """Compiles one implementation file into a shared library kept beside the kernel's own, named by its content, so
-        the same code is built once. (path, "") when it built, ("", the compiler's report) when it did not."""
+        the same code is built once. (path, "") when it built, ("", the compiler's report) when it did not. On Windows
+        `implementation` may be a list: they are built into one library, because one calls another."""
+        implementations = [implementation] if isinstance(implementation, str) else list(implementation)
+        implementation = implementations[0]
         flags = self._plain_flags() + include_flags(dirs) + ["-shared", "-O1", "-w"] + ([] if sys.platform == "win32" else ["-fPIC"])
         if sys.platform == "win32":
             # A DLL of the user's code calls PlussII through the import library made beside the engine's DLL.
             flags += ["-fuse-ld=lld", os.path.splitext(os.environ.get("PLUSS_LIBRARY", ""))[0] + ".lib"]
         if sys.platform == "darwin":
             flags += ["-Wl,-undefined,dynamic_lookup"]  # PlussII's own symbols come from the engine's loaded library
-        digest = hashlib.sha1("|".join([self._read(implementation)] + [self._read(h) for h in sorted(headers)] + flags).encode("utf-8")).hexdigest()[:16]
+        digest = hashlib.sha1("|".join([self._read(i) for i in implementations] + [self._read(h) for h in sorted(headers)] + flags).encode("utf-8")).hexdigest()[:16]
         library = os.environ.get("PLUSS_LIBRARY", "")
         folder = os.path.join(os.path.dirname(library), "user") if library else scratch_folder("pluss_user_")
         os.makedirs(folder, exist_ok=True)
@@ -1262,7 +1272,7 @@ class PlussKernel(Kernel):
         if not os.path.exists(output):
             staged = "%s.%d.tmp" % (output, os.getpid())
             if sys.platform == "win32":
-                done = self._link_user_dll(flags, implementation, staged)
+                done = self._link_user_dll(flags, implementations, staged)
             else:
                 done = subprocess.run([self._completer.clang, *flags, implementation, "-o", staged], capture_output=True, text=True, timeout=600)
             if done.returncode != 0:
@@ -1299,19 +1309,24 @@ class PlussKernel(Kernel):
         # implementation waits for a restart.
         replaceable = bool(os.environ.get("PLUSS_ENGINE"))
         notes = []
-        for implementation, headers in list(self._user_units.items()):
+        units = list(self._user_units.items())
+        if sys.platform == "win32":
+            # One DLL holds them all: a DLL cannot call a function that only another DLL has, and an implementation often calls another's.
+            units = [(sorted(self._user_units), sorted({h for headers in self._user_units.values() for h in headers}))]
+        for implementation, headers in units:
             library, detail = self._build_user_library(implementation, headers, dirs)
-            name = os.path.basename(implementation)
+            name = os.path.basename(implementation if isinstance(implementation, str) else implementation[0])
             if not library:
                 return "error: %s, the implementation of your header, could not be built:\n%s\n" % (name, detail), ""
-            previous = self._user_libs.get(implementation)
+            slot = implementation if isinstance(implementation, str) else "all of the user's implementations"
+            previous = self._user_libs.get(slot)
             if previous == library:
                 continue
             if previous is not None and not replaceable:
                 notes.append("%s changed after it was loaded. Restart the kernel to use the new version." % name)
                 continue
-            self._user_libs[implementation] = library
-            key = hashlib.sha1(implementation.encode("utf-8")).hexdigest()[:12]
+            self._user_libs[slot] = library
+            key = hashlib.sha1(slot.encode("utf-8")).hexdigest()[:12]
             self._send(("%%userlib %s %s\n" % (key, library)) if replaceable else ("%lib " + library + "\n"))
         return "", "\n".join(notes) + ("\n" if notes else "")
 
