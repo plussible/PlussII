@@ -1,0 +1,79 @@
+name: first run from the download page
+on:
+  push:
+    branches: [field-first]
+jobs:
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - name: Install with the one command on the page
+        run: |
+          curl -fsSL https://plussii.com/install.sh | sh
+          ~/.pluss/bin/pluss version
+      - name: The page's first program
+        run: |
+          mkdir -p hello-plussii && cd hello-plussii
+          cat > main.cpp <<'CPP'
+          #include <iostream>
+          #include <pluss/pluss.h>
+
+          int main() {
+            const pluss::Series x = pluss::make_series({1.0, 2.0, 3.0});
+            std::cout << x.mean().item<double>() << '\n';
+          }
+          CPP
+          cat > plussmap.toml <<'TOML'
+          [project]
+          name = "hello_plussii"
+
+          [target.hello_plussii]
+          sources = ["main.cpp"]
+          deps = ["pluss"]
+          TOML
+          ~/.pluss/bin/pluss doctor
+          out="$(~/.pluss/bin/pluss run 2>&1)"; echo "$out"
+          echo "$out" | tail -1 | grep -qx 2
+      - name: A single file, as the page says
+        run: |
+          cd hello-plussii && ~/.pluss/bin/pluss run main.cpp | tail -1 | grep -qx 2
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - name: Install with the one command on the page
+        shell: pwsh
+        run: |
+          irm https://plussii.com/install.ps1 | iex
+          & "$env:USERPROFILE\.pluss\bin\pluss.cmd" version
+      - name: The page's first program
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force hello-plussii | Out-Null
+          Set-Location hello-plussii
+          @'
+          #include <iostream>
+          #include <pluss/pluss.h>
+
+          int main() {
+            const pluss::Series x = pluss::make_series({1.0, 2.0, 3.0});
+            std::cout << x.mean().item<double>() << '\n';
+          }
+          '@ | Set-Content -Encoding utf8 main.cpp
+          @'
+          [project]
+          name = "hello_plussii"
+
+          [target.hello_plussii]
+          sources = ["main.cpp"]
+          deps = ["pluss"]
+          '@ | Set-Content -Encoding utf8 plussmap.toml
+          $pluss = "$env:USERPROFILE\.pluss\bin\pluss.cmd"
+          & $pluss doctor
+          $out = & $pluss run 2>&1
+          $out | Write-Host
+          if (($out | Select-Object -Last 1).ToString().Trim() -ne '2') { exit 1 }
