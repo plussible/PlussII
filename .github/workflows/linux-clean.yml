@@ -1,0 +1,39 @@
+name: first run on bare Linux
+on:
+  push:
+    branches: [field-linux]
+jobs:
+  bare:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {image: "ubuntu:22.04",   pre: "apt-get update && apt-get install -y curl ca-certificates unzip g++"}
+          - {image: "debian:12",      pre: "apt-get update && apt-get install -y curl ca-certificates unzip g++"}
+          - {image: "rockylinux:8",   pre: "dnf install -y curl unzip gcc-c++"}
+          - {image: "ubuntu:22.04",   pre: "apt-get update && apt-get install -y curl ca-certificates unzip", nocompiler: "yes"}
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    timeout-minutes: 30
+    steps:
+      - name: Only what a new user has
+        run: ${{ matrix.pre }}
+      - name: One-command install
+        run: |
+          curl -fsSL https://plussii.com/install.sh | sh
+          ~/.pluss/bin/pluss version
+      - name: doctor
+        continue-on-error: true
+        run: ~/.pluss/bin/pluss doctor
+      - name: The page's first program
+        run: |
+          mkdir -p hello-plussii && cd hello-plussii
+          printf '#include <iostream>\n#include <pluss/pluss.h>\nint main() {\n  const pluss::Series x = pluss::make_series({1.0, 2.0, 3.0});\n  std::cout << x.mean().item<double>() << "\\n";\n}\n' > main.cpp
+          printf '[project]\nname = "hello_plussii"\n\n[target.hello_plussii]\nsources = ["main.cpp"]\ndeps = ["pluss"]\n' > plussmap.toml
+          out="$(~/.pluss/bin/pluss run 2>&1)" && status=0 || status=$?
+          echo "$out" | tail -15
+          if [ "${{ matrix.nocompiler }}" = yes ]; then
+            echo "exit status without a compiler: $status"; [ "$status" != 0 ]
+          else
+            [ "$status" = 0 ] && echo "$out" | tail -1 | grep -qx 2
+          fi
