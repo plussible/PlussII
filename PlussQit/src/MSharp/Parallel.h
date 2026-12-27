@@ -16,6 +16,15 @@ namespace pluss::msharp {
 // pool_thread_flag(): true on a thread of the pluss::tils task pool.
 bool& parallel_worker_flag() noexcept;
 bool& pool_thread_flag() noexcept;
+// How many parallel loops are running anywhere in the process. The notebook engine asks from its own thread, so it cannot read a
+// per-thread flag of the thread that runs the cell; it must not send that thread back to the cell's start while a loop runs.
+std::atomic<int>& loops_active() noexcept;
+struct LoopActive {
+  LoopActive() noexcept { loops_active().fetch_add(1, std::memory_order_relaxed); }
+  ~LoopActive() { loops_active().fetch_sub(1, std::memory_order_relaxed); }
+  LoopActive(const LoopActive&) = delete;
+  LoopActive& operator=(const LoopActive&) = delete;
+};
 
 // Stopping long work, the way Python does: a signal handler only sets a flag, and code that runs for a long time looks at it at
 // points where stopping is safe (PyErr_CheckSignals). stop_requested_flag() is set by the notebook engine when the user stops a
@@ -81,6 +90,7 @@ class ParallelRuntime final {
     // short-circuits to a direct, non-parallel call whenever
     // parallel_worker_flag() is true.
     std::lock_guard<std::recursive_mutex> call_lock(call_mu_);
+    LoopActive loop_active;
 
     {
       std::lock_guard<std::mutex> lock(mu_);

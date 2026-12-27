@@ -11,6 +11,11 @@ bool& parallel_worker_flag() noexcept {
   return flag;
 }
 
+std::atomic<int>& loops_active() noexcept {
+  static std::atomic<int> count{0};
+  return count;
+}
+
 bool& pool_thread_flag() noexcept {
   thread_local bool flag = false;
   return flag;
@@ -11289,7 +11294,7 @@ extern "C" __attribute__((visibility("default"))) void pluss_request_stop(int on
 // Whether the calling thread is inside a parallel loop. The engine must not jump out of one: its helpers still use the
 // loop's frame. Such a loop is stopped by the flag above and raises when it has ended.
 extern "C" __attribute__((visibility("default"))) int pluss_in_parallel(void) {
-  return pluss::msharp::parallel_worker_flag() ? 1 : 0;
+  return (pluss::msharp::parallel_worker_flag() || pluss::msharp::loops_active().load(std::memory_order_relaxed) > 0) ? 1 : 0;
 }
 
 // Called by the engine, on the cell's thread, once a cell has been stopped: drops the request.

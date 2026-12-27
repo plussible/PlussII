@@ -298,6 +298,7 @@ void run_loop(std::int64_t begin, std::int64_t end, Call&& call, const ParforOpt
   PLUSS_CHECK(options.workers >= 0, "parfor: workers must be 0 (all threads) or more, got " + std::to_string(options.workers));
   PLUSS_CHECK(options.chunk >= 0, "parfor: chunk must be 0 (chosen for you) or more, got " + std::to_string(options.chunk));
   if (end <= begin) return;
+  pluss::msharp::LoopActive loop_active;  // the notebook engine does not send a cell back to its start while a loop runs
   const std::uint64_t base = options.seed.value_or(rng_seed());
   const std::int64_t n = end - begin;
   auto& pool = TaskPool::instance();
