@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import re
 import time
 
 PLUSS = str(pathlib.Path(sys.argv[1]).resolve())
@@ -36,7 +37,10 @@ def check(name, ok, result=None):
     if not ok:
         failures.append(name)
         if result is not None:
-            print("      exit %s\n--- stdout\n%s\n--- stderr\n%s\n---" % (result.returncode, result.stdout[-2000:], result.stderr[-4000:]), flush=True)
+            seen = compiled(result)
+            steps = len(re.findall(r"^\[ *\d+/\d+\] ", result.stderr + result.stdout, re.M))
+            print("      exit %s, %d compile steps and %d steps in all printed\n--- stdout\n%s\n--- stderr\n%s\n---"
+                  % (result.returncode, seen, steps, result.stdout[-2000:], result.stderr[-4000:]), flush=True)
 
 
 def write(root, name, text):
