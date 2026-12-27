@@ -79,7 +79,7 @@ A second combination transforms the Series and then branches into two reductions
 pluss ask --offline "Create a Series from [1, 2, 3], take natural logarithm, then compute mean and standard deviation"
 ```
 
-The generated program was compiled and run against the PlussII 0.0.6 macOS SDK. It printed:
+The generated program was compiled and run against the PlussII 0.0.7 macOS SDK. It printed:
 
 ```text
 mean = 0.597253
@@ -229,7 +229,7 @@ month,sales,target
 3,95,104.5
 ```
 
-This result was checked by compiling and running the generated program against the PlussII 0.0.6 macOS SDK.
+This result was checked by compiling and running the generated program against the PlussII 0.0.7 macOS SDK.
 
 ## Chart a data file
 

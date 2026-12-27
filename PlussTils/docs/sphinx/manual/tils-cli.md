@@ -619,7 +619,7 @@ $ pluss doctor
 **Output excerpt**
 
 ```text
-pluss 0.0.6 (development)
+pluss 0.0.7 (development)
   [ok]   C++ compiler: Apple clang version 21.0.0 (clang-2100.4.1.1)
   [ok]   a test program compiled and linked against this download
   [ok]   the test program ran
@@ -760,7 +760,7 @@ The JSON contains the source file path, `ok: false`, `stage: "build"`, and each 
 
 ```text
 $ pluss check good.cpp
-ok: good.cpp compiles and links against PlussII 0.0.6
+ok: good.cpp compiles and links against PlussII 0.0.7
 ```
 
 ### Example 5
@@ -852,8 +852,8 @@ $ pluss check app1.cpp app2.cpp
 **Output**
 
 ```text
-ok: app1.cpp compiles and links against PlussII 0.0.6
-ok: app2.cpp compiles and links against PlussII 0.0.6
+ok: app1.cpp compiles and links against PlussII 0.0.7
+ok: app2.cpp compiles and links against PlussII 0.0.7
 ```
 
 For machine-readable results use `--json`. To check code from standard input rather than a named file, pass `-` as the source argument.
@@ -870,8 +870,8 @@ $ pluss help
 **Output excerpt**
 
 ```text
-0.0.6 development
-pluss 0.0.6 (development)
+0.0.7 development
+pluss 0.0.7 (development)
 
   pluss run [--target name] [-- args]               build and run a program of the project here: plussmap.toml, or
                                                      with no file at all, src/ lib/ include/ tests/

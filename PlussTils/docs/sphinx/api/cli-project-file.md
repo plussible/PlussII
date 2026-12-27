@@ -483,7 +483,7 @@ pluss build
 ```
 
 ```text
-pluss: plussmap.toml: this project needs pluss 99.0 or newer, and this is pluss 0.0.6 (pluss update)
+pluss: plussmap.toml: this project needs pluss 99.0 or newer, and this is pluss 0.0.7 (pluss update)
 ```
 
 The command ends with exit code 2.

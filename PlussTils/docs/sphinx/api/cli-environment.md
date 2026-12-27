@@ -159,7 +159,7 @@ PLUSS_NO_UPDATE_CHECK=1 pluss version
 ```
 
 ```text
-0.0.6 development
+0.0.7 development
 ```
 
 ### Example 6: the list itself

@@ -44,7 +44,7 @@ pluss check good.cpp
 ```
 
 ```text
-ok: good.cpp compiles and links against PlussII 0.0.6
+ok: good.cpp compiles and links against PlussII 0.0.7
 ```
 
 ### Example 2: a program with mistakes
@@ -107,7 +107,7 @@ printf 'int main() { return 0; }\n' | pluss check -
 ```
 
 ```text
-ok: snippet.cpp compiles and links against PlussII 0.0.6
+ok: snippet.cpp compiles and links against PlussII 0.0.7
 ```
 
 ### Example 4: several programs, and a missing definition
@@ -132,7 +132,7 @@ pluss check fine.cpp unlinked.cpp
 ```
 
 ```text
-ok: fine.cpp compiles and links against PlussII 0.0.6
+ok: fine.cpp compiles and links against PlussII 0.0.7
 error: undefined symbol: promised()
 pluss check: the build failed (unlinked.cpp)
 ```

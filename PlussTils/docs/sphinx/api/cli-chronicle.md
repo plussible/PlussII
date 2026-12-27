@@ -239,7 +239,7 @@ The page, in `pluss-chronicle.md`:
 - Command: `pluss run ce.cpp`
 - Stage: build
 - Exit code: 1
-- PlussII: 0.0.6 development
+- PlussII: 0.0.7 development
 - Platform: macOS arm64
 - When: 2026-12-11T05:31:35Z
 
@@ -344,7 +344,7 @@ pluss::Error: broadcast: incompatible shapes
 - Command: `pluss run --debug depth.cpp`
 - Stage: run
 - Exit code: 134, an abort (SIGABRT): the program called abort(), or an exception was not caught
-- PlussII: 0.0.6 development
+- PlussII: 0.0.7 development
 - Platform: macOS arm64
 - When: 2026-12-11T05:31:35Z
 ````
@@ -511,7 +511,7 @@ pluss chronicle --stdout
 - Command: `pluss run segv.cpp`
 - Stage: run
 - Exit code: 133, a trap (SIGTRAP): a deliberate trap or a bad memory write that the compiler turned into one
-- PlussII: 0.0.6 development
+- PlussII: 0.0.7 development
 - Platform: macOS arm64
 - When: 2026-12-11T05:31:36Z
 
@@ -574,7 +574,7 @@ pluss chronicle --stdout
 - Command: `pluss run exit3.cpp`
 - Stage: run
 - Exit code: 3
-- PlussII: 0.0.6 development
+- PlussII: 0.0.7 development
 - Platform: macOS arm64
 - When: 2026-12-11T05:31:36Z
 
@@ -789,7 +789,7 @@ assertions: 2 | 1 passed | 1 failed
 - Command: `(text piped to pluss chronicle)`
 - Stage: unknown
 - Exit code: not known (the text was piped in)
-- PlussII: 0.0.6 development
+- PlussII: 0.0.7 development
 - Platform: macOS arm64
 - When: 2026-12-11T05:30:28Z
 ````
@@ -1070,7 +1070,7 @@ cat "$PLUSS_CACHE_DIR"/chronicle/*.txt
 pluss-failure-record 1
 when: 2026-12-11T05:31:25Z
 command: pluss run exit3.cpp
-version: 0.0.6 development
+version: 0.0.7 development
 platform: macOS arm64
 stage: run
 source: ~/chronicle_demo/exit3.cpp

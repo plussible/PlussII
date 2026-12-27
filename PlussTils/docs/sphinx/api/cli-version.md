@@ -25,7 +25,7 @@ that reads the version line is not affected:
   not compared. A note looks like this:
 
 ```text
-A newer PlussII is available: 0.0.9 (this is 0.0.6).
+A newer PlussII is available: 0.0.9 (this is 0.0.7).
 Download it at https://plussii.com/download, then run its bin/pluss setup.
 ```
 
@@ -42,7 +42,7 @@ pluss version
 ```
 
 ```text
-0.0.6 development
+0.0.7 development
 ```
 
 ### Example 2: using it in a script
@@ -54,7 +54,7 @@ read number channel <<< "$(pluss version)"; echo "version=$number channel=$chann
 ```
 
 ```text
-version=0.0.6 channel=development
+version=0.0.7 channel=development
 ```
 
 ## See also

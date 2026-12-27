@@ -25,7 +25,7 @@ pluss kernel install research
 ```
 
 ```text
-PlussII: preparing the notebook library for 0.0.6 transient (once for this download)
+PlussII: preparing the notebook library for 0.0.7 transient (once for this download)
 the notebook library for this download is ready (~/.pluss/libs/37eb1e5948a079c9/libpluss_all.dylib)
 built the notebook engine (a cell that throws keeps the variables of earlier cells)
 installed the kernel 'research' at ~/Library/Jupyter/kernels/research

@@ -74,7 +74,7 @@ Open a new terminal, then type: pluss doctor
 ```
 
 ```text
-0.0.6 development
+0.0.7 development
 ```
 
 ```bash

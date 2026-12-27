@@ -25,14 +25,14 @@ pluss doctor
 ```
 
 ```text
-pluss 0.0.6 (development)
+pluss 0.0.7 (development)
 
   [ok]   PlussII download: ~/plussii
   [ok]   C++ compiler: Apple clang version 21.0.0 (clang-2100.4.1.1)
   [ok]   a test program compiled and linked against this download
   [ok]   the test program ran
 
-PlussII 0.0.6 (transient, Release)
+PlussII 0.0.7 (transient, Release)
 compiler:  AppleClang 21.0.0
 system:    macOS arm64
 platforms: cpu, mps
@@ -52,7 +52,7 @@ CXX=/no/such/compiler pluss doctor
 ```
 
 ```text
-pluss 0.0.6 (development)
+pluss 0.0.7 (development)
 
   [ok]   PlussII download: ~/plussii
   [FAIL] building programs
@@ -71,7 +71,7 @@ The command ends with exit code 1.
 ```
 
 ```text
-pluss 0.0.6 (development)
+pluss 0.0.7 (development)
 
   [FAIL] the PlussII download
          this program must stay in the bin folder of the extracted download (it looks for include/pluss/pluss.h beside it)

@@ -15,7 +15,7 @@ A result is only as useful as your ability to say what produced it. This chapter
 | Field | Meaning |
 |---|---|
 | `major`, `minor`, `patch` | The version number as three integers |
-| `text` | The version as text, such as `0.0.6` |
+| `text` | The version as text, such as `0.0.7` |
 | `channel` | `steady` for a tagged release, `transient` for the latest validated build, `development` for a build made from source |
 | `build_type` | How the libraries were built, such as `Release` |
 | `compiler` | The compiler that built them, with its version |
@@ -65,11 +65,11 @@ int main() {
 Output
 
 ```text
-version 0.0.6 (0.0.6)
+version 0.0.7 (0.0.7)
 system macOS arm64
 first platform cpu
 
-PlussII 0.0.6 (transient, Release)
+PlussII 0.0.7 (transient, Release)
 compiler:  AppleClang 21.0.0.21000401
 system:    macOS arm64
 platforms: cpu

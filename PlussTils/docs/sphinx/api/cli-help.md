@@ -28,7 +28,7 @@ pluss help
 ```
 
 ```text
-pluss 0.0.6 (development)
+pluss 0.0.7 (development)
 
   pluss run [--target name] [-- args]               build and run a program of the project here: plussmap.toml, or
                                                      with no file at all, src/ lib/ include/ tests/
@@ -130,7 +130,7 @@ pluss compile 2>&1 | head -n 4; echo "exit code: ${PIPESTATUS[0]}"
 ```text
 pluss: unknown command 'compile'
 
-pluss 0.0.6 (development)
+pluss 0.0.7 (development)
 
 exit code: 2
 ```
