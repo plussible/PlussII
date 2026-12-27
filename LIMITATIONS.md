@@ -46,3 +46,16 @@ meet something that is not listed here, please open an issue.
 - **Models saved by earlier builds.** The saved state of `QuantileMap`,
   `NeighborImputer` and `IterativeImputer` changed when they moved to `Series`,
   so files saved by an earlier build do not load.
+
+## The notebook
+
+- **Linux: `std::async`, `std::call_once` and `thread_local` in a cell.** The
+  system C++ library keeps a per-thread variable inside `std::async` and
+  `std::call_once`, and the notebook's live-run engine (clang-repl) cannot run
+  per-thread variables. A cell that uses them stops with a message that names
+  the replacements, and the engine restarts, so the variables of earlier cells
+  are gone and those cells run again. Use `pluss::tils::spawn`, `parfor` or
+  `std::thread` in the cell, or put the code in a `.cpp` file under `src/` next
+  to its header and call it from the cell. Programs built with `pluss build` or
+  `pluss run` are not affected, and a Linux notebook runs everything else. This
+  is something we are still working on.

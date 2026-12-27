@@ -84,7 +84,7 @@ if(_pluss_is_conda_clang AND EXISTS "/usr/bin/clang++")
     unset(_pluss_probe)
 endif()
 
-project(plussma VERSION 0.0.6 LANGUAGES CXX)
+project(plussma VERSION 0.0.7 LANGUAGES CXX)
 
 # Set before any target is created so every library gets it. The static libraries of the download must be usable inside a shared library (the notebook kernel builds one),
 # and a thread_local variable in a non-PIC archive cannot be linked into a shared object on Linux.
