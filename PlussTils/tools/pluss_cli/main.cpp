@@ -1486,6 +1486,12 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     else if (arg.rfind("-", 0) != 0 && fs::is_directory(arg, ec) && fs::weakly_canonical(fs::path(arg)) == file.parent_path()) continue;
     else if (arg.rfind("-", 0) != 0 && test) filters.push_back(arg);
     else if (arg.rfind("-", 0) != 0 && command == "build") wanted.push_back(target_name(arg));
+    else if (run && arg.rfind("-", 0) != 0) {
+      std::cerr << "pluss run: '" << arg << "' is not a C++ source file. A file to run ends in .cpp, .cc, .cxx or .pls, as in: pluss run " << arg << ".cpp\n"
+                << "To run a program of this project, name its target: pluss run --target " << arg << "\n"
+                << "Arguments for the program go after --\n";
+      return 2;
+    }
     else { std::cerr << "pluss " << command << ": unexpected argument '" << arg << "' (put program arguments after --)\n"; return 2; }
   }
   if (file.filename() == "pluss.toml") {
