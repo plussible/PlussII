@@ -16,6 +16,7 @@ on:
     paths:
       - PlussTils/tools/pluss_cli/**
       - tools/check_pluss_build.py
+      - tools/check_pluss_libraries.py
       - .github/workflows/pluss-build-check.yml
 
 # One run at a time per branch, with only the newest push waiting: a push no longer queues another set of macOS jobs,
@@ -114,3 +115,70 @@ jobs:
       - name: Stress the build engine
         shell: bash
         run: python tools/stress_pluss_build.py "$PLUSS"
+
+  libraries:
+    # Real libraries named only by the folder they are installed in: fmt, Boost.Filesystem, NLopt and pybind11, installed the
+    # way each system installs libraries (apt, Homebrew, vcpkg), then built and run through pluss, and an extension loaded by Python.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, asset: plussii-cpp-transient-Linux-x86_64.zip }
+          - { os: ubuntu-24.04-arm, asset: plussii-cpp-transient-Linux-aarch64.zip }
+          - { os: macos-15, asset: plussii-cpp-transient-Darwin-arm64.zip }
+          - { os: windows-2022, asset: plussii-cpp-transient-Windows-AMD64.zip }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            PlussTils/tools/pluss_cli
+            PlussTils/src/doc
+            tools
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install the libraries
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            sudo apt-get update
+            sudo apt-get install -y libfmt-dev libboost-filesystem-dev libnlopt-cxx-dev pybind11-dev python3-dev
+          elif [ "$RUNNER_OS" = "macOS" ]; then
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install fmt boost nlopt pybind11
+          else
+            "$VCPKG_INSTALLATION_ROOT/vcpkg" install fmt:x64-windows-static-md boost-filesystem:x64-windows-static-md nlopt:x64-windows-static-md pybind11:x64-windows-static-md
+          fi
+
+      - name: Get the Transient download
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download transient --repo "$GITHUB_REPOSITORY" --pattern "${{ matrix.asset }}" --dir fetched
+          python -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall('unpacked')" "fetched/${{ matrix.asset }}"
+          chmod +x unpacked/*/bin/* 2>/dev/null || true
+
+      - name: Compile pluss from this commit
+        shell: bash
+        run: |
+          prefix="$(echo unpacked/*)"
+          out="$prefix/bin/pluss"
+          flags="-std=c++20 -O2"
+          if [ "$RUNNER_OS" = "Windows" ]; then out="$out.exe"; fi
+          if [ "$RUNNER_OS" = "Linux" ]; then flags="$flags -pthread"; fi
+          compiler=c++
+          if [ "$RUNNER_OS" = "Windows" ]; then compiler=clang++; fi
+          mkdir -p stub && : > stub/doc_index.inc
+          $compiler $flags -I "$prefix/include" -I stub PlussTils/src/doc/doc.cpp PlussTils/tools/pluss_cli/main.cpp -o "$out"
+          echo "PLUSS=$out" >> "$GITHUB_ENV"
+
+      - name: Build against the installed libraries
+        shell: bash
+        run: python tools/check_pluss_libraries.py "$PLUSS"
+

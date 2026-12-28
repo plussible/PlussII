@@ -771,16 +771,21 @@ class Finder {
     return message;
   }
 
-  static const std::vector<const char*>& library_folders() {
-    static const std::vector<const char*> folders{"lib", "lib64"};
-    return folders;
+  // lib/, lib64/, and the folder a Debian-style system keeps libraries in: lib/x86_64-linux-gnu/.
+  static std::vector<fs::path> library_dirs(const fs::path& root) {
+    std::vector<fs::path> dirs{root / "lib", root / "lib64"};
+    for (const fs::path& sub : list_directory(root / "lib")) {
+      const std::string name = sub.filename().string();
+      if (dir_exists(sub) && (name.find("-linux-") != std::string::npos || name.find("-gnu") != std::string::npos)) dirs.push_back(sub);
+    }
+    return dirs;
   }
 
   // ---- libraries in a folder
   std::optional<fs::path> library_file(const fs::path& root, const std::string& base, bool prefer_shared = true) const {
     std::optional<fs::path> shared, archive;
-    for (const char* folder : library_folders()) {
-      for (const fs::path& dir : {root / folder}) {
+    {
+      for (const fs::path& dir : library_dirs(root)) {
         if (!dir_exists(dir)) continue;
         std::vector<std::string> names;
         if (windows_) names = {base + ".lib", "lib" + base + ".lib"};
@@ -808,9 +813,9 @@ class Finder {
   // pybind11 builds against Python's headers, which its own files leave to the Python in use: PLUSS_PYTHON, else python3.
   void python_for_pybind11(Found& found) const {
     const char* chosen = std::getenv("PLUSS_PYTHON");
-    const std::string python = chosen != nullptr && *chosen != 0 ? chosen : "python3";
+    const std::string python = chosen != nullptr && *chosen != 0 ? chosen : (windows_ ? "python" : "python3");
 #if defined(_WIN32)
-    FILE* pipe = _popen(("\"" + python + "\" -c \"import sysconfig;print(sysconfig.get_paths()['include'])\" 2>nul").c_str(), "r");
+    FILE* pipe = _popen(("\"" + python + "\" -c \"import sysconfig,sys,os;print(sysconfig.get_paths()['include']);print(os.path.join(sys.base_prefix,'libs','python%d%d.lib'%sys.version_info[:2]))\" 2>nul").c_str(), "r");
 #else
     FILE* pipe = popen(("'" + python + "' -c \"import sysconfig;print(sysconfig.get_paths()['include'])\" 2>/dev/null").c_str(), "r");
 #endif
@@ -824,6 +829,11 @@ class Finder {
       pclose(pipe);
 #endif
     }
+    std::string library;
+    if (const std::size_t newline = line.find('\n'); newline != std::string::npos) {
+      library = trim(line.substr(newline + 1));
+      line = line.substr(0, newline);
+    }
     line = trim(line);
     if (line.empty() || !dir_exists(line)) {
       found.notes.push_back("Python's headers were not found (" + python + "); set PLUSS_PYTHON to the Python the module is for");
@@ -831,6 +841,8 @@ class Finder {
     }
     add_once(found.includes, fs::path(line).generic_string());
     if (apple_) { add_once(found.link, "-Wl,-undefined,dynamic_lookup"); }
+    // On Windows a module is linked with Python's import library.
+    if (windows_ && !library.empty() && file_exists(library)) add_once(found.link, fs::path(library).generic_string());
   }
 
   // ---- 1. Torch: its own files are scripts, so its parts are named here
@@ -890,9 +902,11 @@ class Finder {
   std::vector<fs::path> package_folders(const fs::path& root, const std::string& name) const {
     std::vector<fs::path> folders;
     const std::string wanted = lower(name);
-    for (const char* base : {"lib", "lib64", "share", "lib/cmake", "share/cmake"}) {
-      fs::path parent = root / base;
-      if (std::string(base) == "lib" || std::string(base) == "lib64" || std::string(base) == "share") parent /= "cmake";
+    std::vector<fs::path> parents;
+    for (const fs::path& dir : library_dirs(root)) parents.push_back(dir / "cmake");
+    parents.push_back(root / "share" / "cmake");
+    parents.push_back(root / "share");  // vcpkg keeps each package's files in share/<name>/
+    for (const fs::path& parent : parents) {
       for (const fs::path& folder : list_directory(parent)) {
         if (!dir_exists(folder)) continue;
         const std::string have = lower(folder.filename().string());
