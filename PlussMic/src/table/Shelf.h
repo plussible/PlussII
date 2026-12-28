@@ -528,6 +528,25 @@ public:
   Shelf round(std::int64_t decimals = 0) const;
   Shelf log() const;
   Shelf exp() const;
+  // Element-wise maths on a Series payload; the mask carries through and integers are read as Float64.
+  Shelf sqrt() const;
+  Shelf sin() const;
+  Shelf cos() const;
+  Shelf tan() const;
+  Shelf asin() const;
+  Shelf acos() const;
+  Shelf atan() const;
+  Shelf sinh() const;
+  Shelf cosh() const;
+  Shelf tanh() const;
+  Shelf floor() const;
+  Shelf ceil() const;
+  Shelf trunc() const;
+  Shelf sign() const;
+  Shelf log10() const;
+  Shelf log2() const;
+  Shelf log1p() const;
+  Shelf expm1() const;
 
   // Explicit mutating transforms (copy-on-write when shared).
   Shelf& fillnull_(double value);

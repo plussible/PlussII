@@ -80,6 +80,21 @@ Config f64_cfg_(Config cfg) {
   return Config{}.with_dtype(ScalarType::Float64).with_platform(cfg.platform).with_pinned(cfg.pinned);
 }
 
+// The name a fit method reports in its errors. A method opens a MethodLabel with its own name; a method called from another
+// (interval calls forecast, a SarimaFit method calls its ArimaFit) keeps the outer name, so an error always names the method the
+// caller invoked and never the one it used.
+thread_local const char* g_method_label = nullptr;
+struct MethodLabel {
+  const char* previous;
+  explicit MethodLabel(const char* name) : previous(g_method_label) {
+    if (g_method_label == nullptr) g_method_label = name;
+  }
+  ~MethodLabel() { g_method_label = previous; }
+  MethodLabel(const MethodLabel&) = delete;
+  MethodLabel& operator=(const MethodLabel&) = delete;
+};
+std::string who_(const char* own) { return g_method_label != nullptr ? std::string(g_method_label) : std::string(own); }
+
 Series as_vector_(const Series& x, const char* name) {
   PLUSS_CHECK(x.defined(), std::string("subsp::stats::ts::") + name + ": expected defined Series");
   const auto sizes = x.sizes();
@@ -897,13 +912,13 @@ std::vector<double> arma_forecast_transformed_(std::int64_t horizon,
                                                const std::vector<double>& eps,
                                                const ExogMatrix* x_future,
                                                const ArimaFit& fit) {
-  PLUSS_CHECK(horizon > 0, "subsp::stats::ts::ArimaFit::forecast: horizon must be > 0");
+  PLUSS_CHECK(horizon > 0, std::string("subsp::stats::ts::") + who_("ArimaFit::forecast") + ": horizon must be > 0");
   if (x_future != nullptr && !x_future->empty()) {
-    PLUSS_CHECK(x_future->n == horizon, "subsp::stats::ts::ArimaFit::forecast: x_future rows must match horizon");
+    PLUSS_CHECK(x_future->n == horizon, std::string("subsp::stats::ts::") + who_("ArimaFit::forecast") + ": x_future rows must match horizon");
     PLUSS_CHECK(x_future->k == static_cast<std::int64_t>(fit.beta.size()),
-                "subsp::stats::ts::ArimaFit::forecast: x_future columns must match beta size");
+                std::string("subsp::stats::ts::") + who_("ArimaFit::forecast") + ": x_future columns must match beta size");
   } else {
-    PLUSS_CHECK(fit.beta.empty(), "subsp::stats::ts::ArimaFit::forecast: exogenous coefficients require x_future");
+    PLUSS_CHECK(fit.beta.empty(), std::string("subsp::stats::ts::") + who_("ArimaFit::forecast") + ": exogenous coefficients require x_future");
   }
   std::vector<double> x_ext = x;
   std::vector<double> e_ext = eps;
@@ -933,7 +948,7 @@ std::vector<double> arma_forecast_transformed_(std::int64_t horizon,
 // Forecast of the stationary part from the exact filter's predicted state: the first state entry is the forecast one step ahead,
 // and each further step moves the state forward with no new observation.
 std::vector<double> arma_state_forecast_(std::int64_t horizon, const ArmaEval& eval, const ArimaFit& fit) {
-  PLUSS_CHECK(horizon > 0, "subsp::stats::ts::ArimaFit::forecast: horizon must be > 0");
+  PLUSS_CHECK(horizon > 0, std::string("subsp::stats::ts::") + who_("ArimaFit::forecast") + ": horizon must be > 0");
   const auto poly = expand_polynomials_(fit.ar, fit.ma, fit.sar, fit.sma, fit.seasonal_period);
   const std::size_t r = eval.state.size();
   std::vector<double> a = eval.state, next(r, 0.0), out(static_cast<std::size_t>(horizon), 0.0);
@@ -950,13 +965,13 @@ std::vector<double> arma_simulate_transformed_(std::int64_t n,
                                                const ExogMatrix* exog,
                                                Config cfg,
                                                std::uint64_t seed) {
-  PLUSS_CHECK(n > 0, "subsp::stats::ts::ArimaFit::simulate: num_observations must be > 0");
+  PLUSS_CHECK(n > 0, std::string("subsp::stats::ts::") + who_("ArimaFit::simulate") + ": num_observations must be > 0");
   if (exog != nullptr && !exog->empty()) {
-    PLUSS_CHECK(exog->n == n, "subsp::stats::ts::ArimaFit::simulate: x rows must match num_observations");
+    PLUSS_CHECK(exog->n == n, std::string("subsp::stats::ts::") + who_("ArimaFit::simulate") + ": x rows must match num_observations");
     PLUSS_CHECK(exog->k == static_cast<std::int64_t>(fit.beta.size()),
-                "subsp::stats::ts::ArimaFit::simulate: x columns must match beta size");
+                std::string("subsp::stats::ts::") + who_("ArimaFit::simulate") + ": x columns must match beta size");
   } else {
-    PLUSS_CHECK(fit.beta.empty(), "subsp::stats::ts::ArimaFit::simulate: exogenous coefficients require x");
+    PLUSS_CHECK(fit.beta.empty(), std::string("subsp::stats::ts::") + who_("ArimaFit::simulate") + ": exogenous coefficients require x");
   }
   const auto out_cfg = f64_cfg_(cfg);
   const auto z = flat_f64_values_(pluss::series::randn({n}, out_cfg, seed));
@@ -985,9 +1000,10 @@ std::vector<double> arma_simulate_transformed_(std::int64_t n,
 } // namespace
 
 Series ArimaFit::infer(const Series& y, Config cfg) const {
-  PLUSS_CHECK(beta.empty(), "subsp::stats::ts::ArimaFit::infer: fitted model requires exogenous x");
+  const MethodLabel method_label_("ArimaFit::infer");
+  PLUSS_CHECK(beta.empty(), std::string("subsp::stats::ts::") + who_("ArimaFit::infer") + ": fitted model requires exogenous x");
   const auto out_cfg = f64_cfg_(cfg);
-  const Series yv = as_vector_(y, "ArimaFit::infer").to(out_cfg.platform, out_cfg.dtype);
+  const Series yv = as_vector_(y, who_("ArimaFit::infer").c_str()).to(out_cfg.platform, out_cfg.dtype);
   const auto centered = centered_with_mean_(yv, mean);
   const auto pipe = build_pipeline_(centered, diff_order, seasonal_diff_order, seasonal_period);
   const auto eval = eval_dispatch_(pipe.transformed, to_params_(*this), nullptr, seasonal_period, variance_floor, exact_likelihood);
@@ -998,11 +1014,12 @@ Series ArimaFit::infer(const Series& y, Config cfg) const {
 }
 
 Series ArimaFit::infer(const Series& y, const Series& x, Config cfg) const {
+  const MethodLabel method_label_("ArimaFit::infer");
   const auto out_cfg = f64_cfg_(cfg);
-  const Series yv = as_vector_(y, "ArimaFit::infer").to(out_cfg.platform, out_cfg.dtype);
+  const Series yv = as_vector_(y, who_("ArimaFit::infer").c_str()).to(out_cfg.platform, out_cfg.dtype);
   const auto centered = centered_with_mean_(yv, mean);
   const auto pipe = build_pipeline_(centered, diff_order, seasonal_diff_order, seasonal_period);
-  const ExogMatrix x_all = as_exog_(x, yv.numel(), "ArimaFit::infer", out_cfg);
+  const ExogMatrix x_all = as_exog_(x, yv.numel(), who_("ArimaFit::infer").c_str(), out_cfg);
   const ExogMatrix x_trans = exog_tail_(x_all, static_cast<std::int64_t>(pipe.transformed.size()));
   const auto eval = eval_dispatch_(pipe.transformed, to_params_(*this), &x_trans, seasonal_period, variance_floor, exact_likelihood);
 
@@ -1012,27 +1029,30 @@ Series ArimaFit::infer(const Series& y, const Series& x, Config cfg) const {
 }
 
 double ArimaFit::loglik(const Series& y) const {
-  PLUSS_CHECK(beta.empty(), "subsp::stats::ts::ArimaFit::loglik: fitted model requires exogenous x");
-  const Series yv = as_vector_(y, "ArimaFit::loglik").to(ScalarType::Float64);
+  const MethodLabel method_label_("ArimaFit::loglik");
+  PLUSS_CHECK(beta.empty(), std::string("subsp::stats::ts::") + who_("ArimaFit::loglik") + ": fitted model requires exogenous x");
+  const Series yv = as_vector_(y, who_("ArimaFit::loglik").c_str()).to(ScalarType::Float64);
   const auto centered = centered_with_mean_(yv, mean);
   const auto pipe = build_pipeline_(centered, diff_order, seasonal_diff_order, seasonal_period);
   return loglik_transformed_(pipe.transformed, nullptr, to_params_(*this), seasonal_period, variance_floor, exact_likelihood);
 }
 
 double ArimaFit::loglik(const Series& y, const Series& x) const {
+  const MethodLabel method_label_("ArimaFit::loglik");
   const auto out_cfg = f64_cfg_({});
-  const Series yv = as_vector_(y, "ArimaFit::loglik").to(out_cfg.platform, out_cfg.dtype);
+  const Series yv = as_vector_(y, who_("ArimaFit::loglik").c_str()).to(out_cfg.platform, out_cfg.dtype);
   const auto centered = centered_with_mean_(yv, mean);
   const auto pipe = build_pipeline_(centered, diff_order, seasonal_diff_order, seasonal_period);
-  const ExogMatrix x_all = as_exog_(x, yv.numel(), "ArimaFit::loglik", out_cfg);
+  const ExogMatrix x_all = as_exog_(x, yv.numel(), who_("ArimaFit::loglik").c_str(), out_cfg);
   const ExogMatrix x_trans = exog_tail_(x_all, static_cast<std::int64_t>(pipe.transformed.size()));
   return loglik_transformed_(pipe.transformed, &x_trans, to_params_(*this), seasonal_period, variance_floor, exact_likelihood);
 }
 
 Series ArimaFit::loglik_per_obs(const Series& y, Config cfg) const {
-  PLUSS_CHECK(beta.empty(), "subsp::stats::ts::ArimaFit::loglik_per_obs: fitted model requires exogenous x");
+  const MethodLabel method_label_("ArimaFit::loglik_per_obs");
+  PLUSS_CHECK(beta.empty(), std::string("subsp::stats::ts::") + who_("ArimaFit::loglik_per_obs") + ": fitted model requires exogenous x");
   const auto out_cfg = f64_cfg_(cfg);
-  const Series yv = as_vector_(y, "ArimaFit::loglik_per_obs").to(out_cfg.platform, out_cfg.dtype);
+  const Series yv = as_vector_(y, who_("ArimaFit::loglik_per_obs").c_str()).to(out_cfg.platform, out_cfg.dtype);
   const auto centered = centered_with_mean_(yv, mean);
   const auto pipe = build_pipeline_(centered, diff_order, seasonal_diff_order, seasonal_period);
   const auto eval = eval_dispatch_(pipe.transformed, to_params_(*this), nullptr, seasonal_period, variance_floor, exact_likelihood);
@@ -1043,11 +1063,12 @@ Series ArimaFit::loglik_per_obs(const Series& y, Config cfg) const {
 }
 
 Series ArimaFit::loglik_per_obs(const Series& y, const Series& x, Config cfg) const {
+  const MethodLabel method_label_("ArimaFit::loglik_per_obs");
   const auto out_cfg = f64_cfg_(cfg);
-  const Series yv = as_vector_(y, "ArimaFit::loglik_per_obs").to(out_cfg.platform, out_cfg.dtype);
+  const Series yv = as_vector_(y, who_("ArimaFit::loglik_per_obs").c_str()).to(out_cfg.platform, out_cfg.dtype);
   const auto centered = centered_with_mean_(yv, mean);
   const auto pipe = build_pipeline_(centered, diff_order, seasonal_diff_order, seasonal_period);
-  const ExogMatrix x_all = as_exog_(x, yv.numel(), "ArimaFit::loglik_per_obs", out_cfg);
+  const ExogMatrix x_all = as_exog_(x, yv.numel(), who_("ArimaFit::loglik_per_obs").c_str(), out_cfg);
   const ExogMatrix x_trans = exog_tail_(x_all, static_cast<std::int64_t>(pipe.transformed.size()));
   const auto eval = eval_dispatch_(pipe.transformed, to_params_(*this), &x_trans, seasonal_period, variance_floor, exact_likelihood);
 
@@ -1057,9 +1078,10 @@ Series ArimaFit::loglik_per_obs(const Series& y, const Series& x, Config cfg) co
 }
 
 Series ArimaFit::score(const Series& y, Config cfg) const {
-  PLUSS_CHECK(beta.empty(), "subsp::stats::ts::ArimaFit::score: fitted model requires exogenous x");
+  const MethodLabel method_label_("ArimaFit::score");
+  PLUSS_CHECK(beta.empty(), std::string("subsp::stats::ts::") + who_("ArimaFit::score") + ": fitted model requires exogenous x");
   const auto out_cfg = f64_cfg_(cfg);
-  const Series yv = as_vector_(y, "ArimaFit::score").to(out_cfg.platform, out_cfg.dtype);
+  const Series yv = as_vector_(y, who_("ArimaFit::score").c_str()).to(out_cfg.platform, out_cfg.dtype);
   const auto centered = centered_with_mean_(yv, mean);
   const auto pipe = build_pipeline_(centered, diff_order, seasonal_diff_order, seasonal_period);
   const auto g = score_numeric_(pipe.transformed, nullptr, *this, finite_diff_eps);
@@ -1067,20 +1089,22 @@ Series ArimaFit::score(const Series& y, Config cfg) const {
 }
 
 Series ArimaFit::score(const Series& y, const Series& x, Config cfg) const {
+  const MethodLabel method_label_("ArimaFit::score");
   const auto out_cfg = f64_cfg_(cfg);
-  const Series yv = as_vector_(y, "ArimaFit::score").to(out_cfg.platform, out_cfg.dtype);
+  const Series yv = as_vector_(y, who_("ArimaFit::score").c_str()).to(out_cfg.platform, out_cfg.dtype);
   const auto centered = centered_with_mean_(yv, mean);
   const auto pipe = build_pipeline_(centered, diff_order, seasonal_diff_order, seasonal_period);
-  const ExogMatrix x_all = as_exog_(x, yv.numel(), "ArimaFit::score", out_cfg);
+  const ExogMatrix x_all = as_exog_(x, yv.numel(), who_("ArimaFit::score").c_str(), out_cfg);
   const ExogMatrix x_trans = exog_tail_(x_all, static_cast<std::int64_t>(pipe.transformed.size()));
   const auto g = score_numeric_(pipe.transformed, &x_trans, *this, finite_diff_eps);
   return pluss::make_series(g, {static_cast<std::int64_t>(g.size())}, out_cfg);
 }
 
 Series ArimaFit::observed_inf(const Series& y, Config cfg) const {
-  PLUSS_CHECK(beta.empty(), "subsp::stats::ts::ArimaFit::observed_inf: fitted model requires exogenous x");
+  const MethodLabel method_label_("ArimaFit::observed_inf");
+  PLUSS_CHECK(beta.empty(), std::string("subsp::stats::ts::") + who_("ArimaFit::observed_inf") + ": fitted model requires exogenous x");
   const auto out_cfg = f64_cfg_(cfg);
-  const Series yv = as_vector_(y, "ArimaFit::observed_inf").to(out_cfg.platform, out_cfg.dtype);
+  const Series yv = as_vector_(y, who_("ArimaFit::observed_inf").c_str()).to(out_cfg.platform, out_cfg.dtype);
   const auto centered = centered_with_mean_(yv, mean);
   const auto pipe = build_pipeline_(centered, diff_order, seasonal_diff_order, seasonal_period);
   const auto h = observed_inf_numeric_(pipe.transformed, nullptr, *this, finite_diff_eps);
@@ -1089,11 +1113,12 @@ Series ArimaFit::observed_inf(const Series& y, Config cfg) const {
 }
 
 Series ArimaFit::observed_inf(const Series& y, const Series& x, Config cfg) const {
+  const MethodLabel method_label_("ArimaFit::observed_inf");
   const auto out_cfg = f64_cfg_(cfg);
-  const Series yv = as_vector_(y, "ArimaFit::observed_inf").to(out_cfg.platform, out_cfg.dtype);
+  const Series yv = as_vector_(y, who_("ArimaFit::observed_inf").c_str()).to(out_cfg.platform, out_cfg.dtype);
   const auto centered = centered_with_mean_(yv, mean);
   const auto pipe = build_pipeline_(centered, diff_order, seasonal_diff_order, seasonal_period);
-  const ExogMatrix x_all = as_exog_(x, yv.numel(), "ArimaFit::observed_inf", out_cfg);
+  const ExogMatrix x_all = as_exog_(x, yv.numel(), who_("ArimaFit::observed_inf").c_str(), out_cfg);
   const ExogMatrix x_trans = exog_tail_(x_all, static_cast<std::int64_t>(pipe.transformed.size()));
   const auto h = observed_inf_numeric_(pipe.transformed, &x_trans, *this, finite_diff_eps);
   const std::int64_t d = static_cast<std::int64_t>(1 + ar.size() + ma.size() + sar.size() + sma.size() + beta.size());
@@ -1101,10 +1126,11 @@ Series ArimaFit::observed_inf(const Series& y, const Series& x, Config cfg) cons
 }
 
 Series ArimaFit::forecast(std::int64_t horizon, const Series& y, Config cfg) const {
-  PLUSS_CHECK(beta.empty(), "subsp::stats::ts::ArimaFit::forecast: fitted model requires exogenous x_future");
-  PLUSS_CHECK(horizon > 0, "subsp::stats::ts::ArimaFit::forecast: horizon must be > 0");
+  const MethodLabel method_label_("ArimaFit::forecast");
+  PLUSS_CHECK(beta.empty(), std::string("subsp::stats::ts::") + who_("ArimaFit::forecast") + ": fitted model requires exogenous x_future");
+  PLUSS_CHECK(horizon > 0, std::string("subsp::stats::ts::") + who_("ArimaFit::forecast") + ": horizon must be > 0");
   const auto out_cfg = f64_cfg_(cfg);
-  const Series yv = as_vector_(y, "ArimaFit::forecast").to(out_cfg.platform, out_cfg.dtype);
+  const Series yv = as_vector_(y, who_("ArimaFit::forecast").c_str()).to(out_cfg.platform, out_cfg.dtype);
   const auto centered = centered_with_mean_(yv, mean);
   const auto pipe = build_pipeline_(centered, diff_order, seasonal_diff_order, seasonal_period);
   const auto eval = eval_dispatch_(pipe.transformed, to_params_(*this), nullptr, seasonal_period, variance_floor, exact_likelihood);
@@ -1121,9 +1147,9 @@ Series ArimaFit::forecast(std::int64_t horizon, const Series& y, Config cfg) con
 }
 
 ForecastBand ArimaFit::interval(std::int64_t horizon, const Series& y, double level, Config cfg) const {
-  PLUSS_CHECK(horizon > 0, "subsp::stats::ts::ArimaFit::interval: horizon must be > 0");
-  PLUSS_CHECK(level > 0.0 && level < 1.0, "subsp::stats::ts::ArimaFit::interval: level must be between 0 and 1");
-  PLUSS_CHECK(std::isfinite(sigma) && sigma >= 0.0, "subsp::stats::ts::ArimaFit::interval: the fit has no valid sigma");
+  const MethodLabel method_label_("ArimaFit::interval");
+  PLUSS_CHECK(level > 0.0 && level < 1.0, std::string("subsp::stats::ts::") + who_("ArimaFit::interval") + ": level must be between 0 and 1");
+  PLUSS_CHECK(std::isfinite(sigma) && sigma >= 0.0, std::string("subsp::stats::ts::") + who_("ArimaFit::interval") + ": the fit has no valid sigma");
   const auto out_cfg = f64_cfg_(cfg);
   const Series point = forecast(horizon, y, cfg);
 
@@ -1170,14 +1196,15 @@ Series ArimaFit::forecast(std::int64_t horizon,
                           const Series& x_hist,
                           const Series& x_future,
                           Config cfg) const {
-  PLUSS_CHECK(horizon > 0, "subsp::stats::ts::ArimaFit::forecast: horizon must be > 0");
+  const MethodLabel method_label_("ArimaFit::forecast");
+  PLUSS_CHECK(horizon > 0, std::string("subsp::stats::ts::") + who_("ArimaFit::forecast") + ": horizon must be > 0");
   const auto out_cfg = f64_cfg_(cfg);
-  const Series yv = as_vector_(y, "ArimaFit::forecast").to(out_cfg.platform, out_cfg.dtype);
+  const Series yv = as_vector_(y, who_("ArimaFit::forecast").c_str()).to(out_cfg.platform, out_cfg.dtype);
   const auto centered = centered_with_mean_(yv, mean);
   const auto pipe = build_pipeline_(centered, diff_order, seasonal_diff_order, seasonal_period);
-  const ExogMatrix x_all = as_exog_(x_hist, yv.numel(), "ArimaFit::forecast", out_cfg);
+  const ExogMatrix x_all = as_exog_(x_hist, yv.numel(), who_("ArimaFit::forecast").c_str(), out_cfg);
   const ExogMatrix x_trans = exog_tail_(x_all, static_cast<std::int64_t>(pipe.transformed.size()));
-  const ExogMatrix xh = as_exog_(x_future, horizon, "ArimaFit::forecast", out_cfg);
+  const ExogMatrix xh = as_exog_(x_future, horizon, who_("ArimaFit::forecast").c_str(), out_cfg);
   const auto eval = eval_dispatch_(pipe.transformed, to_params_(*this), &x_trans, seasonal_period, variance_floor, exact_likelihood);
 
   const auto transformed_forecast = arma_forecast_transformed_(horizon, pipe.transformed, eval.eps, &xh, *this);
@@ -1191,8 +1218,9 @@ Series ArimaFit::forecast(std::int64_t horizon,
 }
 
 Series ArimaFit::simulate(std::int64_t num_observations, Config cfg, std::uint64_t seed) const {
-  PLUSS_CHECK(beta.empty(), "subsp::stats::ts::ArimaFit::simulate: fitted model requires exogenous x");
-  PLUSS_CHECK(num_observations > 0, "subsp::stats::ts::ArimaFit::simulate: num_observations must be > 0");
+  const MethodLabel method_label_("ArimaFit::simulate");
+  PLUSS_CHECK(beta.empty(), std::string("subsp::stats::ts::") + who_("ArimaFit::simulate") + ": fitted model requires exogenous x");
+  PLUSS_CHECK(num_observations > 0, std::string("subsp::stats::ts::") + who_("ArimaFit::simulate") + ": num_observations must be > 0");
   const auto out_cfg = f64_cfg_(cfg);
   const auto transformed = arma_simulate_transformed_(num_observations, *this, nullptr, out_cfg, seed);
   auto levels = invert_zero_base_(transformed, diff_order, seasonal_diff_order, seasonal_period);
@@ -1201,8 +1229,9 @@ Series ArimaFit::simulate(std::int64_t num_observations, Config cfg, std::uint64
 }
 
 Series ArimaFit::simulate(const Series& x, Config cfg, std::uint64_t seed) const {
+  const MethodLabel method_label_("ArimaFit::simulate");
   const auto out_cfg = f64_cfg_(cfg);
-  const Series xm = as_matrix_(x, "ArimaFit::simulate").to(out_cfg.platform, out_cfg.dtype);
+  const Series xm = as_matrix_(x, who_("ArimaFit::simulate").c_str()).to(out_cfg.platform, out_cfg.dtype);
   const auto sizes = xm.sizes();
   const std::int64_t n = static_cast<std::int64_t>(sizes[0]);
   const auto flat = flat_f64_values_(xm);
@@ -1225,18 +1254,19 @@ ArimaFit Arima::fit_mle(const Series& y, const Series& x, const ArimaOptions& op
   return fit_arima_(y, &x, options, cfg);
 }
 
-Series SarimaFit::infer(const Series& y, Config cfg) const { return core.infer(y, cfg); }
-Series SarimaFit::infer(const Series& y, const Series& x, Config cfg) const { return core.infer(y, x, cfg); }
-double SarimaFit::loglik(const Series& y) const { return core.loglik(y); }
-double SarimaFit::loglik(const Series& y, const Series& x) const { return core.loglik(y, x); }
-Series SarimaFit::loglik_per_obs(const Series& y, Config cfg) const { return core.loglik_per_obs(y, cfg); }
-Series SarimaFit::loglik_per_obs(const Series& y, const Series& x, Config cfg) const { return core.loglik_per_obs(y, x, cfg); }
-Series SarimaFit::score(const Series& y, Config cfg) const { return core.score(y, cfg); }
-Series SarimaFit::score(const Series& y, const Series& x, Config cfg) const { return core.score(y, x, cfg); }
-Series SarimaFit::observed_inf(const Series& y, Config cfg) const { return core.observed_inf(y, cfg); }
-Series SarimaFit::observed_inf(const Series& y, const Series& x, Config cfg) const { return core.observed_inf(y, x, cfg); }
-Series SarimaFit::forecast(std::int64_t horizon, const Series& y, Config cfg) const { return core.forecast(horizon, y, cfg); }
+Series SarimaFit::infer(const Series& y, Config cfg) const { const MethodLabel method_label_("SarimaFit::infer"); return core.infer(y, cfg); }
+Series SarimaFit::infer(const Series& y, const Series& x, Config cfg) const { const MethodLabel method_label_("SarimaFit::infer"); return core.infer(y, x, cfg); }
+double SarimaFit::loglik(const Series& y) const { const MethodLabel method_label_("SarimaFit::loglik"); return core.loglik(y); }
+double SarimaFit::loglik(const Series& y, const Series& x) const { const MethodLabel method_label_("SarimaFit::loglik"); return core.loglik(y, x); }
+Series SarimaFit::loglik_per_obs(const Series& y, Config cfg) const { const MethodLabel method_label_("SarimaFit::loglik_per_obs"); return core.loglik_per_obs(y, cfg); }
+Series SarimaFit::loglik_per_obs(const Series& y, const Series& x, Config cfg) const { const MethodLabel method_label_("SarimaFit::loglik_per_obs"); return core.loglik_per_obs(y, x, cfg); }
+Series SarimaFit::score(const Series& y, Config cfg) const { const MethodLabel method_label_("SarimaFit::score"); return core.score(y, cfg); }
+Series SarimaFit::score(const Series& y, const Series& x, Config cfg) const { const MethodLabel method_label_("SarimaFit::score"); return core.score(y, x, cfg); }
+Series SarimaFit::observed_inf(const Series& y, Config cfg) const { const MethodLabel method_label_("SarimaFit::observed_inf"); return core.observed_inf(y, cfg); }
+Series SarimaFit::observed_inf(const Series& y, const Series& x, Config cfg) const { const MethodLabel method_label_("SarimaFit::observed_inf"); return core.observed_inf(y, x, cfg); }
+Series SarimaFit::forecast(std::int64_t horizon, const Series& y, Config cfg) const { const MethodLabel method_label_("SarimaFit::forecast"); return core.forecast(horizon, y, cfg); }
 ForecastBand SarimaFit::interval(std::int64_t horizon, const Series& y, double level, Config cfg) const {
+  const MethodLabel method_label_("SarimaFit::interval");
   return core.interval(horizon, y, level, cfg);
 }
 Series SarimaFit::forecast(std::int64_t horizon,
@@ -1244,12 +1274,14 @@ Series SarimaFit::forecast(std::int64_t horizon,
                            const Series& x_hist,
                            const Series& x_future,
                            Config cfg) const {
+  const MethodLabel method_label_("SarimaFit::forecast");
   return core.forecast(horizon, y, x_hist, x_future, cfg);
 }
 Series SarimaFit::simulate(std::int64_t num_observations, Config cfg, std::uint64_t seed) const {
+  const MethodLabel method_label_("SarimaFit::simulate");
   return core.simulate(num_observations, cfg, seed);
 }
-Series SarimaFit::simulate(const Series& x, Config cfg, std::uint64_t seed) const { return core.simulate(x, cfg, seed); }
+Series SarimaFit::simulate(const Series& x, Config cfg, std::uint64_t seed) const { const MethodLabel method_label_("SarimaFit::simulate"); return core.simulate(x, cfg, seed); }
 
 SarimaFit Sarima::fit_mle(const Series& y, const SarimaOptions& options, Config cfg) {
   ArimaOptions opt;

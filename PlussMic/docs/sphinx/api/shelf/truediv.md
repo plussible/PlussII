@@ -177,9 +177,9 @@ truediv: Shelf::truediv(double): Shelf is undefined. It has no value: it was dec
     <span class="label">Previous</span>
     <span class="title">transform</span>
   </a>
-  <a class="next-link" href="ts.html">
+  <a class="next-link" href="trunc.html">
     <span class="label">Next</span>
-    <span class="title">ts</span>
+    <span class="title">trunc</span>
   </a>
 </div>
 

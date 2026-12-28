@@ -187,9 +187,9 @@ extract: Shelf: undefined handle. It has no value: it was declared without one, 
   capture groups.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="exp.html">
+  <a class="prev-link" href="expm1.html">
     <span class="label">Previous</span>
-    <span class="title">exp</span>
+    <span class="title">expm1</span>
   </a>
   <a class="next-link" href="ffill.html">
     <span class="label">Next</span>

@@ -473,3 +473,32 @@ TEST_CASE("ts partition default sizes match reference windows", "[ts][partition]
     require_windows(TsPartition::expanding_window(100, 3, o), {{1, 78, 80, 86}, {1, 85, 87, 93}, {1, 92, 94, 100}});
   }
 }
+
+TEST_CASE("a fit method names itself in its errors, not the method it calls", "[ts][arima][errors]") {
+  using pluss::subsp::stats::ts::Arima;
+  using pluss::subsp::stats::ts::Sarima;
+  using pluss::subsp::stats::ts::SarimaOptions;
+  std::vector<double> values;
+  for (int i = 0; i < 80; ++i) values.push_back(std::sin(0.7 * i) + 0.05 * (i % 7));
+  const Series y = pluss::make_series(values, {80}, Config{}.with_dtype(ScalarType::Float64));
+  const auto fit = Arima::fit_mle(y);
+  SarimaOptions options;
+  options.p = 1;
+  options.P = 1;
+  options.s = 4;
+  const auto seasonal = Sarima::fit_mle(y, options);
+  const auto message = [](auto&& call) {
+    try {
+      call();
+    } catch (const pluss::Error& e) {
+      return e.message();
+    }
+    return std::string("no error");
+  };
+  CHECK(message([&] { fit.interval(0, y); }) == "subsp::stats::ts::ArimaFit::interval: horizon must be > 0");
+  CHECK(message([&] { fit.forecast(0, y); }) == "subsp::stats::ts::ArimaFit::forecast: horizon must be > 0");
+  CHECK(message([&] { seasonal.interval(0, y); }) == "subsp::stats::ts::SarimaFit::interval: horizon must be > 0");
+  CHECK(message([&] { seasonal.forecast(0, y); }) == "subsp::stats::ts::SarimaFit::forecast: horizon must be > 0");
+  CHECK(message([&] { seasonal.interval(3, y, 1.0); }) == "subsp::stats::ts::SarimaFit::interval: level must be between 0 and 1");
+  CHECK(message([&] { seasonal.simulate(std::int64_t{0}); }) == "subsp::stats::ts::SarimaFit::simulate: num_observations must be > 0");
+}

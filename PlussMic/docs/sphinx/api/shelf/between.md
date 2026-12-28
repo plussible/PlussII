@@ -385,9 +385,9 @@ between: Shelf: undefined handle. It has no value: it was declared without one, 
   inside a frame workflow.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="astype.html">
+  <a class="prev-link" href="atan.html">
     <span class="label">Previous</span>
-    <span class="title">astype</span>
+    <span class="title">atan</span>
   </a>
   <a class="next-link" href="bfill.html">
     <span class="label">Next</span>

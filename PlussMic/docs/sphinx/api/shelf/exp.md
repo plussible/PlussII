@@ -197,9 +197,9 @@ exp: Shelf: undefined handle. It has no value: it was declared without one, or i
     <span class="label">Previous</span>
     <span class="title">eq</span>
   </a>
-  <a class="next-link" href="extract.html">
+  <a class="next-link" href="expm1.html">
     <span class="label">Next</span>
-    <span class="title">extract</span>
+    <span class="title">expm1</span>
   </a>
 </div>
 

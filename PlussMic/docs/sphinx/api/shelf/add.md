@@ -258,9 +258,9 @@ add: Shelf::add(double): Shelf is undefined. It has no value: it was declared wi
   equivalent of.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="abs.html">
+  <a class="prev-link" href="acos.html">
     <span class="label">Previous</span>
-    <span class="title">abs</span>
+    <span class="title">acos</span>
   </a>
   <a class="next-link" href="align.html">
     <span class="label">Next</span>

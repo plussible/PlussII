@@ -184,13 +184,13 @@ astype: Shelf: undefined handle. It has no value: it was declared without one, o
   frame features at once.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="as_timeline.html">
+  <a class="prev-link" href="asin.html">
     <span class="label">Previous</span>
-    <span class="title">as_timeline</span>
+    <span class="title">asin</span>
   </a>
-  <a class="next-link" href="between.html">
+  <a class="next-link" href="atan.html">
     <span class="label">Next</span>
-    <span class="title">between</span>
+    <span class="title">atan</span>
   </a>
 </div>
 

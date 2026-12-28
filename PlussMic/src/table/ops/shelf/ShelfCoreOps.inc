@@ -1428,6 +1428,38 @@ Shelf Shelf::exp() const {
   return Shelf(s.exp(), validity_mask());
 }
 
+#define PLUSS_SHELF_FLOAT_UNARY(name)                                                          \
+  Shelf Shelf::name() const {                                                                   \
+    PLUSS_CHECK(kind() == ShelfKind::Series, "Shelf::" #name " is only valid for Series payload"); \
+    auto s = as_series();                                                                       \
+    if (s.scalar_type() != pluss::codem::ScalarType::Float16                                    \
+        && s.scalar_type() != pluss::codem::ScalarType::BFloat16                                \
+        && s.scalar_type() != pluss::codem::ScalarType::Float32                                 \
+        && s.scalar_type() != pluss::codem::ScalarType::Float64) {                              \
+      s = s.to(pluss::codem::ScalarType::Float64);                                              \
+    }                                                                                           \
+    return Shelf(s.name(), validity_mask());                                                    \
+  }
+PLUSS_SHELF_FLOAT_UNARY(sqrt)
+PLUSS_SHELF_FLOAT_UNARY(sin)
+PLUSS_SHELF_FLOAT_UNARY(cos)
+PLUSS_SHELF_FLOAT_UNARY(tan)
+PLUSS_SHELF_FLOAT_UNARY(asin)
+PLUSS_SHELF_FLOAT_UNARY(acos)
+PLUSS_SHELF_FLOAT_UNARY(atan)
+PLUSS_SHELF_FLOAT_UNARY(sinh)
+PLUSS_SHELF_FLOAT_UNARY(cosh)
+PLUSS_SHELF_FLOAT_UNARY(tanh)
+PLUSS_SHELF_FLOAT_UNARY(floor)
+PLUSS_SHELF_FLOAT_UNARY(ceil)
+PLUSS_SHELF_FLOAT_UNARY(trunc)
+PLUSS_SHELF_FLOAT_UNARY(sign)
+PLUSS_SHELF_FLOAT_UNARY(log10)
+PLUSS_SHELF_FLOAT_UNARY(log2)
+PLUSS_SHELF_FLOAT_UNARY(log1p)
+PLUSS_SHELF_FLOAT_UNARY(expm1)
+#undef PLUSS_SHELF_FLOAT_UNARY
+
 Shelf& Shelf::fillnull_(double value) {
   PLUSS_CHECK(kind() == ShelfKind::Series, "Shelf::fillnull_(double) is only valid for Series payload");
   *this = fillnull(value);

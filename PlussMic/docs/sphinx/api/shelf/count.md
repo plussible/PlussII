@@ -185,9 +185,9 @@ count: Shelf: undefined handle. It has no value: it was declared without one, or
   reductions.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="corr_with.html">
+  <a class="prev-link" href="cosh.html">
     <span class="label">Previous</span>
-    <span class="title">corr_with</span>
+    <span class="title">cosh</span>
   </a>
   <a class="next-link" href="covar.html">
     <span class="label">Next</span>

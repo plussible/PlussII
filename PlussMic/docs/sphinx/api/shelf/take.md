@@ -211,9 +211,9 @@ take: Shelf: undefined handle. It has no value: it was declared without one, or 
     <span class="label">Previous</span>
     <span class="title">tail</span>
   </a>
-  <a class="next-link" href="titlecase.html">
+  <a class="next-link" href="tan.html">
     <span class="label">Next</span>
-    <span class="title">titlecase</span>
+    <span class="title">tan</span>
   </a>
 </div>
 

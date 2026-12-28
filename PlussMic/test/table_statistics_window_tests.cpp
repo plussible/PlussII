@@ -3,6 +3,7 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
@@ -1697,6 +1698,49 @@ void test_mps_parity() {
 
 // A grouped sum of many small floats keeps its low digits: 4,000,000 rows of 0.1 in one group total 400,000 to the last place
 // a double can hold, where a plain running sum drifts by about a millionth.
+// Element-wise maths on a Shelf: integers are read as Float64, the mask carries through, and each
+// function agrees with the standard library on a few values.
+void test_shelf_elementwise_maths() {
+  const std::vector<double> values{-1.5, 0.25, 2.0};
+  const auto shelf = Shelf(pluss::make_series(values));
+  const auto check = [&](const char* name, const Shelf& result, double (*reference)(double)) {
+    const auto got = result.as_series().host<double>();
+    for (std::size_t i = 0; i < values.size(); ++i) {
+      const double want = reference(values[i]);
+      if (std::isnan(want)) {
+        expect(std::isnan(got[i]), std::string(name) + " should return NaN outside its domain");
+        continue;
+      }
+      near(got[i], want, 1e-12, std::string("Shelf::") + name + " should match the standard library");
+    }
+  };
+  check("sqrt", shelf.sqrt(), [](double x) { return std::sqrt(x); });
+  check("sin", shelf.sin(), [](double x) { return std::sin(x); });
+  check("cos", shelf.cos(), [](double x) { return std::cos(x); });
+  check("tan", shelf.tan(), [](double x) { return std::tan(x); });
+  check("asin", shelf.asin(), [](double x) { return std::asin(x); });
+  check("acos", shelf.acos(), [](double x) { return std::acos(x); });
+  check("atan", shelf.atan(), [](double x) { return std::atan(x); });
+  check("sinh", shelf.sinh(), [](double x) { return std::sinh(x); });
+  check("cosh", shelf.cosh(), [](double x) { return std::cosh(x); });
+  check("tanh", shelf.tanh(), [](double x) { return std::tanh(x); });
+  check("floor", shelf.floor(), [](double x) { return std::floor(x); });
+  check("ceil", shelf.ceil(), [](double x) { return std::ceil(x); });
+  check("trunc", shelf.trunc(), [](double x) { return std::trunc(x); });
+  check("sign", shelf.sign(), [](double x) { return static_cast<double>((x > 0) - (x < 0)); });
+  check("log10", shelf.log10(), [](double x) { return std::log10(x); });
+  check("log2", shelf.log2(), [](double x) { return std::log2(x); });
+  check("log1p", shelf.log1p(), [](double x) { return std::log1p(x); });
+  check("expm1", shelf.expm1(), [](double x) { return std::expm1(x); });
+  const auto with_nan = Shelf(pluss::make_series({std::numeric_limits<double>::quiet_NaN(), -2.0, 0.0, 5.0}));
+  const auto signs = with_nan.sign().as_series().host<double>();
+  expect(std::isnan(signs[0]) && signs[1] == -1.0 && signs[2] == 0.0 && signs[3] == 1.0,
+          "Shelf::sign should keep a NaN as NaN");
+  const auto integers = Shelf(pluss::make_series(std::vector<std::int64_t>{4, 9}));
+  near(integers.sqrt().as_series().host<double>()[1], 3.0, 1e-12,
+       "Shelf::sqrt should read integer columns as Float64");
+}
+
 void test_grouped_sum_is_compensated() {
   const std::int64_t rows = 4000000;
   std::vector<std::string> keys(static_cast<std::size_t>(rows), "a");
@@ -1723,6 +1767,7 @@ int main(int argc, char** argv) {
       {"streamed_csv_schema", test_streamed_csv_schema},
       {"axis_dtype_and_host_exports", test_axis_dtype_and_host_exports},
       {"grouped_sum_is_compensated", test_grouped_sum_is_compensated},
+      {"shelf_elementwise_maths", test_shelf_elementwise_maths},
       {"mps_parity", test_mps_parity},
   };
 

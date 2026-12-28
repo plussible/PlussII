@@ -183,9 +183,9 @@ floordiv: Shelf::floordiv(double): Shelf is undefined. It has no value: it was d
   mechanics.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="filter.html">
+  <a class="prev-link" href="floor.html">
     <span class="label">Previous</span>
-    <span class="title">filter</span>
+    <span class="title">floor</span>
   </a>
   <a class="next-link" href="flow.html">
     <span class="label">Next</span>

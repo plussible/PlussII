@@ -155,9 +155,9 @@ as_timeline: Shelf: undefined handle. It has no value: it was declared without o
     <span class="label">Previous</span>
     <span class="title">as_series</span>
   </a>
-  <a class="next-link" href="astype.html">
+  <a class="next-link" href="asin.html">
     <span class="label">Next</span>
-    <span class="title">astype</span>
+    <span class="title">asin</span>
   </a>
 </div>
 

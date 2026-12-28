@@ -201,9 +201,9 @@ log: Shelf: undefined handle. It has no value: it was declared without one, or i
     <span class="label">Previous</span>
     <span class="title">length</span>
   </a>
-  <a class="next-link" href="lor.html">
+  <a class="next-link" href="log10.html">
     <span class="label">Next</span>
-    <span class="title">lor</span>
+    <span class="title">log10</span>
   </a>
 </div>
 

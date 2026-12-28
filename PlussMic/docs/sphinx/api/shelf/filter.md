@@ -253,9 +253,9 @@ filter: Shelf: undefined handle. It has no value: it was declared without one, o
     <span class="label">Previous</span>
     <span class="title">fillposinf</span>
   </a>
-  <a class="next-link" href="floordiv.html">
+  <a class="next-link" href="floor.html">
     <span class="label">Next</span>
-    <span class="title">floordiv</span>
+    <span class="title">floor</span>
   </a>
 </div>
 

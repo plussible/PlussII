@@ -147,9 +147,9 @@ titlecase: Shelf: undefined handle. It has no value: it was declared without one
   `titlecase()` result.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="take.html">
+  <a class="prev-link" href="tanh.html">
     <span class="label">Previous</span>
-    <span class="title">take</span>
+    <span class="title">tanh</span>
   </a>
   <a class="next-link" href="tl.html">
     <span class="label">Next</span>

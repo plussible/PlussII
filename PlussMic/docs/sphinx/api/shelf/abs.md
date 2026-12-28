@@ -162,9 +162,9 @@ abs: Shelf: undefined handle. It has no value: it was declared without one, or i
 - [`Shelf::pow`](pow.md): more general elementwise numeric transform.
 
 <div class="pluss-inline-prev-next">
-  <a class="next-link" href="add.html">
+  <a class="next-link" href="acos.html">
     <span class="label">Next</span>
-    <span class="title">add</span>
+    <span class="title">acos</span>
   </a>
 </div>
 

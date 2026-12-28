@@ -146,9 +146,9 @@ starts: Shelf: undefined handle. It has no value: it was declared without one, o
   more flexible than a literal prefix.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="split.html">
+  <a class="prev-link" href="sqrt.html">
     <span class="label">Previous</span>
-    <span class="title">split</span>
+    <span class="title">sqrt</span>
   </a>
   <a class="next-link" href="std.html">
     <span class="label">Next</span>

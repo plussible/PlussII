@@ -300,9 +300,9 @@ cast: Shelf: undefined handle. It has no value: it was declared without one, or 
     <span class="label">Previous</span>
     <span class="title">casefold</span>
   </a>
-  <a class="next-link" href="chars.html">
+  <a class="next-link" href="ceil.html">
     <span class="label">Next</span>
-    <span class="title">chars</span>
+    <span class="title">ceil</span>
   </a>
 </div>
 

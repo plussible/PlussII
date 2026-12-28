@@ -220,9 +220,9 @@ corr_with: Shelf: undefined handle. It has no value: it was declared without one
     <span class="label">Previous</span>
     <span class="title">corr</span>
   </a>
-  <a class="next-link" href="count.html">
+  <a class="next-link" href="cos.html">
     <span class="label">Next</span>
-    <span class="title">count</span>
+    <span class="title">cos</span>
   </a>
 </div>
 

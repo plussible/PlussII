@@ -147,9 +147,9 @@ lor: Shelf::lor(Shelf): operand is undefined. It has no value: it was declared w
   mechanics.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="log.html">
+  <a class="prev-link" href="log2.html">
     <span class="label">Previous</span>
-    <span class="title">log</span>
+    <span class="title">log2</span>
   </a>
   <a class="next-link" href="lower.html">
     <span class="label">Next</span>

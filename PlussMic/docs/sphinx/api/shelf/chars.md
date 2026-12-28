@@ -294,9 +294,9 @@ chars: Shelf: undefined handle. It has no value: it was declared without one, or
   ways to break a cell into pieces, instead of position-based.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="cast.html">
+  <a class="prev-link" href="ceil.html">
     <span class="label">Previous</span>
-    <span class="title">cast</span>
+    <span class="title">ceil</span>
   </a>
   <a class="next-link" href="clip.html">
     <span class="label">Next</span>

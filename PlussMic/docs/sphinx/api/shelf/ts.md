@@ -165,9 +165,9 @@ ts: TimeSeriesAccessor::lag: source Shelf is undefined. It has no value: it was 
   primitives that some of this accessor's fixed-width methods are built on top of.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="truediv.html">
+  <a class="prev-link" href="trunc.html">
     <span class="label">Previous</span>
-    <span class="title">truediv</span>
+    <span class="title">trunc</span>
   </a>
   <a class="next-link" href="unname.html">
     <span class="label">Next</span>

@@ -7248,6 +7248,10 @@ Series invoke_any(std::string_view op, const Series& self, const Args& args) {
       Series pos = ops_internal::gt(self, scalar_like(self, 0.0)).to(work_dt);
       Series neg = ops_internal::lt(self, scalar_like(self, 0.0)).to(work_dt);
       Series out = ops_internal::sub(pos, neg);
+      // Neither comparison holds for a NaN, so the difference above reads 0; a NaN has no sign and stays a NaN.
+      if (is_floating_dtype(self.scalar_type())) {
+        out = ops_internal::where(ops_internal::isnan(self), self.to(work_dt), out);
+      }
       return (out.scalar_type() == self.scalar_type()) ? out : out.to(self.scalar_type());
     }
 

@@ -335,9 +335,9 @@ split: Shelf: undefined handle. It has no value: it was declared without one, or
     <span class="label">Previous</span>
     <span class="title">sort</span>
   </a>
-  <a class="next-link" href="starts.html">
+  <a class="next-link" href="sqrt.html">
     <span class="label">Next</span>
-    <span class="title">starts</span>
+    <span class="title">sqrt</span>
   </a>
 </div>
 

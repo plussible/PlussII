@@ -130,9 +130,9 @@ size: Shelf: undefined handle. It has no value: it was declared without one, or 
 - [`Shelf::count`](count.md): the non-null element count.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="shuffle.html">
+  <a class="prev-link" href="sinh.html">
     <span class="label">Previous</span>
-    <span class="title">shuffle</span>
+    <span class="title">sinh</span>
   </a>
   <a class="next-link" href="skew.html">
     <span class="label">Next</span>
