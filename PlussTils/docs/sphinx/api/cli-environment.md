@@ -19,6 +19,7 @@ pluss help environment
 | `PLUSS_CACHE_DIR` | where builds, documentation and kept failures are stored; by default the system's cache folder for the user | a disk with room, or a clean slate |
 | `PLUSS_DEPS` | a folder of third-party libraries, used instead of the project's `[pack]` | libraries you built yourself |
 | `CMAKE_PREFIX_PATH` | where libraries installed elsewhere are, such as an environment's folder | libraries found by `pkg-config` or by name |
+| `PLUSS_PREFIX` | one folder where libraries are installed: a name in `deps` that is no target and has no `[dependency]` table is discovered there, when `plussmap.toml` has no `prefix` under `[project]` (the file's own `prefix` wins) | the folder is the machine's, and the file should not name it |
 | `PKG_CONFIG_PATH` | folders of `.pc` files, searched besides each library's own `lib/pkgconfig` | a library whose `.pc` file is kept elsewhere |
 | `CC`, `CFLAGS` | the C compiler and extra flags, for the C sources of a project (`CXX` and `CXXFLAGS` are for C++) | a project that has C files |
 | `XDG_CACHE_HOME` | on Linux, where the cache goes when `PLUSS_CACHE_DIR` is not set (then `~/.cache/pluss`) | a disk with room |

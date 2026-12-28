@@ -721,6 +721,10 @@ class ProjectReader {
 
   // [project] prefix: a name in `deps` that is no target and no dependency is a library installed in that folder.
   void default_prefix(Project& project) const {
+    if (project.prefix.empty()) {  // the file names no folder: PLUSS_PREFIX does
+      const char* named = std::getenv("PLUSS_PREFIX");
+      if (named != nullptr) project.prefix = named;
+    }
     if (project.prefix.empty() || part_) return;
     std::set<std::string> known{"pluss", "cuda", "cudnn"};
     for (const auto& target : project.targets) known.insert(target.name);

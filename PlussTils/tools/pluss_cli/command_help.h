@@ -815,6 +815,7 @@ BUILDING
                              %LOCALAPPDATA%\pluss\cache on Windows)
   PLUSS_DEPS                 a folder of third-party libraries to use instead of the project's [pack]
   CMAKE_PREFIX_PATH          where libraries installed elsewhere are, such as a conda environment
+  PLUSS_PREFIX               one folder where libraries are installed, used when plussmap.toml has no [project] prefix
   PKG_CONFIG_PATH            folders of .pc files, searched besides each library's own lib/pkgconfig
   PLUSS_USE_CMAKE=1          build programs with CMake
   PLUSS_CMAKE_ARGS           extra arguments for the CMake configure step (also selects CMake)
