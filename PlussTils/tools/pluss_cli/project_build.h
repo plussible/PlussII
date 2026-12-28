@@ -23,6 +23,13 @@
 namespace pluss_cli::project {
 
 namespace finder = pluss_cli::finder;
+
+// What the build prints while steps run goes out one whole line at a time, under one lock: a step line and the echo of a
+// command from another thread must not cut each other in two.
+inline std::mutex& output_lock() {
+  static std::mutex lock;
+  return lock;
+}
 using native::digest;
 using native::Records;
 using native::text_of;
@@ -148,11 +155,19 @@ class Scheduler {
         if (did) {
           ++outcome.ran;
           steps[i].seconds = took;
-          if (!quiet) std::cerr << "[" << std::setw(3) << (finished + 1) << "/" << n << "] " << steps[i].label << "\n";
+          if (!quiet) {
+            std::ostringstream line;
+            line << "[" << std::setw(3) << (finished + 1) << "/" << n << "] " << steps[i].label << "\n";
+            const std::lock_guard<std::mutex> printing(output_lock());
+            std::cerr << line.str();
+          }
         } else if (ok) {
           ++outcome.current;
         }
-        if (!output.empty()) std::cerr << output << (output.back() == '\n' ? "" : "\n");
+        if (!output.empty()) {
+          const std::lock_guard<std::mutex> printing(output_lock());
+          std::cerr << output << (output.back() == '\n' ? "" : "\n");
+        }
         if (!ok && !advised) {
           if (const std::string advice = native::toolchain_advice(output); !advice.empty()) {
             std::cerr << "pluss: " << advice << "\n";
@@ -1095,10 +1110,11 @@ class Planner {
   }
 
   void say(const std::vector<std::string>& command) {
-    const std::lock_guard<std::mutex> lock(printing_);
-    std::cerr << " ";
-    for (const auto& word : command) std::cerr << " " << word;
-    std::cerr << "\n";
+    std::string line = " ";
+    for (const auto& word : command) line += " " + word;
+    line += "\n";
+    const std::lock_guard<std::mutex> lock(output_lock());
+    std::cerr << line;
   }
 
   // A step that makes one file from others: run again when the command or any input's own record changed.
@@ -1296,7 +1312,6 @@ class Planner {
   std::optional<native::Sdk> sdk_;
   std::optional<toolkit::Cuda> cuda_;
   std::string cuda_version_;
-  std::mutex printing_;
 };
 
 // Builds the targets wanted. Returns their artifacts, or nothing when a step failed (already reported).

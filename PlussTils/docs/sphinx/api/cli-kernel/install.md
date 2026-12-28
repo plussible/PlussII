@@ -4,6 +4,8 @@
 
 Registers a C++ notebook kernel that runs PlussII, so a notebook can use it like any other language.
 
+To put the libraries of a project where other projects find them, see [`pluss install`](../cli-install.md).
+
 ```text
 pluss kernel install [name] [--pin] [--clang-repl path] [--sysroot path] [--extra-flags flags] [--yes]
 ```

@@ -21,6 +21,7 @@
 #define PLUSS_BUILD_REVISION ""
 #endif
 #include "native_build.h"
+#include "install_command.h"
 #include "package_command.h"
 #include "package_finder.h"
 #include "project_build.h"
@@ -1382,7 +1383,7 @@ std::optional<fs::path> project_file_for(const std::vector<std::string>& args, b
       return laid_out(folder) ? std::optional<fs::path>(folder / "plussmap.toml") : std::nullopt;
     }
     if (args[i] == "--target" || args[i] == "--build-dir" || args[i] == "--jobs" || args[i] == "--profile" || args[i] == "--with" ||
-        args[i] == "--without" || args[i] == "--out" || args[i] == "--suffix") {  // a value is not the project folder
+        args[i] == "--without" || args[i] == "--out" || args[i] == "--suffix" || args[i] == "--prefix") {  // a value is not the project folder
       const bool several = args[i] == "--target";  // --target takes every name that follows it
       ++i;
       while (several && i + 1 < args.size() && args[i + 1] != "--" && args[i + 1].rfind("-", 0) != 0) ++i;
@@ -1423,11 +1424,12 @@ unsigned project_jobs() {
 
 int command_native_project(const fs::path& prefix, const fs::path& file, const std::vector<std::string>& args, const std::string& command) {
   namespace project = pluss_cli::project;
-  const bool run = command == "run", test = command == "test", packaging = command == "package";
+  const bool run = command == "run", test = command == "test", packaging = command == "package", installing = command == "install";
   pluss_cli::package::Request request;
   if (const char* channel = std::getenv("PLUSS_RELEASE_CHANNEL")) request.channel = channel;
   std::vector<std::string> wanted, filters, program_args;
-  std::string profile = packaging ? "release" : "relwithdebinfo";  // a download carries no debug information
+  fs::path install_to;  // pluss install --prefix
+  std::string profile = packaging || installing ? "release" : "relwithdebinfo";  // a download carries no debug information
   std::optional<fs::path> build;
   project::BuildOptions options;
   std::map<std::string, bool> chosen;  // --with and --without
@@ -1445,13 +1447,14 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     if (arg == "--") { after_separator = true; continue; }
     const bool takes_value = arg == "--target" || arg == "--profile" || arg == "--build-dir" || arg == "--jobs" ||
                              arg == "--with" || arg == "--without" || arg == "--platform" || (test && (arg == "--timeout" || arg == "--test-jobs")) ||
-                             (packaging && (arg == "--out" || arg == "--suffix"));
+                             (packaging && (arg == "--out" || arg == "--suffix")) || (installing && arg == "--prefix");
     // --project is how pluss run file.cpp names the project whose libraries the file uses; `file` is that project's.
     if (arg == "--project" && i + 1 < args.size()) { ++i; continue; }
     if (run && is_source(arg)) { scratch.push_back(fs::absolute(arg).lexically_normal().generic_string()); continue; }
     if (takes_value && i + 1 >= args.size()) { std::cerr << "pluss " << command << ": " << arg << " needs a value\n"; return 2; }
     if (packaging && arg == "--out") request.out = fs::absolute(args[++i]);
     else if (packaging && arg == "--suffix") request.suffix = args[++i];
+    else if (installing && arg == "--prefix") install_to = fs::absolute(args[++i]).lexically_normal();
     else if (arg == "--target") {  // every name that follows, written as a target or as its file
       do { wanted.push_back(target_name(args[++i])); } while (i + 1 < args.size() && args[i + 1] != "--" && args[i + 1].rfind("-", 0) != 0);
     }
@@ -1493,7 +1496,7 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     }
     else if (arg.rfind("-", 0) != 0 && fs::is_directory(arg, ec) && fs::weakly_canonical(fs::path(arg)) == file.parent_path()) continue;
     else if (arg.rfind("-", 0) != 0 && test) filters.push_back(arg);
-    else if (arg.rfind("-", 0) != 0 && command == "build") wanted.push_back(target_name(arg));
+    else if (arg.rfind("-", 0) != 0 && (command == "build" || installing)) wanted.push_back(target_name(arg));
     else { std::cerr << "pluss " << command << ": unexpected argument '" << arg << "' (put program arguments after --)\n"; return 2; }
   }
   if (file.filename() == "pluss.toml") {
@@ -1696,6 +1699,21 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
       wanted = loaded.package->targets;
       if (request.out.empty()) request.out = loaded.root / "dist";
     }
+    if (installing) {
+      if (install_to.empty()) { std::cerr << "pluss install: --prefix names the folder to install into (to set up a notebook kernel, run pluss kernel install; to set up PlussII itself, pluss setup)\n"; return 2; }
+      if (wanted.empty()) {
+        for (const auto& target : loaded.targets) {
+          if ((target.type == "static" || target.type == "shared") && target.by_default) wanted.push_back(target.name);
+        }
+      }
+      try {
+        (void)pluss_cli::install::with_what_they_use(loaded, wanted);  // a name that is no library is refused before anything is built
+      } catch (const project::Mistake& mistake) {
+        std::cerr << "pluss install: " << mistake.what << "\n";
+        return 2;
+      }
+      if (wanted.empty()) { std::cerr << "pluss install: this project has no library (a target of type \"static\" or \"shared\")\n"; return 2; }
+    }
     if (test) {
       const auto unlisted = project::ProjectReader::unlisted_tests(loaded);
       for (std::size_t i = 0; i < unlisted.size() && i < 10; ++i) {
@@ -1712,6 +1730,15 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     const auto artifacts = project::build_project(loaded, options, wanted);
     if (!artifacts) return 1;
     if (command == "build") return 0;
+    if (installing) {
+      try {
+        pluss_cli::install::make(loaded, options, *artifacts, wanted, install_to, loaded.package ? loaded.package->version : std::string("0.0.0"), std::cerr);
+      } catch (const project::Mistake& mistake) {
+        std::cerr << "pluss install: " << mistake.what << "\n";
+        return 1;
+      }
+      return 0;
+    }
     if (packaging) {
       std::cout << pluss_cli::package::make(loaded, options, *artifacts, request).string() << "\n";
       return 0;
@@ -3260,10 +3287,10 @@ int main(int argc, char** argv) {
     if (code != 0 && !g_failure_kept) keep_failure("run", args, "", code, "", false);
     return code;
   }
-  if (command == "package") {
+  if (command == "package" || command == "install") {
     const fs::path prefix = sdk_prefix();
     if (const auto file = project_file_for(args, true)) return command_native_project(prefix, *file, args, command);
-    std::cerr << "pluss package: there is no plussmap.toml here or above\n";
+    std::cerr << "pluss " << command << ": there is no plussmap.toml here or above\n";
     return 2;
   }
   if (command == "build" || command == "test") {

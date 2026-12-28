@@ -749,6 +749,33 @@ write(short, "app/main.cpp", '#include "event.pb.h"\nint main() { return wired()
 e = dict(ENV, PROTOC=str(fake[0]) if fake else "protoc")
 r = subprocess.run([PLUSS, "run"], cwd=short, env=e, capture_output=True, text=True, timeout=600)
 check("a target with proto is built from what protoc writes", r.returncode == 0, r)
+# pluss install: a library goes where other projects find it, and a project that names the folder builds against it
+inst = found / "install"
+write(inst / "lib_a", "plussmap.toml", '[project]\nname = "geo"\n[target.base]\ntype = "static"\nsources = ["src/base.cpp"]\npublic-include = ["include"]\n[target.geo]\ntype = "static"\nsources = ["src/geo.cpp"]\ndeps = ["base"]\npublic-include = ["include"]\npublic-define = ["GEO_ON=1"]\n[target.demo]\nsources = ["src/demo.cpp"]\ndeps = ["geo"]\n')
+write(inst / "lib_a", "include/base/base.h", "#pragma once\nint twice(int);\n")
+write(inst / "lib_a", "include/geo/geo.h", "#pragma once\nint square(int);\n")
+write(inst / "lib_a", "src/base.cpp", "#include <base/base.h>\nint twice(int x) { return 2 * x; }\n")
+write(inst / "lib_a", "src/geo.cpp", "#include <geo/geo.h>\n#include <base/base.h>\nint square(int x) { return twice(x * x) / 2; }\n")
+write(inst / "lib_a", "src/demo.cpp", "int main() {}\n")
+put = inst / "deps"
+r = run("install", cwd=inst / "lib_a")
+check("install without --prefix says what it needs", r.returncode == 2 and "--prefix" in r.stderr, r)
+r = run("install", "--prefix", str(put), "demo", cwd=inst / "lib_a")
+check("install refuses a program", r.returncode != 0 and "not a library" in r.stderr, r)
+r = run("install", "--prefix", str(put), cwd=inst / "lib_a")
+check("install puts the libraries, their headers and records under the prefix",
+      r.returncode == 0 and all((put / name).is_file() for name in ["include/geo/geo.h", "include/base/base.h", "lib/pkgconfig/geo.pc", "lib/pkgconfig/base.pc",
+                                                                      "lib/cmake/geo/geoConfig.cmake", "lib/cmake/base/baseConfig.cmake"]), r)
+pc = (put / "lib/pkgconfig/geo.pc").read_text() if (put / "lib/pkgconfig/geo.pc").is_file() else ""
+check("the record of a library names the library it uses and its defines", "Requires: base" in pc and "-DGEO_ON=1" in pc, pc)
+write(inst / "user", "plussmap.toml", '[project]\nname = "user"\n[dependency.geo]\nprefix = "../deps"\n[dependency.base]\nprefix = "../deps"\n[executables]\nfolder = "src"\nmain = ["geo"]\n')
+write(inst / "user", "src/main.cpp", '#include <geo/geo.h>\n#include <iostream>\nint main() { std::cout << square(7) << " " << GEO_ON << "\\n"; }\n')
+r = run("run", "--target", "main", cwd=inst / "user")
+check("a project that names the folder builds against what was installed", r.returncode == 0 and r.stdout.split()[-2:] == ["49", "1"], r)
+write(inst / "user_shared", "plussmap.toml", '[project]\nname = "user"\nprefix = "../deps"\n[executables]\nfolder = "src"\nmain = ["geo"]\n')
+write(inst / "user_shared", "src/main.cpp", '#include <geo/geo.h>\n#include <iostream>\nint main() { std::cout << square(5) << "\\n"; }\n')
+r = run("run", "--target", "main", cwd=inst / "user_shared")
+check("one project-wide prefix finds the installed libraries too", r.returncode == 0 and r.stdout.split()[-1:] == ["25"], r)
 # an option that switches a whole target on, and a package whose target is empty
 opt = found / "opt"
 write(opt, "plussmap.toml", '[project]\nname = "opt"\n[option.extra]\ndefault = []\n[target.main]\nsources = ["main.cpp"]\n[target.extra_tool]\nsources = ["extra.cpp"]\ndefault = false\n[target.extra_tool.extra]\ndefault = true\n')

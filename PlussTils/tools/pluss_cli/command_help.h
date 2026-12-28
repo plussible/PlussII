@@ -191,6 +191,40 @@ EXAMPLE
 
   pluss package --out ../releases --suffix preview
 )"},
+    {"install",
+     "  pluss install --prefix folder [name ...]           put the project's libraries and headers in a folder others can use\n",
+     R"(pluss install - put the libraries of a project where other projects find them
+
+USAGE
+  pluss install --prefix folder [name ...] [options]
+
+  Builds the libraries named (every static or shared library of the project when none is named, with the
+  libraries they use), and writes under the folder:
+    include/                      the headers of each library's public-include folders
+    lib/                          the library files
+    lib/pkgconfig/<name>.pc       for pkg-config and for a pluss project that names the folder
+    lib/cmake/<name>/<name>Config.cmake
+                                  for CMake's find_package; it makes the imported target <name>::<name>
+
+  A pluss project then writes prefix = "folder" in [dependency.<name>] or under [project], and a CMake project
+  runs find_package(<name>) with the folder in CMAKE_PREFIX_PATH.
+
+  This is not the notebook kernel: to register one, see pluss kernel install.
+
+OPTIONS
+  --prefix folder       where to install (required; created when it is not there)
+  --with name, --without name, --profile name, --platform name, --jobs N, --build-dir path, --clean, --verbose,
+  -k, --project folder
+                        as for pluss build. The default profile is release.
+  name ...              the libraries to install; programs and tests are refused
+
+EXIT CODE
+  0 installed; 1 the build or the install failed; 2 no --prefix, no library, or the command line is wrong.
+
+EXAMPLE
+  pluss install --prefix ~/deps
+  pluss install --prefix ~/deps geometry
+)"},
     {"test",
      "  pluss test [name ...]                             build and run the project's tests, several at once\n",
      R"(pluss test - build the project's tests and run them, several at once
