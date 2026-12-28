@@ -161,6 +161,100 @@ passed  price_test
 ```
 <!-- /run -->
 
+## Shorter ways to write the same map
+
+A project with many libraries repeats the same three lines for each: `type`, `sources` and `deps`. Three tables write them as
+one line each. They sit beside `[target.name]` and `[programs.name]`; use whichever reads best, and mix them in one file.
+
+| Table | What each name in it is | Its source is |
+|---|---|---|
+| `[libraries]` | a static library | `<folder>/<name>.cpp` |
+| `[executables]` | a program | `<folder>/<name>.cpp` |
+| `[tests]` | a test | `<folder>/<name>.cpp` |
+
+In each, `name = ["a", "b"]` lists what the name depends on, and `[]` means nothing. Two words are not names: `folder` (the
+folder the sources are in; `src`, `app` and `tests` if you leave it out) and `extension` (`.cpp` unless you say another).
+A name that needs more than that, such as extra sources or defines, is written as a `[target.name]` table.
+
+<!-- file: c5_compact/plussmap.toml -->
+`plussmap.toml`:
+
+```toml
+[project]
+name = "compact"
+
+# One line for each library: its name, and what it depends on. Its source is src/<name>.cpp.
+[libraries]
+folder = "src"
+geometry = []
+report = ["geometry"]
+
+[executables]
+folder = "app"
+areas = ["report"]
+
+[tests]
+folder = "tests"
+geometry_test = ["geometry"]
+
+# A program that is built only when the option is on: pluss build --with extras
+[target.extras]
+sources = ["extras/extras.cpp"]
+option = "extras"
+```
+<!-- /file -->
+
+The six lines under `[libraries]`, `[executables]` and `[tests]` make two libraries, a program and a test.
+
+<!-- run: c5_compact | pluss run --target areas -->
+```bash
+pluss run --target areas
+```
+
+```text
+squares up to 4 add up to 30
+```
+<!-- /run -->
+
+<!-- run: c5_compact | pluss test -->
+```bash
+pluss test
+```
+
+```text
+passed  geometry_test
+1 of 1 tests passed
+```
+<!-- /run -->
+
+### A target that an option builds
+
+`option = "extras"` in a target leaves it out of a plain build and builds it when the option is on. The option needs no
+`[option.extras]` table of its own: it is off unless you turn it on with `--with extras`.
+
+<!-- run: c5_compact | pluss build 2>&1 | grep -c "link extras" || true -->
+```bash
+pluss build 2>&1 | grep -c "link extras" || true
+```
+
+```text
+0
+```
+<!-- /run -->
+
+<!-- run: c5_compact | pluss build --with extras 2>&1 | grep -c "link extras" -->
+```bash
+pluss build --with extras 2>&1 | grep -c "link extras"
+```
+
+```text
+1
+```
+<!-- /run -->
+
+The first command builds no `extras` program and prints `0`; the second builds it. Naming a target, as in
+`pluss run --target extras`, builds it whatever the option says, as it does for a target marked `default = false`.
+
 ## Public and private settings
 
 `include`, `define`, `flags` and `link` apply to the target they are written in. Their `public-` forms

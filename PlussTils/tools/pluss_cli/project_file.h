@@ -258,6 +258,8 @@ struct Target {
   long long timeout = 0;
   bool expect_fail = false;
   bool serial = false;  // run by itself, not beside other tests
+  std::vector<std::string> proto;  // .proto files: the target is built with the C++ that protoc writes for them
+  std::string option;              // a target an option switches on: built only when that option is on
   int line = 0;
 };
 
@@ -322,6 +324,7 @@ struct Project {
   std::optional<Package> package;
   fs::path root, file;
   std::string name, standard = "c++20";
+  std::string prefix;                    // [project] prefix: where a dependency no other key places is installed
   std::string compiler;                  // [project] compiler: the C++ compiler to build with (CXX and --compiler come first)
   std::vector<std::string> includes;     // [project] include: folders (or patterns of folders) that hold a plussmap.toml of their own
   std::vector<std::string> unlisted_ok;  // [project] unlisted-ok: files that no target builds on purpose (patterns), left out of --unlisted
@@ -404,16 +407,17 @@ class ProjectReader {
     Project project;
     project.file = file;
     project.root = file.parent_path();
-    reader.only(root, {"project", "all", "option", "check", "platform", "target", "programs", "dependency", "generate", "profile", "pack", "package"}, "the file");
+    reader.only(root, {"project", "all", "option", "check", "platform", "target", "programs", "dependency", "generate", "profile", "pack", "package", "libraries", "executables", "tests"}, "the file");
     reader.options_of(root, chosen, project);
     std::vector<std::string> everywhere;  // [project] deps: what every target depends on
     if (const Value* head = root.get("project")) {
-      reader.only(*head, {"name", "standard", "deps", "requires", "unlisted-ok", "include", "compiler"}, "[project]");
+      reader.only(*head, {"name", "standard", "deps", "requires", "unlisted-ok", "include", "compiler", "prefix"}, "[project]");
       reader.list_into(*head, "include", project.includes);
       reader.list_into(*head, "deps", everywhere);
       reader.list_into(*head, "unlisted-ok", project.unlisted_ok);
       project.name = reader.string_of(*head, "name", "");
       project.compiler = reader.string_of(*head, "compiler", "");
+      project.prefix = reader.string_of(*head, "prefix", "");
       project.standard = reader.standard_of(*head, project.standard);
     }
     if (project.name.empty()) project.name = project.root.filename().string();
@@ -429,10 +433,16 @@ class ProjectReader {
       reader.only(table, reader.setting_keys({}), "[profile." + name + "]");
       reader.settings_of(table, project.profiles[name], "[profile." + name + "]");
     });
+    reader.compact_targets(root, "libraries", "static", "src", project);
+    reader.compact_targets(root, "executables", "executable", "app", project);
+    reader.compact_targets(root, "tests", "test", "tests", project);
+    reader.proto_targets(project);
+    reader.option_targets(project, chosen);
     if (const Value* pack = root.get("pack")) project.pack = reader.pack_of(*pack);
     if (const Value* package = root.get("package")) project.package = reader.package_of(*package, project);
     // A file that names no target takes them from the folders, as a folder with no file at all does.
-    if (project.targets.empty() && project.includes.empty() && root.get("target") == nullptr && root.get("programs") == nullptr &&
+    if (project.targets.empty() && project.includes.empty() && root.get("target") == nullptr && root.get("programs") == nullptr && root.get("libraries") == nullptr &&
+        root.get("executables") == nullptr && root.get("tests") == nullptr &&
         (pluss_cli::layout::has_sources(project.root / "src") || pluss_cli::layout::has_sources(project.root / "lib"))) {
       const Value found = TomlReader(pluss_cli::layout::describe(project.root, project.name), reader.name_).read();
       reader.each(found, "target", [&](const std::string& name, const Value& table) { project.targets.push_back(reader.target_of(name, table)); });
@@ -458,6 +468,7 @@ class ProjectReader {
         if (dep != target.name && std::find(target.deps.begin(), target.deps.end(), dep) == target.deps.end()) target.deps.push_back(dep);
       }
     }
+    reader.default_prefix(project);
     reader.include_files(project, chosen, depth);
     reader.import_sources(project, depth);
     reader.check(project);
@@ -601,6 +612,15 @@ class ProjectReader {
       const auto said = chosen.find(name);
       project.options[name] = said != chosen.end() ? said->second : probe_of(table, name, where);
     });
+    if (const Value* targets = root.get("target")) {  // an option a target names is an option, off unless it is said to be on
+      for (const auto& [name, table] : targets->entries) {
+        const Value* named = table->kind == Value::Kind::table ? table->get("option") : nullptr;
+        if (named != nullptr && named->kind == Value::Kind::string && project.options.count(named->text) == 0) {
+          const auto said = chosen.find(named->text);
+          project.options[named->text] = said != chosen.end() && said->second;
+        }
+      }
+    }
     for (const auto& [option, value] : chosen) {
       if (project.options.count(option) == 0) throw Mistake{name_ + ": there is no [option." + option + "] to turn " + (value ? "on" : "off")};
     }
@@ -626,6 +646,99 @@ class ProjectReader {
     for (const auto& folder : include) check.flags.push_back("-I" + (root_ / folder).lexically_normal().string());
     if (!check.link.empty() && check.code.find("main") == std::string::npos) check.code += "int main() {}\n";
     return machine_->probe && machine_->probe(check);
+  }
+
+  // [libraries], [executables] and [tests]: a target for each name, its source the file of that name in `folder`, its dependencies
+  // the list written after it. `folder` and `extension` are the only words that are not names.
+  void compact_targets(const Value& root, const std::string& group, const std::string& type, const std::string& fallback, Project& project) const {
+    const Value* table = root.get(group);
+    if (table == nullptr) return;
+    if (table->kind != Value::Kind::table) fail(*table, "[" + group + "] is a table: name = [\"dependencies\"]");
+    std::string folder = fallback, extension = ".cpp";
+    for (const auto& [key, value] : table->entries) {
+      if (key == "folder" || key == "extension") {
+        if (value->kind != Value::Kind::string) fail(*value, "[" + group + "] '" + key + "' is a string");
+        (key == "folder" ? folder : extension) = value->text;
+      }
+    }
+    for (const auto& [key, value] : table->entries) {
+      if (key == "folder" || key == "extension") continue;
+      if (value->kind != Value::Kind::array) fail(*value, "[" + group + "] " + key + " is a list of what it depends on, as in " + key + " = [\"core\"]");
+      Target target;
+      target.name = key;
+      target.type = type;
+      target.line = value->line;
+      for (const auto& item : value->items) {
+        if (item.kind != Value::Kind::string) fail(item, "[" + group + "] " + key + ": a dependency is a string");
+        target.deps.push_back(item.text);
+      }
+      target.sources.push_back((folder.empty() ? "" : folder + "/") + key + extension);
+      project.targets.push_back(std::move(target));
+    }
+  }
+
+  // A target with `proto` is built with the C++ protoc writes for those files: a generator makes it, and the target compiles it.
+  void proto_targets(Project& project) const {
+    for (Target& target : project.targets) {
+      if (target.proto.empty()) continue;
+      Generator generator;
+      generator.name = target.name + "_proto";
+      generator.line = target.line;
+      generator.command = {"${env:PROTOC:-protoc}"};
+      std::set<std::string> folders;
+      for (const auto& file : target.proto) {
+        const fs::path path(file);
+        folders.insert(path.has_parent_path() ? path.parent_path().generic_string() : ".");
+      }
+      for (const auto& folder : folders) generator.command.push_back("--proto_path=" + folder);
+      generator.command.push_back("--cpp_out=${gen}");
+      for (const auto& file : target.proto) {
+        generator.command.push_back(file);
+        generator.inputs.push_back(file);
+        const std::string stem = fs::path(file).stem().string();
+        generator.outputs.push_back(stem + ".pb.cc");
+        generator.outputs.push_back(stem + ".pb.h");
+        target.sources.push_back("${gen}/" + stem + ".pb.cc");
+      }
+      target.needs.push_back(generator.name);
+      target.settings.public_include.push_back("${gen}");
+      if (std::find(target.deps.begin(), target.deps.end(), "protobuf") == target.deps.end()) target.deps.push_back("protobuf");
+      project.generators.push_back(std::move(generator));
+    }
+  }
+
+  // A target with `option` is built only when that option is on; the option is off unless it is said to be on.
+  void option_targets(Project& project, const std::map<std::string, bool>& chosen) const {
+    for (Target& target : project.targets) {
+      if (target.option.empty()) continue;
+      if (project.options.count(target.option) == 0) {
+        const auto said = chosen.find(target.option);
+        project.options[target.option] = said != chosen.end() && said->second;
+      }
+      target.by_default = project.options[target.option];
+    }
+  }
+
+  // [project] prefix: a name in `deps` that is no target and no dependency is a library installed in that folder.
+  void default_prefix(Project& project) const {
+    if (project.prefix.empty() || part_) return;
+    std::set<std::string> known{"pluss", "cuda", "cudnn"};
+    for (const auto& target : project.targets) known.insert(target.name);
+    for (const auto& dependency : project.dependencies) known.insert(dependency.name);
+    std::string text;
+    std::set<std::string> added;
+    for (const auto& target : project.targets) {
+      for (const auto& dep : target.deps) {
+        if (known.count(dep) != 0 || added.count(dep) != 0) continue;
+        added.insert(dep);
+        std::string quoted;
+        for (const char c : project.prefix) quoted += (c == '"' || c == '\\' ? std::string("\\") : std::string()) + c;
+        text += "[dependency." + dep + "]\nprefix = \"" + quoted + "\"\n";
+      }
+    }
+    if (text.empty()) return;
+    const Value made = TomlReader(text, name_).read();
+    each(made, "dependency", [&](const std::string& name, const Value& table) { project.dependencies.push_back(dependency_of(name, table)); });
   }
 
   // ---- source taken from elsewhere
@@ -951,7 +1064,7 @@ class ProjectReader {
 
   Target target_of(const std::string& name, const Value& table) const {
     const std::string where = "[target." + name + "]";
-    const auto known = setting_keys({"type", "sources", "exclude", "deps", "needs", "args", "cwd", "standard", "pch", "default", "timeout", "expect-fail", "serial"});
+    const auto known = setting_keys({"type", "sources", "exclude", "deps", "needs", "args", "cwd", "standard", "pch", "default", "timeout", "expect-fail", "serial", "proto", "option"});
     only(table, known, where);
     check_platform_tables(table, known, "target." + name);
     Target target;
@@ -964,7 +1077,9 @@ class ProjectReader {
     common_of(table, target, where);
     list_into(table, "sources", target.sources);
     list_into(table, "exclude", target.exclude);
-    if (target.sources.empty()) fail(table, where + " has no sources");
+    list_into(table, "proto", target.proto);
+    target.option = string_of(table, "option", "");
+    if (target.sources.empty() && target.proto.empty()) fail(table, where + " has no sources");
     return target;
   }
 

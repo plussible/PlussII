@@ -22,7 +22,7 @@ for line in SOURCE.splitlines():
 # a key the reader reads one at a time
 keys.update(re.findall(r'(?:string_of|list_into|bool_of|number_of|int_of)\([^,]+,\s*"([a-z][a-z0-9-]*)"', SOURCE))
 # platform names and table names are words of the file, not keys; the file's own tables are checked as tables
-tables = {"project", "all", "option", "check", "platform", "target", "programs", "dependency", "generate", "profile", "pack", "package", "macos", "linux", "windows"}
+tables = {"project", "all", "option", "check", "platform", "target", "programs", "dependency", "generate", "profile", "pack", "package", "libraries", "executables", "tests", "macos", "linux", "windows"}
 missing = sorted(k for k in keys - tables if f"`{k}`" not in PAGES and f"{k} =" not in PAGES and f".{k}]" not in PAGES)
 for key in sorted(tables):
     if f"[{key}" not in PAGES and f".{key}]" not in PAGES:

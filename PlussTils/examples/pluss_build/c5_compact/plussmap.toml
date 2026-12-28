@@ -1,0 +1,21 @@
+[project]
+name = "compact"
+
+# One line for each library: its name, and what it depends on. Its source is src/<name>.cpp.
+[libraries]
+folder = "src"
+geometry = []
+report = ["geometry"]
+
+[executables]
+folder = "app"
+areas = ["report"]
+
+[tests]
+folder = "tests"
+geometry_test = ["geometry"]
+
+# A program that is built only when the option is on: pluss build --with extras
+[target.extras]
+sources = ["extras/extras.cpp"]
+option = "extras"

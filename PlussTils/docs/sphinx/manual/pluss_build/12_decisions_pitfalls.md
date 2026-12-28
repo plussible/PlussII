@@ -42,7 +42,7 @@ pluss build 2>&1
 ```
 
 ```text
-pluss: plussmap.toml:6: unknown key 'souces' in [target.app] (it takes: args, cuda-flags, cwd, default, define, deps, exclude, expect-fail, flags, include, link, linux, macos, needs, objcxx-flags, pch, public-define, public-flags, public-include, public-link, serial, sources, standard, timeout, type, windows; a newer pluss may know it: pluss update)
+pluss: plussmap.toml:6: unknown key 'souces' in [target.app] (it takes: args, cuda-flags, cwd, default, define, deps, exclude, expect-fail, flags, include, link, linux, macos, needs, objcxx-flags, option, pch, proto, public-define, public-flags, public-include, public-link, serial, sources, standard, timeout, type, windows; a newer pluss may know it: pluss update)
 ```
 
 The command ends with exit code 2.

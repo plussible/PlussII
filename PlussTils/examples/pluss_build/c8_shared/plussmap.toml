@@ -1,0 +1,7 @@
+[project]
+name = "shared"
+prefix = "stock"          # one folder holds every library below
+
+[target.shared]
+sources = ["main.cpp"]
+deps = ["records", "pcfile", "plain"]

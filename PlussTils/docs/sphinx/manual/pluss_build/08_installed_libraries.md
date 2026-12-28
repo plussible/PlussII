@@ -307,6 +307,42 @@ The command ends with exit code 2.
 
 Add `include`, `link` and the rest by hand, or give `libs`, or point `prefix` at the folder that holds `include/` and `lib/`.
 
+## One prefix for every library
+
+A project that installs all its libraries in one folder, as a package manager does, writes the folder once under
+`[project]`. A name in `deps` that is no target and has no `[dependency.name]` table is then a library installed there, and
+`pluss` discovers it as it does for `prefix` alone. A table of its own still wins for a library that lives elsewhere.
+
+<!-- file: c8_shared/plussmap.toml -->
+`plussmap.toml`:
+
+```toml
+[project]
+name = "shared"
+prefix = "stock"          # one folder holds every library below
+
+[target.shared]
+sources = ["main.cpp"]
+deps = ["records", "pcfile", "plain"]
+```
+<!-- /file -->
+
+<!-- run: c8_shared | pluss run -->
+```bash
+pluss run
+```
+
+```text
+records 3
+pcfile 4
+plain 42
+```
+<!-- /run -->
+
+`${env:NAME}` and `${env:NAME:-fallback}` work in this `prefix` as in any other, so the folder can come from the environment.
+A name that is misspelt is not caught by a table that was never written; the build stops with the message that names the
+library and the places it looked in.
+
 ## Names with a rule of their own
 
 Two names are known to `pluss`, because their files are not enough:
