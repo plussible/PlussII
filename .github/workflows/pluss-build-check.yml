@@ -19,6 +19,7 @@ on:
       - tools/check_pluss_libraries.py
       - tools/check_cli_docs.py
       - tools/check_project_keys.py
+      - tools/stress_pluss_build.py
       - PlussTils/docs/sphinx/api/cli-*.md
       - .github/workflows/pluss-build-check.yml
 
