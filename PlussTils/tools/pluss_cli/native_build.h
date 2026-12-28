@@ -138,6 +138,9 @@ inline std::optional<Compiler> find_compiler(const Runner& run, std::string& why
 #endif
     return compiler;
   }
+  if (why.empty() && !variable("CXX").empty()) {
+    why = "no C++ compiler: '" + candidates.front() + "' does not run (set CXX, or --compiler, to one that does)";
+  }
   if (why.empty()) {
 #if defined(_WIN32)
     why = "no clang++ was found: run `winget install LLVM.LLVM`, or add \"C++ Clang tools for Windows\" in the Visual Studio "

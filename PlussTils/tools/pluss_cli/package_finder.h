@@ -815,7 +815,8 @@ class Finder {
     const char* chosen = std::getenv("PLUSS_PYTHON");
     const std::string python = chosen != nullptr && *chosen != 0 ? chosen : (windows_ ? "python" : "python3");
 #if defined(_WIN32)
-    FILE* pipe = _popen(("\"" + python + "\" -c \"import sysconfig,sys,os;print(sysconfig.get_paths()['include']);print(os.path.join(sys.base_prefix,'libs','python%d%d.lib'%sys.version_info[:2]))\" 2>nul").c_str(), "r");
+    // cmd.exe /c drops the first and last quote of a command that starts with one: the whole command is wrapped in a pair more.
+    FILE* pipe = _popen(("\"\"" + python + "\" -c \"import sysconfig,sys,os;print(sysconfig.get_paths()['include']);print(os.path.join(sys.base_prefix,'libs','python{}{}.lib'.format(*sys.version_info[:2])))\" 2>nul\"").c_str(), "r");
 #else
     FILE* pipe = popen(("'" + python + "' -c \"import sysconfig;print(sysconfig.get_paths()['include'])\" 2>/dev/null").c_str(), "r");
 #endif
