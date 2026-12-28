@@ -1,5 +1,7 @@
 name: use the zip with no pluss setup
-on: workflow_dispatch
+on:
+  push:
+    paths: [.github/workflows/no-setup.yml]
 jobs:
   zip:
     strategy:
