@@ -263,6 +263,10 @@ struct Target {
 
 struct Dependency {
   std::string name, pkg_config, version;
+  // An installed library folder (`prefix`, ${env:NAME} allowed): its include/ and lib/ are used, and `libs` names what to link.
+  std::string prefix;
+  std::vector<std::string> libs;
+  bool optional = false;  // missing: switched off (PLUSS_HAVE_<NAME>=0) instead of stopping the build
   Settings settings;  // all of it reaches what depends on the dependency
   // Source taken from somewhere else: a folder (`path`), a commit (`git` and `rev`) or an archive (`url` and `sha256`).
   std::string path, git, rev, url, sha256;
@@ -1030,7 +1034,7 @@ class ProjectReader {
 
   Dependency dependency_of(const std::string& name, const Value& table) const {
     const std::string where = "[dependency." + name + "]";
-    const std::set<std::string> known = sectioned({"include", "define", "flags", "link", "framework", "pkg-config", "version", "path", "git", "rev", "url", "sha256", "sources"});
+    const std::set<std::string> known = sectioned({"include", "define", "flags", "link", "framework", "pkg-config", "version", "path", "git", "rev", "url", "sha256", "sources", "prefix", "libs", "optional"});
     only(table, known, where);
     check_platform_tables(table, known, "dependency." + name);
     Dependency dependency;
@@ -1038,6 +1042,13 @@ class ProjectReader {
     dependency.line = table.line;
     dependency.pkg_config = string_of(table, "pkg-config", "");
     dependency.version = string_of(table, "version", "");
+    dependency.prefix = string_of(table, "prefix", "");
+    list_into(table, "libs", dependency.libs);
+    if (const Value* optional = table.get("optional")) {
+      if (optional->kind != Value::Kind::boolean) fail(*optional, "'optional' is true or false");
+      dependency.optional = optional->flag;
+    }
+    if (!dependency.libs.empty() && dependency.prefix.empty()) fail(table, where + ": 'libs' names libraries inside a 'prefix'; give 'prefix', or write the words in 'link'");
     list_into(table, "include", dependency.settings.public_include);
     list_into(table, "define", dependency.settings.public_define);
     list_into(table, "flags", dependency.settings.public_flags);

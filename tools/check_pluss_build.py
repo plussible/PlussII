@@ -663,6 +663,20 @@ write(uses, "plussmap.toml", '[project]\nname = "app"\n[dependency."../out"]\npa
 r = run("build", cwd=uses)
 check("a source dependency cannot be named like a path", r.returncode != 0 and "the name of a source dependency" in r.stderr, r)
 
+# ---- installed libraries: a prefix folder, its libs, optional ones, a folder from the environment ---------------------
+prefixed = TOP / "prefixed"
+write(prefixed, "vendor/include/shapes/shapes.h", "#pragma once\ninline int square_area(int side) { return side * side; }\n")
+write(prefixed, "main.cpp", '#include <iostream>\n#include <shapes/shapes.h>\nint main() { std::cout << square_area(3) << " " << PLUSS_HAVE_SHAPES << " " << PLUSS_HAVE_TURBO << std::endl; }\n')
+write(prefixed, "plussmap.toml", '[project]\nname = "app"\n[dependency.shapes]\nprefix = "vendor"\n[dependency.turbo]\nprefix = "vendor/turbo"\nlibs = ["turbo"]\noptional = true\n[target.app]\nsources = ["main.cpp"]\ndeps = ["shapes", "turbo"]\n')
+r = run("run", cwd=prefixed)
+check("a prefix folder is used, and an optional one that is missing is switched off", r.returncode == 0 and last_line(r) == "9 1 0", r)
+write(prefixed, "plussmap.toml", '[project]\nname = "app"\n[dependency.turbo]\nprefix = "vendor/turbo"\nlibs = ["turbo"]\n[target.app]\nsources = ["main.cpp"]\ndeps = ["turbo"]\n')
+r = run("build", cwd=prefixed)
+check("a prefix folder that is missing and not optional stops the build and names the library", r.returncode != 0 and "dependency 'turbo'" in r.stderr and "does not exist" in r.stderr, r)
+write(prefixed, "plussmap.toml", '[project]\nname = "app"\n[dependency.turbo]\nlibs = ["turbo"]\n[target.app]\nsources = ["main.cpp"]\ndeps = ["turbo"]\n')
+r = run("build", cwd=prefixed)
+check("libs without a prefix is refused", r.returncode != 0 and "'libs' names libraries inside a 'prefix'" in r.stderr, r)
+
 # ---- feature checks, test controls, sanitizers, platforms --------------------------------------------------------
 more = TOP / "more"
 write(more, "main.cpp", '#include <iostream>\nint main() { std::cout << HAS << std::endl; }\n')

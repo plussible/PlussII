@@ -456,6 +456,43 @@ class Planner {
   const Settings& settings_of(const Dependency& dependency) {
     if (const auto found = external_.find(dependency.name); found != external_.end()) return found->second;
     Settings settings = dependency.settings;
+    if (!dependency.prefix.empty()) {
+      fs::path prefix = expand(dependency.prefix);
+      if (prefix.is_relative()) prefix = project_.root / prefix;  // a relative folder is read from the project's own folder
+      std::error_code ec;
+      const std::string upper = [&] {
+        std::string name = dependency.name;
+        for (char& c : name) c = std::isalnum(static_cast<unsigned char>(c)) ? static_cast<char>(std::toupper(static_cast<unsigned char>(c))) : '_';
+        return name;
+      }();
+      if (!fs::is_directory(prefix, ec)) {
+        if (!dependency.optional) {
+          throw Mistake{"dependency '" + dependency.name + "': the folder '" + prefix.string() + "' does not exist. Set 'prefix' (or the "
+                        "environment variable it uses) to where the library is installed, or add optional = true to build without it"};
+        }
+        settings = Settings{};
+        settings.public_define.push_back("PLUSS_HAVE_" + upper + "=0");
+        return external_.emplace(dependency.name, std::move(settings)).first->second;
+      }
+      if (fs::is_directory(prefix / "include", ec)) settings.public_include.push_back((prefix / "include").generic_string());
+      std::vector<fs::path> libraries;
+      for (const char* folder : {"lib", "lib64"}) {
+        if (fs::is_directory(prefix / folder, ec)) libraries.push_back(prefix / folder);
+      }
+#if defined(_WIN32)
+      for (const auto& name : dependency.libs) {
+        fs::path file = prefix / "lib" / (name + ".lib");
+        settings.public_link.push_back(fs::exists(file, ec) ? file.generic_string() : name + ".lib");
+      }
+#else
+      for (const auto& folder : libraries) {
+        settings.public_link.push_back("-L" + folder.generic_string());
+        settings.public_link.push_back("-Wl,-rpath," + folder.generic_string());
+      }
+      for (const auto& name : dependency.libs) settings.public_link.push_back("-l" + name);
+#endif
+      settings.public_define.push_back("PLUSS_HAVE_" + upper + "=1");
+    }
     if (!dependency.pkg_config.empty()) {
       const auto ask = [&](const std::string& what) {
         const ToolResult answer = options_.run({"pkg-config", what, dependency.pkg_config});

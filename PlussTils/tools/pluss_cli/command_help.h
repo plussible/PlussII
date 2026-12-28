@@ -503,7 +503,7 @@ TABLES
   [all]                settings added to every target
   [target.name]        one library, program or test
   [programs.name]      one program or test for every file that matches
-  [dependency.name]    something not built here: libraries to link, or a pkg-config name
+  [dependency.name]    something not built here: a prefix folder with libs, libraries to link, or a pkg-config name
   [generate.name]      a file made before compiling, from a template or by a command
   [profile.name]       a way of building, chosen with --profile name
   [option.name]        a part that can be left out, chosen with --with and --without

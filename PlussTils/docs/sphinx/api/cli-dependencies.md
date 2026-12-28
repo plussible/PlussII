@@ -14,6 +14,8 @@ commit, or an archive. Name it in `deps` like any library. Use it instead of cop
 | `url`, `sha256` | the address of a `.tar.*` or `.zip` and its 64-character checksum | a released archive |
 | `sources` | patterns, inside that folder, of the files to compile | the folder has no `plussmap.toml` of its own, or you want only some files |
 | `include`, `define`, `flags`, `link` | what the compiler is given; paths are inside that folder | headers that are not in `include/` |
+| `prefix`, `libs` | a folder where a library is installed, and the names of its libraries to link | a library that is already on the machine (see [Installed libraries](#installed-libraries)) |
+| `optional` | `true`: a missing `prefix` switches the library off instead of stopping the build | a library the program can do without |
 
 A dependency takes one of `path`, `git` or `url`. A commit and a checksum name the source exactly, so a later build
 takes the same files. A download is made once and kept.
@@ -266,6 +268,128 @@ pluss build
 
 ```text
 pluss: plussmap.toml:4: [dependency.greeting]: 'git' is an https:// address and 'rev' the whole 40-character commit
+```
+
+The command ends with exit code 2.
+
+## Installed libraries
+
+A library that is already on the machine needs no source. Give the folder where it is installed as `prefix`, and the names
+of the libraries to link as `libs`. `pluss` adds the folder's `include/` to the include path, its `lib/` (and `lib64/`) to the
+link and run-time search paths, and links each name in `libs` the way the system expects (`-lname`, or `name.lib` on
+Windows). A relative `prefix` is read from the project's own folder, and `${env:NAME}` takes the folder from an environment
+variable, so no machine's path is written in the file.
+
+Every dependency with a `prefix` defines `PLUSS_HAVE_<NAME>` (the name in capitals, other characters as `_`) as `1` when its
+folder was found and `0` when an `optional` one was missing. A missing folder that is not `optional` stops the build and
+names the library.
+
+### Example 7: a folder of headers, found by its prefix
+
+`vendor/include/shapes/shapes.h` is a header that defines `square_area`. `vendor` is the prefix, and a header-only library
+has no `libs`.
+
+`plussmap.toml`:
+
+```toml
+[project]
+name = "shapes_demo"
+
+[dependency.shapes]
+prefix = "vendor"
+
+[target.shapes_demo]
+sources = ["main.cpp"]
+deps = ["shapes"]
+```
+
+`main.cpp`:
+
+```cpp
+#include <iostream>
+#include <shapes/shapes.h>
+
+int main() {
+  std::cout << "square of 3: " << square_area(3.0) << "\n";
+  std::cout << "have shapes: " << PLUSS_HAVE_SHAPES << "\n";
+}
+```
+
+```bash
+pluss run
+```
+
+```text
+square of 3: 9
+have shapes: 1
+```
+
+### Example 8: a library the program can do without
+
+`vendor/turbo` does not exist on this machine. The dependency is `optional`, so the build goes on and `PLUSS_HAVE_TURBO` is `0`.
+
+`plussmap.toml`:
+
+```toml
+[project]
+name = "optionaldemo"
+
+[dependency.turbo]
+prefix = "vendor/turbo"
+libs = ["turbo"]
+optional = true
+
+[target.optionaldemo]
+sources = ["main.cpp"]
+deps = ["turbo"]
+```
+
+`main.cpp`:
+
+```cpp
+#include <iostream>
+
+int main() {
+#if PLUSS_HAVE_TURBO
+  std::cout << "turbo is on" << std::endl;
+#else
+  std::cout << "turbo is off, using the plain path" << std::endl;
+#endif
+}
+```
+
+```bash
+pluss run
+```
+
+```text
+turbo is off, using the plain path
+```
+
+### Example 9: the folder comes from an environment variable that is not set
+
+`prefix = "${env:SHAPES_HOME}"` keeps the machine's path out of the file. Without the variable the build stops and names it.
+
+`plussmap.toml`:
+
+```toml
+[project]
+name = "shapes_demo"
+
+[dependency.shapes]
+prefix = "${env:SHAPES_HOME}"
+
+[target.shapes_demo]
+sources = ["main.cpp"]
+deps = ["shapes"]
+```
+
+```bash
+pluss build
+```
+
+```text
+pluss: the project file uses ${env:SHAPES_HOME}, and the environment variable SHAPES_HOME is not set
 ```
 
 The command ends with exit code 2.
