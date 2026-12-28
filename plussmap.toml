@@ -18,6 +18,8 @@ unlisted-ok = [
   "plugins/plussii-code/tests/consumer-smoke/**",
   "PlussTils/test/datastore_tests.cpp",
   "PlussMic/docs/sphinx/manual/examples/**",
+  # the projects of the build guide: each has its own plussmap.toml, built by PlussTils/tools/render_build_guide.py
+  "PlussTils/examples/pluss_build/**",
   # the smoke programs for a machine without Catch2, which the Catch2 tests above cover
   "PlussPl/test/plusspl_core_smoke.cpp",
   "PlussPl/test/plusspl_pdf_text_smoke.cpp",
