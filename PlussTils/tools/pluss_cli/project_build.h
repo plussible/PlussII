@@ -1323,6 +1323,12 @@ inline std::optional<std::vector<Artifact>> build_project(const Project& project
   const std::string commands = planner.compile_commands();
   const fs::path commands_file = options.build / "compile_commands.json";
   if (text_of(commands_file) != commands) std::ofstream(commands_file, std::ios::binary | std::ios::trunc) << commands;
+  // The same list beside plussmap.toml, under a name of its own, for an editor to read: how each file is compiled, so its
+  // include paths and defines are the build's. A folder that cannot be written to is left alone.
+  if (!project.root.empty() && fs::exists(project.root / "plussmap.toml", ec)) {
+    const fs::path beside = project.root / "plussmap.commands.json";
+    if (text_of(beside) != commands) std::ofstream(beside, std::ios::binary | std::ios::trunc) << commands;
+  }
 
   const Scheduler::Outcome outcome = Scheduler::run(steps, options.jobs, options.keep_going, options.quiet);
 

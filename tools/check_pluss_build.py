@@ -706,6 +706,14 @@ check("PlussII together with Torch switches Torch support on", r.returncode == 0
 r = run("find", "widget", "--prefix", str(found / "cm"), cwd=found)
 check("pluss find shows what a prefix gives", r.returncode == 0 and 'define = ["WIDGET_LEVEL=3"]' in r.stdout, r)
 
+# ---- the compile list beside plussmap.toml, for editors ------------------------------------------------------------
+listed = TOP / "listed"
+write(listed, "src/a.cpp", "int main() { return 0; }\n")
+write(listed, "plussmap.toml", '[project]\nname = "listed"\n[all]\ndefine = ["EDITOR_SEES_THIS=1"]\n[target.a]\nsources = ["src/a.cpp"]\n')
+r = run("build", cwd=listed)
+text = (listed / "plussmap.commands.json").read_text() if (listed / "plussmap.commands.json").exists() else ""
+check("a build writes plussmap.commands.json beside plussmap.toml with each file's include paths and defines", r.returncode == 0 and "EDITOR_SEES_THIS=1" in text and "a.cpp" in text, r)
+
 # ---- mains = true: programs are the files with a main(), the other files are shared -------------------------------
 mixed = TOP / "mixed"
 write(mixed, "src/util.h", "int twice(int);\n")

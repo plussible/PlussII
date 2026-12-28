@@ -35,6 +35,15 @@ marked `default = false` only when you name it. A named target is built together
 A folder that has only a `CMakeLists.txt` is built with CMake, and then only `--target`, `--build-dir`, `--jobs` (1 to 256),
 `--release`, `--debug`, `--clean` and `--verbose` are used.
 
+## For your editor
+
+Every build of a project writes `plussmap.commands.json` beside `plussmap.toml`: for each source file, the compiler and the
+words it was given, with the include folders and defines the build uses. Point an editor at it and what it underlines and
+completes is what the build compiles. In VS Code's C/C++ extension, set `compileCommands` in
+`.vscode/c_cpp_properties.json` to `${workspaceFolder}/plussmap.commands.json`; [`pluss new`](cli-new.md) writes that file.
+The list is rewritten only when it changes. The same list is also kept in the build folder as `compile_commands.json`, the
+name some tools look for. Leave `plussmap.commands.json` out of version control: it holds this machine's paths.
+
 ## Exit codes
 
 | Code | Meaning |

@@ -773,7 +773,8 @@ class Finder {
     }
     if (target == nullptr) {
       const std::string text = system_library(name);
-      if (!text.empty()) add_once(found.link, text);
+      if (text == "-lssl" || text == "-lcrypto") bare_library(text.substr(2), found);
+      else if (!text.empty()) add_once(found.link, text);
       else found.notes.push_back("it also needs " + name + ", which was not found; the build goes on without it");
       return;
     }
@@ -862,7 +863,7 @@ class Finder {
   std::set<std::string> pulled_;
 
   // ---- 3. pkg-config
-  std::optional<fs::path> pc_path(const std::string& name) const {
+  std::vector<fs::path> pc_folders() const {
     std::vector<fs::path> folders;
     for (const fs::path& root : roots_) {
       for (const char* base : {"lib/pkgconfig", "lib64/pkgconfig", "share/pkgconfig", "libdata/pkgconfig"}) folders.push_back(root / base);
@@ -879,7 +880,11 @@ class Finder {
         from = to + 1;
       }
     }
-    for (const fs::path& folder : folders) {
+    return folders;
+  }
+
+  std::optional<fs::path> pc_path(const std::string& name) const {
+    for (const fs::path& folder : pc_folders()) {
       for (const std::string& file : {name + ".pc", "lib" + name + ".pc"}) {
         if (file_exists(folder / file)) return folder / file;
       }
@@ -890,8 +895,34 @@ class Finder {
   bool from_pc(Found& found) {
     tried_.push_back("a pkg-config file: lib/pkgconfig/" + request_.name + ".pc");
     std::vector<std::string> names;
-    if (request_.components.empty()) names = {request_.name};
-    else for (const std::string& component : request_.components) names.push_back(request_.name + "_" + component);
+    if (request_.components.empty()) {
+      names = {request_.name};
+      if (!pc_path(request_.name)) {
+        // No file of that exact name: the files that start with it (pcre2-8, pcre2-16, ...) are its parts.
+        std::set<std::string> parts;
+        for (const fs::path& folder : pc_folders()) {
+          for (const fs::path& file : list_directory(folder)) {
+            std::string stem = file.stem().string();
+            if (file.extension() != ".pc") continue;
+            if (starts_with(stem, "lib")) stem = stem.substr(3);
+            const std::string have = lower(stem), wanted = lower(request_.name);
+            if (starts_with(have, wanted) && have.size() > wanted.size() && (have[wanted.size()] == '-' || have[wanted.size()] == '_')) parts.insert(stem);
+          }
+        }
+        if (parts.size() == 1) names = {*parts.begin()};
+        else if (parts.size() > 1) {
+          std::string list;
+          for (const std::string& part : parts) list += (list.empty() ? "" : ", ") + part;
+          throw NotFound(request_.name + " is installed in several parts (" + list + "); name the ones you use with components, as in components = [\"" +
+                         parts.begin()->substr(std::min(parts.begin()->size(), request_.name.size() + 1)) + "\"]");
+        }
+      }
+    } else {
+      for (const std::string& component : request_.components) {
+        const std::string joined = request_.name + "_" + component, dashed = request_.name + "-" + component;
+        names.push_back(pc_path(dashed) && !pc_path(joined) ? dashed : joined);
+      }
+    }
     std::set<std::string> seen;
     bool any = false;
     for (const std::string& name : names) any = pc_into(name, found, seen, 0) || any;
@@ -953,7 +984,8 @@ class Finder {
     if (request_.components.empty()) bases = {request_.name};
     else for (const std::string& component : request_.components) bases.push_back(request_.name + "_" + component);
     for (const std::string& base : bases) {
-      const auto file = library_file(root_, base);
+      auto file = library_file(root_, base);
+      if (!file && !request_.components.empty()) file = library_file(root_, replace_all(base, "_", "-"));
       if (!file) {
         if (!request_.components.empty()) throw NotFound("no library lib" + base + " in " + (root_ / "lib").string());
         continue;

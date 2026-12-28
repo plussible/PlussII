@@ -19,6 +19,7 @@ name becomes `_`.
 | `main.cpp` | a program that reads a built-in dataset |
 | `plussmap.toml` | the project, as `pluss` reads it |
 | `CMakeLists.txt`, `CMakePresets.json` | the same program for CMake, pointing at this download |
+| `.vscode/c_cpp_properties.json` | points VS Code's IntelliSense at `plussmap.commands.json`, the list of how each file is compiled that every build writes beside `plussmap.toml` |
 | `README.md`, `.gitignore` | the usual two |
 
 ## Exit codes
@@ -50,6 +51,7 @@ ls -A orders
 
 ```text
 .gitignore
+.vscode
 CMakeLists.txt
 CMakePresets.json
 README.md

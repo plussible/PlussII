@@ -2221,7 +2221,18 @@ int command_new(const std::vector<std::string>& args) {
                    "  ],\n"
                    "  \"buildPresets\": [ { \"name\": \"default\", \"configurePreset\": \"default\" } ]\n"
                    "}\n");
-  write_if_changed(dir / ".gitignore", "build/\n");
+  write_if_changed(dir / ".gitignore", "build/\nplussmap.commands.json\n");
+  write_if_changed(dir / ".vscode" / "c_cpp_properties.json",
+                   "{\n"
+                   "  \"version\": 4,\n"
+                   "  \"configurations\": [\n"
+                   "    {\n"
+                   "      \"name\": \"pluss\",\n"
+                   "      \"compileCommands\": \"${workspaceFolder}/plussmap.commands.json\",\n"
+                   "      \"cppStandard\": \"c++20\"\n"
+                   "    }\n"
+                   "  ]\n"
+                   "}\n");
   write_if_changed(dir / "plussmap.toml", "[project]\nname = \"" + target + "\"\n\n[target." + target + "]\nsources = [\"main.cpp\"]\ndeps = [\"pluss\"]\n");
   write_if_changed(dir / "README.md",
                    "# " + name + "\n\nA PlussII project, described by plussmap.toml. From this folder, run:\n\n```sh\npluss run\n```\n\n"
