@@ -18,7 +18,7 @@
 : Default bin count for histogram-style plots when bins are not explicitly passed.
 
 `datetime_label_view` (`DateTimeLabelView`, default `DateTimeLabelView::Full`)
-: Datetime tick label rendering mode (`Full`, `Date`, or `Time`) for datetime axes.
+: Datetime tick label rendering mode (`Full`, `Date`, `Time`, or `Year`) for datetime axes. `Year` ticks a date axis at the start of each year, named by the year, and spaces the ticks out to at most `max_labeled_ticks`; the other modes show the dates themselves.
 
 `max_labeled_ticks` (`std::int64_t`, default `14`)
 : Upper bound on how many tick labels are rendered to avoid dense, unreadable axes.

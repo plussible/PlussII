@@ -42,6 +42,7 @@ Draws each chosen key as a line.
 |---|---|---|---|
 | `alpha` | ``double`` | `1.0` | How opaque the drawing is, from 0 to 1. |
 | `line_width` | ``double`` | `1.6` | Thickness of the lines and outlines. |
+| `x_limit_method` | ``std::optional<pluss::pl::LimitMethod>`` | `pluss::pl::LimitMethod::Padded` | How the x-axis fits the data: `Padded` leaves a small margin, `Tight` ends at the first and last value, `TickAligned` rounds out to the tick boundaries. |
 | `y_limit_method` | ``std::optional<pluss::pl::LimitMethod>`` | `Padded` | The vertical range: `TickAligned`, `Tight` or `Padded`. |
 | `align` | ``pluss::table::XYAlignOptions`` | `Strict` | How keys of different lengths are paired with the x values. `mode` is `Strict` (the lengths must match), `Inner` (only positions both have) or `PadScalar` (the shorter key is padded with `pad_scalar`); `align_by` is `Auto`, `Label` or `Pos`. |
 | `keys` | ``pluss::kindle::KeySelection`` | `all numeric keys` | Which keys are drawn when none are named: `all_keys`, `include_keys`, `exclude_keys`. |
@@ -824,6 +825,64 @@ Output
 
 ```text
 line: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 23
+
+The x-axis fit of a catalog `line` for every value: the defaults, then `x_limit_method` and `y_limit_method` set to each value.
+
+<!-- example: kindle/reference/catalog_plot/line_23.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <string>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+namespace {
+std::string name_of(pluss::pl::LimitMethod method) {
+  switch (method) {
+    case pluss::pl::LimitMethod::Tight: return "Tight";
+    case pluss::pl::LimitMethod::Padded: return "Padded";
+    case pluss::pl::LimitMethod::TickAligned: return "TickAligned";
+  }
+  return "?";
+}
+}  // namespace
+
+int main() {
+  const auto data = Catalog({
+      {"hour",  Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"level", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0}))},
+  });
+
+  const auto plain = data.plot().line("hour", "level");
+  std::cout << "default: x " << name_of(plain.panes().front().x_axis().limit_method)
+            << ", y " << name_of(plain.panes().front().y_axis().limit_method) << "\n";
+
+  for (const auto method : {pluss::pl::LimitMethod::Tight, pluss::pl::LimitMethod::TickAligned, pluss::pl::LimitMethod::Padded}) {
+    pluss::kindle::CatalogLinePlotOptions options;
+    options.x_limit_method = method;
+    options.y_limit_method = method;
+    const auto chart = data.plot().line("hour", "level", options);
+    std::cout << name_of(method) << ": x " << name_of(chart.panes().front().x_axis().limit_method)
+              << ", y " << name_of(chart.panes().front().y_axis().limit_method) << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+default: x Padded, y Padded
+Tight: x Tight, y Tight
+TickAligned: x TickAligned, y TickAligned
+Padded: x Padded, y Padded
 ```
 <!-- /example -->
 

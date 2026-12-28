@@ -147,13 +147,17 @@ The feature to use as the shared x-axis. See "Choosing the x-axis" above.
 | `alpha` | `double` | `1.0` |
 | `line_width` | `double` | `1.6` |
 | `y_limit_method` | `std::optional<pluss::pl::LimitMethod>` | `pluss::pl::LimitMethod::Padded` |
+| `x_limit_method` | `std::optional<pluss::pl::LimitMethod>` | `pluss::pl::LimitMethod::Padded` |
 | `align` | `XYAlignOptions` | default constructed |
 | `features` | `FeatureSelection` | nothing selected |
 
 `alpha` controls trace opacity, `line_width` the stroke width. `y_limit_method` chooses
 how the y-axis auto-fits to the data: `Padded` (the default) adds a small margin beyond
 the data's min/max, `Tight` fits exactly to the data range with no margin, and
-`TickAligned` snaps the limits outward to the nearest tick boundaries.
+`TickAligned` snaps the limits outward to the nearest tick boundaries. `x_limit_method` does the same for the
+x-axis, so the first and last points sit a small margin in from the axes; set `Tight` to have the line touch both
+ends. Dates on the x-axis are ticked as the dates themselves; set `datetime_label_view` to
+`DateTimeLabelView::Year` on the plot options to tick at the start of each year instead.
 
     ```{note} align is present in the options but has no effect at this layer
     `align` (`XYAlignOptions`) exists so `Catalog::plot().line()` can reuse this exact
@@ -674,6 +678,118 @@ Output
 
 ```text
 line: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 16
+
+The x-axis fit for every value: `Tight`, `TickAligned` and `Padded`, read back from the figure, with the defaults when nothing is set.
+
+<!-- example: table/reference/dataframe_plot/line_16.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <string>
+
+namespace {
+std::string name_of(pluss::pl::LimitMethod method) {
+  switch (method) {
+    case pluss::pl::LimitMethod::Tight: return "Tight";
+    case pluss::pl::LimitMethod::Padded: return "Padded";
+    case pluss::pl::LimitMethod::TickAligned: return "TickAligned";
+  }
+  return "?";
+}
+}  // namespace
+
+int main() {
+  using namespace pluss::table;
+  using pluss::pl::LimitMethod;
+
+  auto readings = DataFrame({
+      {"hour",  Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"level", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0}))},
+  });
+
+  // Nothing set: each axis uses the default fit of this chart.
+  const auto plain = readings.plot().line("hour", "level");
+  std::cout << "default: x " << name_of(plain.panes().front().x_axis().limit_method)
+            << ", y " << name_of(plain.panes().front().y_axis().limit_method) << "\n";
+
+  for (const auto method : {LimitMethod::Tight, LimitMethod::TickAligned, LimitMethod::Padded}) {
+    LinePlotOptions options;
+    options.x_limit_method = method;
+    options.y_limit_method = method;
+    const auto chart = readings.plot().line("hour", "level", options);
+    std::cout << name_of(method) << ": x " << name_of(chart.panes().front().x_axis().limit_method)
+              << ", y " << name_of(chart.panes().front().y_axis().limit_method) << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+default: x Padded, y Padded
+Tight: x Tight, y Tight
+TickAligned: x TickAligned, y TickAligned
+Padded: x Padded, y Padded
+```
+<!-- /example -->
+
+### Example 17
+
+A date axis over several years: the dates themselves by default, then `DateTimeLabelView::Year` for one tick per year, with and without a lower `max_labeled_ticks`.
+
+<!-- example: table/reference/dataframe_plot/line_17.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+int main() {
+  using namespace pluss::table;
+
+  // Daily dates over three years, written as YYYYMMDD integers and read as dates.
+  std::vector<double> days;
+  std::vector<double> level;
+  for (int year = 2000; year <= 2002; ++year) {
+    for (int day = 1; day <= 28; ++day) {
+      days.push_back(year * 10000.0 + 100.0 + day);
+      level.push_back(static_cast<double>(days.size() % 7));
+    }
+  }
+  auto series = DataFrame({{"date", Shelf(pluss::make_series(days))}, {"level", Shelf(pluss::make_series(level))}});
+  series.set("date") = series.features("date").cast().timeline();
+
+  const auto print_ticks = [](const char* title, const pluss::pl::Studio& chart) {
+    std::cout << title << ":";
+    for (const auto& label : chart.panes().front().x_axis().ticks->labels) {
+      std::cout << " " << label;
+    }
+    std::cout << "\n";
+  };
+
+  // The dates themselves, spread over the axis: the default.
+  print_ticks("Full", series.plot().line("date", "level"));
+
+  // One tick at the start of each year, named by the year.
+  print_ticks("Year", series.plot({.datetime_label_view = DateTimeLabelView::Year}).line("date", "level"));
+
+  // Three years fit under the limit, so the year ticks are all kept; a lower limit spaces them out.
+  print_ticks("Year, at most 2 ticks", series.plot({.datetime_label_view = DateTimeLabelView::Year, .max_labeled_ticks = 2}).line("date", "level"));
+  return 0;
+}
+```
+
+Output
+
+```text
+Full: 2000-01-01 2000-01-07 2000-01-14 2000-01-20 2000-01-27 2001-01-05 2001-01-11 2001-01-18 2001-01-24 2002-01-02 2002-01-09 2002-01-15 2002-01-22 2002-01-28
+Year: 2000 2001 2002
+Year, at most 2 ticks: 2000 2002
 ```
 <!-- /example -->
 

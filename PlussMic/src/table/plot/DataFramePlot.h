@@ -110,6 +110,7 @@ enum class DateTimeLabelView : std::uint8_t {
   Full,
   Date,
   Time,
+  Year,
 };
 
 struct DataFramePlotOptions {
@@ -327,6 +328,7 @@ struct LinePlotOptions {
   double alpha{1.0};
   double line_width{1.6};
   std::optional<pluss::pl::LimitMethod> y_limit_method{pluss::pl::LimitMethod::Padded};
+  std::optional<pluss::pl::LimitMethod> x_limit_method{pluss::pl::LimitMethod::Padded};
   XYAlignOptions align{};
   FeatureSelection features{};
 };
@@ -334,6 +336,8 @@ struct LinePlotOptions {
 struct StepPlotOptions {
   double alpha{1.0};
   double line_width{1.5};
+  std::optional<pluss::pl::LimitMethod> y_limit_method{pluss::pl::LimitMethod::Padded};
+  std::optional<pluss::pl::LimitMethod> x_limit_method{pluss::pl::LimitMethod::Padded};
   XYAlignOptions align{};
   FeatureSelection features{};
 };
@@ -341,6 +345,8 @@ struct StepPlotOptions {
 struct AreaPlotOptions {
   double alpha{0.88};
   double line_width{1.3};
+  std::optional<pluss::pl::LimitMethod> y_limit_method{};
+  std::optional<pluss::pl::LimitMethod> x_limit_method{pluss::pl::LimitMethod::Padded};
   XYAlignOptions align{};
   FeatureSelection features{};
 };
@@ -354,6 +360,8 @@ struct AreaStackedPlotOptions {
 struct ScatterPlotOptions {
   double alpha{0.92};
   double line_width{1.1};
+  std::optional<pluss::pl::LimitMethod> y_limit_method{pluss::pl::LimitMethod::Padded};
+  std::optional<pluss::pl::LimitMethod> x_limit_method{pluss::pl::LimitMethod::Padded};
   bool fit_line{false};
   std::int64_t fit_order{1};
   bool fit_ci{false};

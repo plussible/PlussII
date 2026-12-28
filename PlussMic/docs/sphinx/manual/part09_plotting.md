@@ -172,7 +172,7 @@ feature because `default_hue_feature` is set and no hue feature was passed to
 | `default_x_feature` | unset | Feature used as x-axis when a method accepts an optional x feature and none is passed. |
 | `default_hue_feature` | unset | Feature used for scatter grouping when no explicit hue feature is passed. |
 | `default_bins` | `20` | Histogram bin fallback. Used when a histogram call passes `20` and this option has a different value, or when bins are non-positive. |
-| `datetime_label_view` | `Full` | Rendering preference for timeline labels: full datetime, date only, or time only. |
+| `datetime_label_view` | `Full` | Rendering preference for timeline labels: full datetime, date only, time only, or a tick at the start of each year. |
 | `max_labeled_ticks` | `14` | Maximum labeled ticks sampled from label-heavy axes. |
 | `x_tick_rotation_deg` | unset | Explicit x tick label rotation in degrees. |
 | `y_tick_rotation_deg` | unset | Explicit y tick label rotation in degrees. |

@@ -266,6 +266,7 @@ struct KeySelection {
 struct CatalogLinePlotOptions {
   double alpha{pluss::table::LinePlotOptions{}.alpha};
   double line_width{pluss::table::LinePlotOptions{}.line_width};
+  std::optional<pluss::pl::LimitMethod> x_limit_method{pluss::table::LinePlotOptions{}.x_limit_method};
   std::optional<pluss::pl::LimitMethod> y_limit_method{pluss::table::LinePlotOptions{}.y_limit_method};
   pluss::table::XYAlignOptions align{};
   KeySelection keys{};
@@ -277,6 +278,8 @@ struct CatalogLinePlotOptions {
 struct CatalogStepPlotOptions {
   double alpha{pluss::table::StepPlotOptions{}.alpha};
   double line_width{pluss::table::StepPlotOptions{}.line_width};
+  std::optional<pluss::pl::LimitMethod> x_limit_method{pluss::table::StepPlotOptions{}.x_limit_method};
+  std::optional<pluss::pl::LimitMethod> y_limit_method{pluss::table::StepPlotOptions{}.y_limit_method};
   pluss::table::XYAlignOptions align{};
   KeySelection keys{};
   // How the keys are lined up (the blueprint's policy); unset: the older options above, else the catalog's carried
@@ -287,6 +290,8 @@ struct CatalogStepPlotOptions {
 struct CatalogAreaPlotOptions {
   double alpha{pluss::table::AreaPlotOptions{}.alpha};
   double line_width{pluss::table::AreaPlotOptions{}.line_width};
+  std::optional<pluss::pl::LimitMethod> x_limit_method{pluss::table::AreaPlotOptions{}.x_limit_method};
+  std::optional<pluss::pl::LimitMethod> y_limit_method{pluss::table::AreaPlotOptions{}.y_limit_method};
   pluss::table::XYAlignOptions align{};
   KeySelection keys{};
   // How the keys are lined up (the blueprint's policy); unset: the older options above, else the catalog's carried

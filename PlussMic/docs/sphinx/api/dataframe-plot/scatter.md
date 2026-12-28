@@ -81,10 +81,15 @@ the important callout above for its resolution and type requirements.
 |---|---|---|
 | `alpha` | `double` | `0.92` |
 | `line_width` | `double` | `1.1` |
+| `y_limit_method` | `std::optional<pluss::pl::LimitMethod>` | `pluss::pl::LimitMethod::Padded` |
+| `x_limit_method` | `std::optional<pluss::pl::LimitMethod>` | `pluss::pl::LimitMethod::Padded` |
 | `fit_line` | `bool` | `false` |
 | `fit_order` | `std::int64_t` | `1` |
 | `fit_ci` | `bool` | `false` |
 | `fit_confidence_level` | `double` | `0.95` |
+
+`x_limit_method` and `y_limit_method` choose how each axis fits the data, as on
+[`LinePlotOptions`](line.md): `Padded` keeps the markers off the axes, `Tight` ends at the data.
 
 `line_width` here affects marker outline stroke width rather than a connecting line,
 since scatter points aren't connected. `fit_line = true` overlays a line of best fit
@@ -448,6 +453,63 @@ Output
 
 ```text
 scatter: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 11
+
+The axis fits of `scatter`: the defaults, then `x_limit_method` and `y_limit_method` set to each value.
+
+<!-- example: table/reference/dataframe_plot/scatter_11.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <string>
+
+namespace {
+std::string name_of(pluss::pl::LimitMethod method) {
+  switch (method) {
+    case pluss::pl::LimitMethod::Tight: return "Tight";
+    case pluss::pl::LimitMethod::Padded: return "Padded";
+    case pluss::pl::LimitMethod::TickAligned: return "TickAligned";
+  }
+  return "?";
+}
+}  // namespace
+
+int main() {
+  using namespace pluss::table;
+  using pluss::pl::LimitMethod;
+
+  auto readings = DataFrame({
+      {"hour",  Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"level", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0}))},
+  });
+
+  const auto plain = readings.plot().scatter("hour", "level");
+  std::cout << "default: x " << name_of(plain.panes().front().x_axis().limit_method)
+            << ", y " << name_of(plain.panes().front().y_axis().limit_method) << "\n";
+
+  for (const auto method : {LimitMethod::Tight, LimitMethod::TickAligned, LimitMethod::Padded}) {
+    ScatterPlotOptions options;
+    options.x_limit_method = method;
+    options.y_limit_method = method;
+    const auto chart = readings.plot().scatter("hour", "level", std::nullopt, options);
+    std::cout << name_of(method) << ": x " << name_of(chart.panes().front().x_axis().limit_method)
+              << ", y " << name_of(chart.panes().front().y_axis().limit_method) << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+default: x Padded, y Padded
+Tight: x Tight, y Tight
+TickAligned: x TickAligned, y TickAligned
+Padded: x Padded, y Padded
 ```
 <!-- /example -->
 

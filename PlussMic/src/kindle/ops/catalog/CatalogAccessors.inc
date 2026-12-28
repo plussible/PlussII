@@ -274,7 +274,11 @@ void catalog_apply_axis(Pane& pane,
   if (!axis.uses_labels || axis.labels.empty()) {
     return;
   }
-  const auto ticks = pluss::pl::flash::distinct_labeled_ticks(axis.values, axis.labels, options.max_labeled_ticks);
+  const auto years = options.datetime_label_view == pluss::table::DateTimeLabelView::Year
+                         ? pluss::pl::year_labeled_ticks(axis.values, axis.labels, options.max_labeled_ticks)
+                         : std::nullopt;
+  const auto ticks = years.value_or(
+      pluss::pl::flash::distinct_labeled_ticks(axis.values, axis.labels, options.max_labeled_ticks));
   const auto tick_label_views = catalog_label_views(ticks.labels);
   pane.x_ticks(pluss::make_series(ticks.positions), pluss::msharp::RangeView::Of<std::string_view>(tick_label_views));
   if (const auto rot = catalog_resolved_x_tick_rotation(options); rot.has_value()) {
@@ -460,6 +464,16 @@ Studio catalog_make_xy_figure_aligned(const Catalog& base,
     pane.x_label("record");
   }
   pane.y_label(names.size() == 1 ? names.front() : std::string("value"));
+  if constexpr (requires { style_options.x_limit_method; }) {
+    if (style_options.x_limit_method.has_value()) {
+      pane.x_limit_method(*style_options.x_limit_method);
+    }
+  }
+  if constexpr (requires { style_options.y_limit_method; }) {
+    if (style_options.y_limit_method.has_value()) {
+      pane.y_limit_method(*style_options.y_limit_method);
+    }
+  }
 
   for (std::size_t i = 0; i < names.size(); ++i) {
     const auto& key = names[i];
@@ -884,6 +898,12 @@ pluss::pl::Studio CatalogPlotAccessor::scatter(std::string_view x_key,
     pane.x_label(std::string(x_key));
   }
   pane.y_label(std::string(y_key));
+  if (options.scatter.x_limit_method.has_value()) {
+    pane.x_limit_method(*options.scatter.x_limit_method);
+  }
+  if (options.scatter.y_limit_method.has_value()) {
+    pane.y_limit_method(*options.scatter.y_limit_method);
+  }
   for (std::size_t g = 0; g < groups.size(); ++g) {
     auto& trace = flash::scatterplot(pane, grouped_x[g], grouped_y[g]);
     trace.label(groups[g]);

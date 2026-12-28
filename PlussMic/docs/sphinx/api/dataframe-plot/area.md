@@ -76,11 +76,15 @@ Same three-step resolution as [`line()`](line.md).
 |---|---|---|
 | `alpha` | `double` | `0.88` |
 | `line_width` | `double` | `1.3` |
+| `y_limit_method` | `std::optional<pluss::pl::LimitMethod>` | empty (the default fit) |
+| `x_limit_method` | `std::optional<pluss::pl::LimitMethod>` | `pluss::pl::LimitMethod::Padded` |
 | `align` | `XYAlignOptions` | default constructed |
 
 `alpha` defaults noticeably lower than [`line()`](line.md)'s `1.0` — filled regions
 default to slightly translucent so overlapping areas from multiple y-features stay
-visually distinguishable instead of one fully opaque area hiding another. `align` is
+visually distinguishable instead of one fully opaque area hiding another.
+`x_limit_method` and `y_limit_method` choose how each axis fits the data, as on
+[`LinePlotOptions`](line.md); the y fit is left empty so the filled region keeps its baseline. `align` is
 present but inert here — see [`line()`](line.md)'s note on the field.
 
 ## Returns
@@ -320,6 +324,64 @@ Output
 
 ```text
 area: DataFrame: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+### Example 8
+
+The axis fits of `area`: the defaults, then `x_limit_method` and `y_limit_method` set to each value.
+
+<!-- example: table/reference/dataframe_plot/area_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <string>
+
+namespace {
+std::string name_of(pluss::pl::LimitMethod method) {
+  switch (method) {
+    case pluss::pl::LimitMethod::Tight: return "Tight";
+    case pluss::pl::LimitMethod::Padded: return "Padded";
+    case pluss::pl::LimitMethod::TickAligned: return "TickAligned";
+  }
+  return "?";
+}
+}  // namespace
+
+int main() {
+  using namespace pluss::table;
+  using pluss::pl::LimitMethod;
+
+  auto readings = DataFrame({
+      {"hour",  Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"level", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0}))},
+  });
+
+  // Nothing set: each axis uses the default fit of this chart.
+  const auto plain = readings.plot().area("hour", "level");
+  std::cout << "default: x " << name_of(plain.panes().front().x_axis().limit_method)
+            << ", y " << name_of(plain.panes().front().y_axis().limit_method) << "\n";
+
+  for (const auto method : {LimitMethod::Tight, LimitMethod::TickAligned, LimitMethod::Padded}) {
+    AreaPlotOptions options;
+    options.x_limit_method = method;
+    options.y_limit_method = method;
+    const auto chart = readings.plot().area("hour", "level", options);
+    std::cout << name_of(method) << ": x " << name_of(chart.panes().front().x_axis().limit_method)
+              << ", y " << name_of(chart.panes().front().y_axis().limit_method) << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+default: x Padded, y TickAligned
+Tight: x Tight, y Tight
+TickAligned: x TickAligned, y TickAligned
+Padded: x Padded, y Padded
 ```
 <!-- /example -->
 

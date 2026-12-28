@@ -93,6 +93,24 @@ TEST_CASE("PlussPl ticks each distinct label once and thins evenly", "[plusspl][
   REQUIRE(thin.labels.back() == "c99");
 }
 
+TEST_CASE("PlussPl ticks date labels at the start of each year", "[plusspl][ticks]") {
+  const std::vector<double> positions{0, 1, 2, 3, 4, 5};
+  const std::vector<std::string> dates{"2000-01-03", "2000-06-01", "2001-01-02", "2001-09-09", "2002-01-04", "2002-02-02"};
+  const auto years = pluss::pl::year_labeled_ticks(positions, dates, 14);
+  REQUIRE(years.has_value());
+  REQUIRE(years->labels == std::vector<std::string>{"2000", "2001", "2002"});
+  REQUIRE(years->positions == std::vector<double>{0, 2, 4});
+
+  // More years than the cap: every other year.
+  const auto spaced = pluss::pl::year_labeled_ticks(positions, dates, 2);
+  REQUIRE(spaced.has_value());
+  REQUIRE(spaced->labels == std::vector<std::string>{"2000", "2002"});
+
+  // One year, or text that is not a date: the caller falls back to distinct labels.
+  REQUIRE_FALSE(pluss::pl::year_labeled_ticks(std::vector<double>{0, 1}, std::vector<std::string>{"2000-01-03", "2000-02-01"}, 14).has_value());
+  REQUIRE_FALSE(pluss::pl::year_labeled_ticks(std::vector<double>{0, 1}, std::vector<std::string>{"2000-01-03", "north"}, 14).has_value());
+}
+
 TEST_CASE("PlussPl studio exports SVG and PDF", "[plusspl][export]") {
   using namespace pluss::pl;
 

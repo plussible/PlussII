@@ -1333,6 +1333,40 @@ void Pane::sync_grid_style_() noexcept {
   }
 }
 
+std::optional<LabeledTicks> year_labeled_ticks(std::span<const double> positions,
+                                               std::span<const std::string> labels,
+                                               std::int64_t max_ticks) {
+  const auto digit = [](char c) { return c >= '0' && c <= '9'; };
+  const auto is_date = [&](const std::string& t) {
+    return t.size() >= 10 && digit(t[0]) && digit(t[1]) && digit(t[2]) && digit(t[3]) && t[4] == '-' && digit(t[5]) &&
+           digit(t[6]) && t[7] == '-' && digit(t[8]) && digit(t[9]);
+  };
+  const auto rows = std::min(positions.size(), labels.size());
+  std::vector<double> starts;
+  std::vector<std::string> years;
+  for (std::size_t row = 0; row < rows; ++row) {
+    if (!is_date(labels[row])) {
+      return std::nullopt;
+    }
+    auto year = labels[row].substr(0, 4);
+    if (years.empty() || years.back() != year) {
+      starts.push_back(positions[row]);
+      years.push_back(std::move(year));
+    }
+  }
+  if (years.size() < 2) {
+    return std::nullopt;
+  }
+  const auto limit = static_cast<std::size_t>(std::max<std::int64_t>(2, max_ticks));
+  const std::size_t every = (years.size() + limit - 1) / limit;
+  LabeledTicks out;
+  for (std::size_t i = 0; i < years.size(); i += every) {
+    out.positions.push_back(starts[i]);
+    out.labels.push_back(years[i]);
+  }
+  return out;
+}
+
 LabeledTicks distinct_labeled_ticks(std::span<const double> positions,
                                     std::span<const std::string> labels,
                                     std::int64_t max_ticks) {

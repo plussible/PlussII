@@ -555,9 +555,45 @@ void test_repeated_x_labels_give_one_tick_each() {
   }
 }
 
+void test_dates_over_years_year_view() {
+  // Three years of daily dates given as YYYYMMDD integers, read as dates by the cast.
+  std::vector<double> days;
+  std::vector<double> values;
+  for (int year = 2000; year <= 2002; ++year) {
+    for (int day = 1; day <= 28; ++day) {
+      days.push_back(year * 10000.0 + 100.0 + day);
+      values.push_back(static_cast<double>(days.size() % 5));
+    }
+  }
+  auto frame = DataFrame({{"Date", Shelf(pluss::make_series(days))}, {"v", Shelf(pluss::make_series(values))}});
+  frame.set("Date") = frame.features("Date").cast().timeline();
+  const auto pane_x = [](const pluss::pl::Studio& chart) { return chart.panes().front().x_axis(); };
+  // The dates themselves by default; the year view ticks once per year.
+  const auto dates = frame.plot().line("Date", "v");
+  expect(pane_x(dates).ticks.has_value() && pane_x(dates).ticks->labels.front() == "2000-01-01", "dates are ticked in full by default");
+  const auto chart = frame.plot({.datetime_label_view = pluss::table::DateTimeLabelView::Year}).line("Date", "v");
+  expect(pane_x(chart).ticks.has_value() && pane_x(chart).ticks->labels.size() == 3, "one tick per year");
+  expect(pane_x(chart).ticks->labels[0] == "2000" && pane_x(chart).ticks->labels[2] == "2002", "ticks are named by year");
+  expect(pane_x(chart).limit_method == pluss::pl::LimitMethod::Padded, "a line plot pads its x range like its y range");
+  const auto tight = frame.plot().line("Date", "v", {.x_limit_method = pluss::pl::LimitMethod::Tight});
+  expect(pane_x(tight).limit_method == pluss::pl::LimitMethod::Tight, "x_limit_method sets the x fit");
+  expect(pane_x(frame.plot().step("Date", "v")).limit_method == pluss::pl::LimitMethod::Padded, "step pads its x range");
+  expect(pane_x(frame.plot().area("Date", "v")).limit_method == pluss::pl::LimitMethod::Padded, "area pads its x range");
+  expect(pane_x(frame.plot().step("Date", "v", {.x_limit_method = pluss::pl::LimitMethod::Tight})).limit_method ==
+             pluss::pl::LimitMethod::Tight,
+         "step takes x_limit_method");
+  expect(pane_x(frame.plot().area("Date", "v", {.x_limit_method = pluss::pl::LimitMethod::Tight})).limit_method ==
+             pluss::pl::LimitMethod::Tight,
+         "area takes x_limit_method");
+  expect(pane_x(frame.plot().scatter("Date", "v", std::nullopt, {.x_limit_method = pluss::pl::LimitMethod::Tight})).limit_method ==
+             pluss::pl::LimitMethod::Tight,
+         "scatter takes x_limit_method");
+}
+
 int main() {
   test_repeated_x_labels_give_one_tick_each();
   test_default_columns_and_date_axis();
+  test_dates_over_years_year_view();
   test_feature_selection_precedence();
   test_shelf_plot_apis();
   test_object_plot_apis();

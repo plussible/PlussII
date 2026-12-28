@@ -389,7 +389,12 @@ void apply_axis(Pane& pane, const ResolvedPlotAxis& axis, const DataFramePlotOpt
     readable_labels.reserve(axis.labels.size());
     std::transform(axis.labels.begin(), axis.labels.end(), std::back_inserter(readable_labels),
                    [](const std::string& label) { return simplify_midnight_datetime_label(label); });
-    const auto ticks = pluss::pl::flash::distinct_labeled_ticks(axis.values, readable_labels, options.max_labeled_ticks);
+    // The year view ticks dates at the start of each year; every other view keeps the dates themselves.
+    const auto years = options.datetime_label_view == DateTimeLabelView::Year
+                           ? pluss::pl::year_labeled_ticks(axis.values, readable_labels, options.max_labeled_ticks)
+                           : std::nullopt;
+    const auto ticks = years.value_or(
+        pluss::pl::flash::distinct_labeled_ticks(axis.values, readable_labels, options.max_labeled_ticks));
     const auto tick_label_views = label_views(ticks.labels);
     pane.x_ticks(pluss::make_series(ticks.positions), pluss::msharp::RangeView::Of<std::string_view>(tick_label_views));
     apply_x_tick_rotation(pane, options, ticks.thinned);
@@ -880,7 +885,8 @@ Studio make_xy_figure(const DataFrame& frame,
                       std::string_view where,
                       AddTraceFn&& add_trace,
                       const DataFramePlotOptions& options,
-                      std::optional<pluss::pl::LimitMethod> y_limit_method = std::nullopt) {
+                      std::optional<pluss::pl::LimitMethod> y_limit_method = std::nullopt,
+                      std::optional<pluss::pl::LimitMethod> x_limit_method = std::nullopt) {
   PLUSS_CHECK(y_features.size() > 0, std::string(where) + ": at least one y feature is required");
 
   const auto axis = resolve_plot_axis(frame, x_feature, where, options);
@@ -921,6 +927,9 @@ Studio make_xy_figure(const DataFrame& frame,
   }
   if (y_limit_method.has_value()) {
     pane.y_limit_method(*y_limit_method);
+  }
+  if (x_limit_method.has_value()) {
+    pane.x_limit_method(*x_limit_method);
   }
   return fig;
 }
@@ -1181,7 +1190,8 @@ pluss::pl::Studio DataFramePlotAccessor::line_y(
                               style_trace(trace, index, options.alpha, options.line_width);
                             },
                             options_,
-                            options.y_limit_method);
+                            options.y_limit_method,
+                            options.x_limit_method);
   apply_figure_options(fig);
   return fig;
 }
@@ -1233,7 +1243,9 @@ pluss::pl::Studio DataFramePlotAccessor::step_y(
                               trace.label(std::string(name));
                               style_trace(trace, index, options.alpha, options.line_width);
                             },
-                            options_);
+                            options_,
+                            options.y_limit_method,
+                            options.x_limit_method);
   apply_figure_options(fig);
   return fig;
 }
@@ -1285,7 +1297,9 @@ pluss::pl::Studio DataFramePlotAccessor::area_y(
                               trace.label(std::string(name));
                               style_trace(trace, index, options.alpha, options.line_width);
                             },
-                            options_);
+                            options_,
+                            options.y_limit_method,
+                            options.x_limit_method);
   apply_figure_options(fig);
   return fig;
 }
@@ -1362,6 +1376,12 @@ pluss::pl::Studio DataFramePlotAccessor::scatter(
   setup_pane(pane, resolved_hue.has_value(), &options_);
   apply_axis(pane, axis, options_);
   pane.y_label(std::string(y_feature));
+  if (options.x_limit_method.has_value()) {
+    pane.x_limit_method(*options.x_limit_method);
+  }
+  if (options.y_limit_method.has_value()) {
+    pane.y_limit_method(*options.y_limit_method);
+  }
 
   if (!resolved_hue.has_value()) {
     auto& trace = flash::scatterplot(pane, axis.values, y_values);

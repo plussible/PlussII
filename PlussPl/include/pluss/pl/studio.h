@@ -1705,6 +1705,11 @@ struct LabeledTicks {
   std::vector<std::string> labels;
   bool thinned{false};
 };
+// Ticks for date labels that begin "YYYY-MM-DD": the first row of each year, named by the year and spaced out to
+// at most max_ticks. Nothing is returned when a label is not a date or all of them fall in one year.
+[[nodiscard]] std::optional<LabeledTicks> year_labeled_ticks(std::span<const double> positions,
+                                                             std::span<const std::string> labels,
+                                                             std::int64_t max_ticks);
 [[nodiscard]] LabeledTicks distinct_labeled_ticks(std::span<const double> positions,
                                                   std::span<const std::string> labels,
                                                   std::int64_t max_ticks);
