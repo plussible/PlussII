@@ -77,7 +77,7 @@ jobs:
     timeout-minutes: ${{ matrix.cuda == 'on' && 240 || 120 }}
     env:
       # Goes into pluss/version.h and the name of the download.
-      PLUSS_RELEASE_CHANNEL: ${{ startsWith(github.ref, 'refs/tags/v') && 'steady' || 'transient' }}
+      PLUSS_RELEASE_CHANNEL: steady
       # Goes into pluss/version.h, so that `pluss version` can tell when a newer Transient is published.
       PLUSS_BUILD_REVISION: ${{ github.sha }}
       PLUSS_CACHE_DIR: ${{ github.workspace }}/pluss-cache

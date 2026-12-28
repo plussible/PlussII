@@ -734,7 +734,9 @@ static Rx make_findall_regex(::std::string_view pattern, ::std::int64_t flags) {
   auto syntax = ::std::regex::ECMAScript;
   if (flags > 0) {
     if (flags & 1) syntax |= ::std::regex::icase;
-#if !defined(_MSC_VER) || defined(_REGEX_LEGACY_MULTILINE_MODE)
+    // libstdc++ before 11.3 has no regex_constants::multiline: there `^` and `$` already match at line breaks, which is
+    // what this flag asks for.
+#if (!defined(_MSC_VER) || defined(_REGEX_LEGACY_MULTILINE_MODE)) && !(defined(__GLIBCXX__) && __GLIBCXX__ < 20220421)
     if (flags & 2) syntax |= ::std::regex_constants::multiline;
 #endif
   }
