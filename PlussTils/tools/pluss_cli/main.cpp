@@ -759,6 +759,7 @@ std::optional<BuildRequest> read_request(const std::string& command, const std::
                                          const std::function<bool(const std::string&)>& extra) {
   BuildRequest request;
   bool options = true;
+  std::string stray;  // the first word before any source file that is not one
   for (std::size_t i = 0; i < args.size(); ++i) {
     const std::string& arg = args[i];
     if (options && arg == "--") {
@@ -795,9 +796,16 @@ std::optional<BuildRequest> read_request(const std::string& command, const std::
     } else if (is_source(arg) && request.program_args.empty()) {
       request.sources.push_back(fs::absolute(arg));
     } else {
+      if (request.sources.empty()) stray = arg;
       for (std::size_t j = i; j < args.size(); ++j) request.program_args.push_back(args[j]);
       break;
     }
+  }
+  if (request.sources.empty() && !stray.empty()) {
+    std::cerr << "pluss " << command << ": '" << stray << "' is not a C++ source file. A file to " << command
+              << " ends in .cpp, .cc, .cxx or .pls, as in: pluss " << command << " " << stray << ".cpp\n"
+              << "To " << command << " a program of a project, name its target: pluss " << command << " --target " << stray << "\n";
+    return std::nullopt;
   }
   if (request.sources.empty()) {
     std::cerr << "pluss " << command << ": give a .cpp or .pls file, for example: pluss " << command << " hello.cpp\n";

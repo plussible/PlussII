@@ -14,6 +14,7 @@ commit, or an archive. Name it in `deps` like any library. Use it instead of cop
 | `url`, `sha256` | the address of a `.tar.*` or `.zip` and its 64-character checksum | a released archive |
 | `sources` | patterns, inside that folder, of the files to compile | the folder has no `plussmap.toml` of its own, or you want only some files |
 | `include`, `define`, `flags`, `link` | what the compiler is given; paths are inside that folder | headers that are not in `include/` |
+| `framework` | macOS frameworks to link, as in `framework = ["Accelerate"]` (each becomes `-framework Accelerate` on the link line of every target that uses the dependency; put it in a `[dependency.name.macos]` table to keep it off other systems) | a library macOS ships as a framework |
 | `prefix`, `libs` | a folder where a library is installed, and the names of its libraries to link (leave `libs` out and `pluss` reads them from the folder) | a library that is already on the machine (see [Installed libraries](#installed-libraries)) |
 | `components` | the compiled parts of a large library found in a `prefix`, such as `["filesystem"]` | a library that installs its parts under their own names |
 | `optional` | `true`: a missing `prefix` switches the library off instead of stopping the build | a library the program can do without |

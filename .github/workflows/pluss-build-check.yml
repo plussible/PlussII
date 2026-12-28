@@ -17,6 +17,9 @@ on:
       - PlussTils/tools/pluss_cli/**
       - tools/check_pluss_build.py
       - tools/check_pluss_libraries.py
+      - tools/check_cli_docs.py
+      - tools/check_project_keys.py
+      - PlussTils/docs/sphinx/api/cli-*.md
       - .github/workflows/pluss-build-check.yml
 
 # One run at a time per branch, with only the newest push waiting: a push no longer queues another set of macOS jobs,
@@ -115,6 +118,13 @@ jobs:
       - name: Stress the build engine
         shell: bash
         run: python tools/stress_pluss_build.py "$PLUSS"
+
+      - name: Every command, option and key is written up
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          python tools/check_cli_docs.py --pluss "$PLUSS"
+          python tools/check_project_keys.py
 
   libraries:
     # Real libraries named only by the folder they are installed in: fmt, Boost.Filesystem, NLopt and pybind11, installed the

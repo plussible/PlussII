@@ -34,7 +34,7 @@ list that folder too, as `include = ["include/folder1/subfolder1"]` under `[all]
 | `[dependency.name]` | something not built here: a `prefix` that `pluss` reads ([Installed libraries](../manual/pluss_build/08_installed_libraries.md)), libraries to link, a `pkg-config` name, or [source from elsewhere](cli-dependencies.md). Keys beside `prefix`: `components`, `version`, `optional` |
 | `[check.name]` | something the machine may have, [tried by compiling](cli-checks.md) |
 | `[platform.name]` | [another machine](cli-platforms.md) to build for, with `--platform` |
-| `[generate.name]` | a file made before compiling, from a template or by a command |
+| `[generate.name]` | a file made before compiling, from a template (`template`, `output`, `values`) or by a command (`command`, `inputs`, `outputs`); see below |
 | `[profile.name]` | a way of building, chosen with `--profile name` |
 | `[option.name]` | a part that can be left out, with `--with` and `--without` |
 | `[pack]` | a download of ready-made third-party libraries |
@@ -278,6 +278,17 @@ GREETING=akwaaba pluss run
 pluss: built 2 steps (1 already up to date)
 akwaaba, 8 visits, colour on
 ```
+
+### The keys of a generator
+
+| Key | Meaning | When to use it |
+|---|---|---|
+| `template`, `output`, `values` | a text file with `@NAME@` marks, the file to write, and a table of the values for the marks (strings or numbers) | a header or source file stamped with a version, a name or a switch |
+| `command` | a program and its arguments, as a list. `${target:name}` in it is the built program of that target, which is built first | a file made by a tool (a code generator, a script) |
+| `inputs` | the files the command reads, from the project's folder; the command runs again when one changes | the command's result depends on files |
+| `outputs` | the files the command makes. A relative name is inside the folder `pluss` keeps generated files in, written `${gen}` in values | a command that makes more than one file |
+
+A generator runs before the compiles of the targets that name it in `needs`; one that uses no built program of the project also runs before every target. A generator has either `template` or `command`, never both, and names what it makes in `output` or `outputs`. A file is rewritten only when its contents change, so a build that changes nothing stays up to date.
 
 ### Example 4: a generated header
 
