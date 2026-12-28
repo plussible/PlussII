@@ -46,6 +46,8 @@ SOURCE FILES
   --debug               no optimisation, debug information
                         (without either: optimised, keeping readable stack traces)
   --jobs N              files compiled at once, 1 to 256 (default: the cores, up to 8)
+  --compiler path       the C++ compiler to build with, a name on the path or the path to it; the same as CXX for this command,
+                        and it wins over CXX and over compiler = in plussmap.toml
   --clean               discard the cached build and compile everything again
   --verbose             show the build as it happens
   --parallel            with several programs, run them at the same time; each one's output is printed whole, in order
@@ -67,6 +69,8 @@ A PROJECT
   --without name        turn it off
   --platform name       build and run for a [platform.name] of plussmap.toml (see: pluss help plussmap.toml)
   --jobs N              files compiled at once, 1 to 999
+  --compiler path       the C++ compiler to build with, a name on the path or the path to it; the same as CXX for this command,
+                        and it wins over CXX and over compiler = in plussmap.toml
   --build-dir path      put the build in this folder instead of the cache
   --clean               discard the build first
   --verbose             show every command as it runs
@@ -125,6 +129,8 @@ OPTIONS
   --platform name       build for a [platform.name] of plussmap.toml (see: pluss help plussmap.toml)
   --project folder      the project to use when you are not inside it
   --jobs N              files compiled at once, 1 to 999
+  --compiler path       the C++ compiler to build with, a name on the path or the path to it; the same as CXX for this command,
+                        and it wins over CXX and over compiler = in plussmap.toml
   --build-dir path      put the results in this folder instead of the cache
   --clean               discard what was built and start again
   --verbose             show every command as it runs
@@ -205,6 +211,8 @@ OPTIONS
                         as for pluss build
   --unlisted            run nothing: list the test files that no target builds (exit 1 if any)
   --jobs N              files compiled at once, and tests run at once, 1 to 999
+  --compiler path       the C++ compiler to build with, a name on the path or the path to it; the same as CXX for this command,
+                        and it wins over CXX and over compiler = in plussmap.toml
   --test-jobs N         tests run at once, without limiting the compiles
   --timeout N           seconds after which a test that names no limit of its own is stopped
   -- arguments          given to every test program chosen, after its "args"
@@ -235,6 +243,8 @@ OPTIONS
   --json                answer as JSON, for editors and other tools
   --release, --debug    build type (default: optimised, keeping readable stack traces)
   --jobs N              files compiled at once, 1 to 256
+  --compiler path       the C++ compiler to build with, a name on the path or the path to it; the same as CXX for this command,
+                        and it wins over CXX and over compiler = in plussmap.toml
   --clean               discard the cached build first
   --verbose             show the build
 

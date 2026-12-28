@@ -21,6 +21,7 @@ includes is built with it. Files end in `.cpp`, `.cc`, `.cxx` or `.pls`.
 | `--json` | answer as JSON, for editors and other tools |
 | `--release`, `--debug` | the build type (default: optimised, keeping readable stack traces) |
 | `--jobs N` | how many files to compile at once, 1 to 256 |
+| `--compiler path` | the C++ compiler to build with: a name on the path, or the path to it. The same as `CXX` for this command; it wins over `CXX` and over `compiler` in `plussmap.toml` |
 | `--clean` | discard the cached build first |
 | `--verbose` | show the build |
 

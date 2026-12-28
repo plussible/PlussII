@@ -1512,6 +1512,13 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
       system = other->system;
       options.cross = true;
     }
+    // The compiler the project asks for is used unless --compiler or CXX named another; a path written from the project's folder
+    // is read from there.
+    if (const std::string asked = project::ProjectReader::compiler_of(file, text); !asked.empty() && (std::getenv("CXX") == nullptr || std::string(std::getenv("CXX")).empty())) {
+      const fs::path named(asked);
+      const bool placed = asked.find_first_of("/\\") != std::string::npos;
+      set_variable("CXX", (placed && named.is_relative() ? (file.parent_path() / named).lexically_normal() : named).string().c_str());
+    }
     std::string why;
     std::optional<pluss_cli::native::Compiler> compiler;
     if (other && !other->compiler.empty()) {
@@ -3213,6 +3220,17 @@ int main(int argc, char** argv) {
   }
   const std::string command = args[0];
   args.erase(args.begin());
+  // --compiler path: the C++ compiler to build with, for any command that builds; it is the same as setting CXX for that command.
+  for (std::size_t i = 0; i < args.size() && args[i] != "--"; ++i) {
+    if (args[i] != "--compiler") continue;
+    if (i + 1 >= args.size() || args[i + 1].rfind("-", 0) == 0) { std::cerr << "pluss " << command << ": --compiler needs a compiler (a name on the path, or the path to it)\n"; return 2; }
+    std::string named = args[i + 1];
+    std::error_code ec;
+    if (named.find_first_of("/\\") != std::string::npos) named = fs::absolute(named, ec).lexically_normal().string();
+    set_variable("CXX", named.c_str());
+    args.erase(args.begin() + static_cast<std::ptrdiff_t>(i), args.begin() + static_cast<std::ptrdiff_t>(i) + 2);
+    break;
+  }
 #ifdef PLUSS_ASK_ONLY
   if (command != "ask") { std::cerr << "pluss_ask: only the ask command is built into this program\n"; return 2; }
   return command_ask(args);

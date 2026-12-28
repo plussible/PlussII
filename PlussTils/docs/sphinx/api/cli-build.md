@@ -26,6 +26,7 @@ marked `default = false` only when you name it. A named target is built together
 | `--with name`, `--without name` | turn an `[option.name]` of `plussmap.toml` on or off |
 | `--platform name` | build for a [`[platform.name]`](cli-platforms.md) of `plussmap.toml` |
 | `--jobs N` | how many files to compile at once, 1 to 999 (the default is the number of cores, limited by memory) |
+| `--compiler path` | the C++ compiler to build with: a name on the path, or the path to it. The same as `CXX` for this command; it wins over `CXX` and over `compiler` in `plussmap.toml` |
 | `--build-dir path` | put the results in this folder instead of the cache |
 | `--clean` | discard what was built and start again; only folders `pluss` built into are deleted |
 | `--verbose` | show every command as it runs |

@@ -322,6 +322,7 @@ struct Project {
   std::optional<Package> package;
   fs::path root, file;
   std::string name, standard = "c++20";
+  std::string compiler;                  // [project] compiler: the C++ compiler to build with (CXX and --compiler come first)
   std::vector<std::string> includes;     // [project] include: folders (or patterns of folders) that hold a plussmap.toml of their own
   std::vector<std::string> unlisted_ok;  // [project] unlisted-ok: files that no target builds on purpose (patterns), left out of --unlisted
   Settings all;  // added to every target
@@ -407,11 +408,12 @@ class ProjectReader {
     reader.options_of(root, chosen, project);
     std::vector<std::string> everywhere;  // [project] deps: what every target depends on
     if (const Value* head = root.get("project")) {
-      reader.only(*head, {"name", "standard", "deps", "requires", "unlisted-ok", "include"}, "[project]");
+      reader.only(*head, {"name", "standard", "deps", "requires", "unlisted-ok", "include", "compiler"}, "[project]");
       reader.list_into(*head, "include", project.includes);
       reader.list_into(*head, "deps", everywhere);
       reader.list_into(*head, "unlisted-ok", project.unlisted_ok);
       project.name = reader.string_of(*head, "name", "");
+      project.compiler = reader.string_of(*head, "compiler", "");
       project.standard = reader.standard_of(*head, project.standard);
     }
     if (project.name.empty()) project.name = project.root.filename().string();
@@ -528,6 +530,15 @@ class ProjectReader {
   }
 
   // The [platform.<name>] tables, read before the rest: the system one builds for decides what the file means.
+  // [project] compiler, read before the rest of the file: the compiler has to be known before anything is probed with it.
+  static std::string compiler_of(const fs::path& file, const std::string& text) {
+    ProjectReader reader;
+    reader.name_ = file.filename().string();
+    const Value root = TomlReader(text, reader.name_).read();
+    const Value* head = root.get("project");
+    return head != nullptr ? reader.string_of(*head, "compiler", "") : std::string();
+  }
+
   static std::map<std::string, Platform> platforms(const fs::path& file, const std::string& text) {
     ProjectReader reader;
     reader.name_ = file.filename().string();

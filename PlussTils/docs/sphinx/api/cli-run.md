@@ -37,6 +37,7 @@ as `pluss run --target name`. To build one file alone, without the project's set
 | `--release` | optimise fully, with no debug information |
 | `--debug` | no optimisation, with debug information (without either flag the build is optimised and keeps readable stack traces) |
 | `--jobs N` | how many files to compile at once, 1 to 256 (default: the number of cores, up to 8) |
+| `--compiler path` | the C++ compiler to build with: a name on the path, or the path to it. The same as `CXX` for this command; it wins over `CXX` and over `compiler` in `plussmap.toml` |
 | `--clean` | discard the cached build and compile everything again |
 | `--verbose` | show the build as it happens |
 | `--parallel` | with several programs (files, or `--target` names), run them at the same time; each one's output is printed whole, in order |
@@ -59,6 +60,7 @@ as `pluss run --target name`. To build one file alone, without the project's set
 | `--with name`, `--without name` | turn an `[option.name]` of `plussmap.toml` on or off |
 | `--platform name` | build for a [`[platform.name]`](cli-platforms.md) of `plussmap.toml` |
 | `--jobs N` | how many files to compile at once, 1 to 999 (the default is the number of cores, limited by memory) |
+| `--compiler path` | the C++ compiler to build with: a name on the path, or the path to it. The same as `CXX` for this command; it wins over `CXX` and over `compiler` in `plussmap.toml` |
 | `--build-dir path` | put the results in this folder instead of the cache |
 | `--clean` | discard what was built and start again; only folders `pluss` built into are deleted |
 | `--verbose` | show every command as it runs |

@@ -31,6 +31,7 @@ Give words to run only the tests whose names contain one of them; naming a word 
 | `--verbose` | show every command as it runs |
 | `-k`, `--keep-going` | carry on past a failed step and report every failure |
 | `--jobs N` | how many files to compile at once, and how many tests to run at once, 1 to 999 |
+| `--compiler path` | the C++ compiler to build with: a name on the path, or the path to it. The same as `CXX` for this command; it wins over `CXX` and over `compiler` in `plussmap.toml` |
 | `--test-jobs N` | run at most `N` tests at once, without limiting how many files compile at once, 1 to 999 |
 | `--timeout N` | stop a test after `N` seconds (up to five digits), when it names no limit of its own |
 | `--unlisted` | run nothing; list the test files that no target builds, and exit 1 if there are any |
