@@ -9,7 +9,7 @@ A dependency says how to find a library in one of these ways:
 
 | Key | Use it when |
 | --- | --- |
-| `prefix` (and `libs`) | the library is installed in a folder: its `include/` and `lib/` are used, and `libs` names what to link |
+| `prefix` (and `libs`) | the library is installed in a folder: its `include/` and `lib/` are used, and `libs` names what to link. With `prefix` alone, `pluss` reads what the library installed ([chapter 8](08_installed_libraries.md)) |
 | `path` | the source is kept beside the project: its `include/` folder, or the folder itself, is used |
 | `pkg-config` (and `version`) | the system describes the library for tools that ask |
 | `include`, `define`, `flags`, `link` | you know exactly what the compiler and the linker need |
@@ -133,7 +133,7 @@ turbo is on
 
 Without `optional = true`, a missing folder stops the build and names the library and what to set:
 
-<!-- file: c8_noprefix/plussmap.toml -->
+<!-- file: c12_noprefix/plussmap.toml -->
 `plussmap.toml`:
 
 ```toml
@@ -151,7 +151,7 @@ deps = ["fast"]
 ```
 <!-- /file -->
 
-<!-- run: c8_noprefix | pluss build 2>&1 -->
+<!-- run: c12_noprefix | pluss build 2>&1 -->
 ```bash
 pluss build 2>&1
 ```
@@ -165,4 +165,4 @@ The command ends with exit code 2.
 
 ## Where next
 
-[Chapter 7](07_large_project.md) puts everything together in one project.
+[Chapter 7](07_large_project.md) puts everything together in one project, and [chapter 8](08_installed_libraries.md) shows how a library installed on the machine is described by its folder alone.

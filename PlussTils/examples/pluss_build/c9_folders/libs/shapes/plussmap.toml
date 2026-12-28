@@ -1,0 +1,8 @@
+[target.shapes]
+type = "static"
+sources = ["src/*.cpp"]
+
+[programs.tests]
+type = "test"
+each = ["tests/*_test.cpp"]
+deps = ["shapes"]

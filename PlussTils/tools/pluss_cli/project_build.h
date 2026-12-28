@@ -574,7 +574,7 @@ class Planner {
     if (!fine) {
       std::string version = found;
       while (!version.empty() && std::isspace(static_cast<unsigned char>(version.back()))) version.pop_back();
-      throw Mistake{"dependency '" + dependency.name + "' needs version " + dependency.version + "; " + dependency.pkg_config + " is " + version};
+      throw Mistake{"dependency '" + dependency.name + "' needs version " + dependency.version + "; the installed one is " + version};
     }
   }
 

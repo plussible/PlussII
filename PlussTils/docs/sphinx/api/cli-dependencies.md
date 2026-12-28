@@ -15,7 +15,7 @@ commit, or an archive. Name it in `deps` like any library. Use it instead of cop
 | `sources` | patterns, inside that folder, of the files to compile | the folder has no `plussmap.toml` of its own, or you want only some files |
 | `include`, `define`, `flags`, `link` | what the compiler is given; paths are inside that folder | headers that are not in `include/` |
 | `prefix`, `libs` | a folder where a library is installed, and the names of its libraries to link (leave `libs` out and `pluss` reads them from the folder) | a library that is already on the machine (see [Installed libraries](#installed-libraries)) |
-| `components` | the compiled parts of a large library found in a `prefix`, such as `["filesystem"]` | a library that is made of several (Boost) |
+| `components` | the compiled parts of a large library found in a `prefix`, such as `["filesystem"]` | a library that installs its parts under their own names |
 | `optional` | `true`: a missing `prefix` switches the library off instead of stopping the build | a library the program can do without |
 
 A dependency takes one of `path`, `git` or `url`. A commit and a checksum name the source exactly, so a later build
@@ -299,13 +299,13 @@ first that answers:
 
 ```toml
 [project]
-deps = ["pluss", "torch", "fmt"]
+deps = ["pluss", "torch", "widget"]
 
 [dependency.torch]
 prefix = "${env:TORCH_HOME}"
 
-[dependency.fmt]
-prefix = "/opt/homebrew/opt/fmt"
+[dependency.widget]
+prefix = "/opt/widget"
 ```
 
 `components` names the compiled parts of a library that is made of several, as in `components = ["filesystem", "system"]`.
@@ -314,9 +314,9 @@ prefix = "/opt/homebrew/opt/fmt"
 adjusted by hand. A project that lists both `pluss` and `torch` in `deps` is compiled with `PLUSS_ENABLE_TORCH=1`.
 
 [`pluss find`](cli-find.md) prints what `pluss` works out for a folder, and the files it read, so the answer can be copied into
-`plussmap.toml` and written by hand. `pybind11` is found the same way, and its headers need Python's: `pluss` asks the Python named by `PLUSS_PYTHON` (else `python3`) where its headers are, and adds the switch a Python extension needs to leave Python's own symbols to the interpreter. Build the extension as a `type = "module"` target. Boost is listed once with the parts used, as in `components = ["filesystem"]`; the parts a part needs come with it.
+`plussmap.toml` and written by hand. `pybind11` is found the same way, and its headers need Python's: `pluss` asks the Python named by `PLUSS_PYTHON` (else `python3`) where its headers are, and adds the switch a Python extension needs to leave Python's own symbols to the interpreter. Build the extension as a `type = "module"` target (see [Building a Python extension](cli-project-file.md#building-a-python-extension)).
 
-A library installed in several parts under one name (`pcre2` has `pcre2-8`, `pcre2-16`, `pcre2-32` and `pcre2-posix`) stops the build with the list, and `components = ["8"]` picks the ones used. Where nothing in the folder describes the library, the build stops, names the places that
+A library installed in several parts under one name (`wide-8` and `wide-16`) stops the build with the list, and `components = ["8"]` picks the ones used. Where nothing in the folder describes the library, the build stops, names the places that
 were looked in, and says to give `libs`.
 
 ### Example 7: a folder of headers, found by its prefix

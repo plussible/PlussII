@@ -1,0 +1,5 @@
+prefix=/where/it/was/installed
+Name: wide-8
+Version: 1.0
+Cflags: -I${prefix}/include -DWIDE_BITS=8
+Libs:

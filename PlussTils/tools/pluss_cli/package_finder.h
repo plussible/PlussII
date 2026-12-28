@@ -1300,7 +1300,11 @@ class Finder {
     found.how = "the folder's include/ and lib/";
     if (found.link.empty()) {
       found.header_only = true;
-      found.notes.push_back("no library named " + request_.name + " is in " + (root_ / "lib").string() + ", so only headers are used; if it has one under another name, give 'libs'");
+      bool has_libraries = false;
+      for (const fs::path& dir : library_dirs(root_)) {
+        for (const fs::path& entry : list_directory(dir)) has_libraries = has_libraries || !dir_exists(entry);
+      }
+      if (has_libraries) found.notes.push_back("no library named " + request_.name + " is in " + (root_ / "lib").string() + ", so only headers are used; if it has one under another name, give 'libs'");
     }
     return true;
   }

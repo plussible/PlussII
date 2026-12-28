@@ -1,0 +1,9 @@
+[project]
+name = "missing"
+deps = ["gadget"]
+
+[dependency.gadget]
+prefix = "vendor/empty"
+
+[target.missing]
+sources = ["main.cpp"]

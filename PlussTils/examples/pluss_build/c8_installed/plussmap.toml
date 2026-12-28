@@ -1,0 +1,17 @@
+[project]
+name = "installed"
+deps = ["records", "pcfile", "plain"]
+
+# Each library is named by the folder it is installed in, and nothing else.
+[dependency.records]
+prefix = "vendor/records"
+
+[dependency.pcfile]
+prefix = "vendor/pcfile"
+version = ">=2.0"
+
+[dependency.plain]
+prefix = "vendor/plain"
+
+[target.installed]
+sources = ["main.cpp"]

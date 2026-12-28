@@ -1,0 +1,10 @@
+[project]
+name = "version"
+deps = ["pcfile"]
+
+[dependency.pcfile]
+prefix = "vendor/pcfile"
+version = ">=3.0"
+
+[target.version]
+sources = ["main.cpp"]

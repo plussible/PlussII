@@ -15,9 +15,9 @@ pluss find name --prefix folder [--component name ...] [--search folder ...]
 
 | Argument | Meaning |
 |---|---|
-| `name` | the library: `fmt`, `nlopt`, `boost`, `torch` |
+| `name` | the library, as it is named in `plussmap.toml` |
 | `--prefix folder` | where it is installed: the folder that holds `include/` and `lib/` |
-| `--component name` | a compiled part of a large library, as in Boost's `filesystem`; give it once for each |
+| `--component name` | a compiled part of a large library, as in `--component filesystem`; give it once for each |
 | `--search folder` | another folder to look in for libraries this one needs; the folders of `CMAKE_PREFIX_PATH` are looked in too |
 
 ## How it looks

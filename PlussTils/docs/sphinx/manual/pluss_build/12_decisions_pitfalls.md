@@ -1,4 +1,4 @@
-# 8. Decisions and pitfalls
+# 12. Decisions and pitfalls
 
 ## Decisions
 
@@ -23,7 +23,7 @@ When a map is wrong, `pluss` names the line or the target and builds nothing.
 
 `souces` is not a key. `pluss` names the line and lists the keys a target takes.
 
-<!-- file: c8_typo/plussmap.toml -->
+<!-- file: c12_typo/plussmap.toml -->
 `plussmap.toml`:
 
 ```toml
@@ -36,7 +36,7 @@ souces = ["main.cpp"]
 ```
 <!-- /file -->
 
-<!-- run: c8_typo | pluss build 2>&1 -->
+<!-- run: c12_typo | pluss build 2>&1 -->
 ```bash
 pluss build 2>&1
 ```
@@ -50,7 +50,7 @@ The command ends with exit code 2.
 
 ### A file that is not there
 
-<!-- file: c8_nosource/plussmap.toml -->
+<!-- file: c12_nosource/plussmap.toml -->
 `plussmap.toml`:
 
 ```toml
@@ -63,7 +63,7 @@ sources = ["main.cpp", "helpers.cpp"]
 ```
 <!-- /file -->
 
-<!-- run: c8_nosource | pluss build 2>&1 -->
+<!-- run: c12_nosource | pluss build 2>&1 -->
 ```bash
 pluss build 2>&1
 ```
@@ -77,7 +77,7 @@ The command ends with exit code 2.
 
 ### Two targets that need each other
 
-<!-- file: c8_cycle/plussmap.toml -->
+<!-- file: c12_cycle/plussmap.toml -->
 `plussmap.toml`:
 
 ```toml
@@ -97,7 +97,7 @@ deps = ["first"]
 ```
 <!-- /file -->
 
-<!-- run: c8_cycle | pluss build 2>&1 -->
+<!-- run: c12_cycle | pluss build 2>&1 -->
 ```bash
 pluss build 2>&1
 ```
@@ -114,7 +114,7 @@ The command ends with exit code 2.
 The map is right, but the program includes a header that exists nowhere in the project. The compiler's message is shown,
 then `pluss` says which step failed.
 
-<!-- file: c8_noheader/main.cpp -->
+<!-- file: c12_noheader/main.cpp -->
 `main.cpp`:
 
 ```cpp
@@ -125,7 +125,7 @@ int main() {}
 ```
 <!-- /file -->
 
-<!-- run: c8_noheader | pluss build 2>&1 | grep -E "error:|failed" -->
+<!-- run: c12_noheader | pluss build 2>&1 | grep -E "error:|failed" -->
 ```bash
 pluss build 2>&1 | grep -E "error:|failed"
 ```

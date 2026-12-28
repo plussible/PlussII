@@ -1,0 +1,5 @@
+prefix=/where/it/was/installed
+Name: wide-16
+Version: 1.0
+Cflags: -I${prefix}/include -DWIDE_BITS=16
+Libs:

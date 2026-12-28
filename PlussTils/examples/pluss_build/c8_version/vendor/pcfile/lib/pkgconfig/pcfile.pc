@@ -1,0 +1,7 @@
+prefix=/where/it/was/installed
+includedir=${prefix}/include
+
+Name: pcfile
+Version: 2.5.1
+Cflags: -I${includedir} -DPCFILE_MODE=4
+Libs:

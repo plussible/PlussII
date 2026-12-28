@@ -1,0 +1,9 @@
+[project]
+name = "editor"
+
+[all]
+define = ["UNITS=\"metric\""]
+include = ["include"]
+
+[target.editor]
+sources = ["src/main.cpp", "src/helper.cpp"]

@@ -1,0 +1,9 @@
+[project]
+name = "parts"
+deps = ["wide"]
+
+[dependency.wide]
+prefix = "vendor/wide"
+
+[target.parts]
+sources = ["main.cpp"]

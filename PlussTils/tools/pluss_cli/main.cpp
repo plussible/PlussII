@@ -2128,12 +2128,21 @@ int command_find(const std::vector<std::string>& args) {
   if (request.name.empty() || request.prefix.empty()) { std::cerr << "pluss find: give the library's name and --prefix folder, as in: pluss find fmt --prefix /opt/homebrew/opt/fmt\n"; return 2; }
   try {
     const finder::Found found = finder::find(request);
+    // Folders under the current one are shown from it, so the same answer reads the same wherever the project is.
+    const std::string here = fs::current_path().generic_string();
+    const auto shown = [&](std::string text) {
+      for (std::size_t at = text.find(here + "/"); at != std::string::npos; at = text.find(here + "/", at)) text.erase(at, here.size() + 1);
+      for (std::size_t at = text.find(here); at != std::string::npos; at = text.find(here, at + 1)) {
+        if (at + here.size() == text.size() || text[at + here.size()] == ',' || text[at + here.size()] == ' ') text.replace(at, here.size(), ".");
+      }
+      return text;
+    };
     std::cout << request.name << (found.version.empty() ? "" : " " + found.version) << ": found in " << found.how << "\n";
-    for (const auto& file : found.files) std::cout << "  read " << file.string() << "\n";
+    for (const auto& file : found.files) std::cout << "  read " << shown(file.generic_string()) << "\n";
     const auto list = [&](const char* key, const std::vector<std::string>& items) {
       if (items.empty()) return;
       std::cout << key << " = [";
-      for (std::size_t i = 0; i < items.size(); ++i) std::cout << (i == 0 ? "" : ", ") << '"' << items[i] << '"';
+      for (std::size_t i = 0; i < items.size(); ++i) std::cout << (i == 0 ? "" : ", ") << '"' << shown(items[i]) << '"';
       std::cout << "]\n";
     };
     std::cout << "\nwhat a build adds:\n";

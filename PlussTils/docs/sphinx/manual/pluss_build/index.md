@@ -13,7 +13,11 @@ program that was built and run, and each project is kept in `PlussTils/examples/
 | [5. Libraries](05_libraries.md) | share code between programs and let one library use another |
 | [6. Third-party code](06_third_party.md) | use a library that is installed on the machine or kept beside the project |
 | [7. A large project](07_large_project.md) | put it together: folders, generated files, options and your own ways of building |
-| [8. Decisions and pitfalls](08_decisions_pitfalls.md) | choose between the forms, and read the messages when a file is wrong |
+| [8. Libraries installed on the machine](08_installed_libraries.md) | name a library by the folder it is installed in, and let `pluss` work out what it needs |
+| [9. A project in many folders](09_many_folders.md) | give each folder its own `plussmap.toml` and join them into one project |
+| [10. Your editor](10_editor.md) | have the editor see the same include paths and defines as the build |
+| [11. Moving a CMake project to pluss](11_from_cmake.md) | write each part of a `CMakeLists.txt` in `plussmap.toml`, and keep both while you move |
+| [12. Decisions and pitfalls](12_decisions_pitfalls.md) | choose between the forms, and read the messages when a file is wrong |
 
 The `pluss` commands work the same on macOS, Linux and Windows; the shell lines around them in this guide are for a Unix shell. `pluss` builds with the C++ compiler alone, so no other tool is
 needed. The [command reference](../../api/cli.md) lists every command, and the
@@ -29,5 +33,9 @@ needed. The [command reference](../../api/cli.md) lists every command, and the
 05_libraries
 06_third_party
 07_large_project
-08_decisions_pitfalls
+08_installed_libraries
+09_many_folders
+10_editor
+11_from_cmake
+12_decisions_pitfalls
 ```

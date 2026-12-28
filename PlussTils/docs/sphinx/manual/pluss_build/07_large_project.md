@@ -253,4 +253,4 @@ passed  data_test
 
 ## Where next
 
-[Chapter 8](08_decisions_pitfalls.md) helps you choose between the forms and reads the messages for a map that is wrong.
+[Chapter 8](08_installed_libraries.md) names libraries by the folder they are installed in. [Chapter 9](09_many_folders.md) gives each folder its own `plussmap.toml`, [chapter 10](10_editor.md) sets up your editor, [chapter 11](11_from_cmake.md) moves a CMake project over, and [chapter 12](12_decisions_pitfalls.md) helps you choose between the forms and reads the messages for a map that is wrong.

@@ -1,0 +1,4 @@
+[target.report]
+type = "static"
+sources = ["src/*.cpp"]
+deps = ["shapes"]

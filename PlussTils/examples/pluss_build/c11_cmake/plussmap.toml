@@ -1,0 +1,24 @@
+[project]
+name = "inventory"
+
+[dependency.records]
+prefix = "vendor/records"
+
+[target.stock]
+type = "static"
+sources = ["src/stock.cpp"]
+
+[target.inventory]
+sources = ["src/main.cpp"]
+deps = ["stock", "records"]
+define = ["SHOP_NAME=\"north\""]
+
+[target.audit]
+sources = ["src/audit.cpp"]
+deps = ["stock"]
+default = false
+
+[target.stock_test]
+type = "test"
+sources = ["tests/stock_test.cpp"]
+deps = ["stock"]

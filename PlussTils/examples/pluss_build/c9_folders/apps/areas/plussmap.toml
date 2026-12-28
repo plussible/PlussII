@@ -1,0 +1,3 @@
+[target.areas]
+sources = ["main.cpp"]
+deps = ["report"]
