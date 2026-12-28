@@ -1310,6 +1310,20 @@ class Finder {
   }
 };
 
-inline Found find(const Request& request) { return Finder(request).find(); }
+// A folder the compiler already searches, such as /usr/include, is left out of what a library adds: written as -I, it moves in
+// front of the compiler's own headers and breaks the standard library (#include_next <stdlib.h> no longer finds its file).
+inline bool is_system_folder(const std::string& folder) {
+  std::string clean = fs::path(folder).lexically_normal().generic_string();
+  while (clean.size() > 1 && clean.back() == '/') clean.pop_back();
+  if (clean == "/usr/include") return true;
+  const std::string multiarch = "/usr/include/";
+  return clean.rfind(multiarch, 0) == 0 && clean.find("-linux-gnu", multiarch.size()) == clean.size() - 10 && clean.find('/', multiarch.size()) == std::string::npos;
+}
+
+inline Found find(const Request& request) {
+  Found found = Finder(request).find();
+  found.includes.erase(std::remove_if(found.includes.begin(), found.includes.end(), is_system_folder), found.includes.end());
+  return found;
+}
 
 }  // namespace pluss_cli::finder
