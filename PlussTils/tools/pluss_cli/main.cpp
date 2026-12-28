@@ -22,6 +22,7 @@
 #endif
 #include "native_build.h"
 #include "package_command.h"
+#include "package_finder.h"
 #include "project_build.h"
 #include "project_layout.h"
 #include "ask_algorithm.h"
@@ -2110,6 +2111,45 @@ int command_check(const std::vector<std::string>& args) {
 }
 
 // pluss init: write out the plussmap.toml a folder's layout stands for, as the place to start departing from it.
+// pluss find: what pluss works out about an installed library from the folder it is in, and from which files.
+int command_find(const std::vector<std::string>& args) {
+  namespace finder = pluss_cli::finder;
+  finder::Request request;
+  for (std::size_t i = 0; i < args.size(); ++i) {
+    const std::string& arg = args[i];
+    const bool value = i + 1 < args.size();
+    if (arg == "--prefix" && value) request.prefix = fs::absolute(args[++i]);
+    else if (arg == "--component" && value) request.components.push_back(args[++i]);
+    else if (arg == "--search" && value) request.search.push_back(fs::absolute(args[++i]));
+    else if (arg.rfind("-", 0) == 0) { std::cerr << "pluss find: " << (value || arg.rfind("--", 0) != 0 ? "unknown option '" : "'") << arg << (value || arg.rfind("--", 0) != 0 ? "'" : "' needs a value") << ". See: pluss help find\n"; return 2; }
+    else if (request.name.empty()) request.name = arg;
+    else { std::cerr << "pluss find: one library at a time; '" << arg << "' is a second name\n"; return 2; }
+  }
+  if (request.name.empty() || request.prefix.empty()) { std::cerr << "pluss find: give the library's name and --prefix folder, as in: pluss find fmt --prefix /opt/homebrew/opt/fmt\n"; return 2; }
+  try {
+    const finder::Found found = finder::find(request);
+    std::cout << request.name << (found.version.empty() ? "" : " " + found.version) << ": found in " << found.how << "\n";
+    for (const auto& file : found.files) std::cout << "  read " << file.string() << "\n";
+    const auto list = [&](const char* key, const std::vector<std::string>& items) {
+      if (items.empty()) return;
+      std::cout << key << " = [";
+      for (std::size_t i = 0; i < items.size(); ++i) std::cout << (i == 0 ? "" : ", ") << '"' << items[i] << '"';
+      std::cout << "]\n";
+    };
+    std::cout << "\nwhat a build adds:\n";
+    list("include", found.includes);
+    list("define", found.defines);
+    list("flags", found.flags);
+    list("link", found.link);
+    if (found.header_only) std::cout << "(no library to link: the headers are all there is)\n";
+    for (const auto& note : found.notes) std::cout << "note: " << note << "\n";
+    return 0;
+  } catch (const finder::NotFound& error) {
+    std::cerr << "pluss find: " << error.what() << "\n";
+    return 1;
+  }
+}
+
 int command_init(const std::vector<std::string>& args) {
   if (args.size() > 1) { std::cerr << "pluss init: give at most one folder\n"; return 2; }
   const fs::path folder = fs::weakly_canonical(args.empty() ? fs::current_path() : fs::absolute(args[0]));
@@ -3148,6 +3188,7 @@ int main(int argc, char** argv) {
   if (command == "doc") return pluss_cli::doc::command(sdk_prefix().string(), args);
   if (command == "new") return command_new(args);
   if (command == "init") return command_init(args);
+  if (command == "find") return command_find(args);
   if (command == "setup") return pluss_cli::setup::command(self_path(), args);
   if (command == "kernel") return command_kernel(args);
   if (command == "update") return command_update(args);

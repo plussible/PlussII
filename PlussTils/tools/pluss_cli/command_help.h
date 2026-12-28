@@ -426,6 +426,35 @@ EXAMPLES
   pluss chronicle 2 --include-source
   make 2>&1 | pluss chronicle -
 )"},
+    {"find",
+     "  pluss find name --prefix folder                    show what pluss works out about an installed library\n",
+     R"(pluss find - show what pluss works out about an installed library, and from which files
+
+USAGE
+  pluss find name --prefix folder [--component name ...] [--search folder ...]
+
+  A [dependency.name] with a prefix and nothing else is built from what the library installed: its include folders, its
+  defines, and the libraries to link. This prints exactly that, with the files it was read from, so you can see what a
+  build will use, or copy lines into plussmap.toml to say it yourself.
+
+OPTIONS
+  name                  the library: fmt, nlopt, boost, torch
+  --prefix folder       where it is installed (the folder with include/ and lib/)
+  --component name      a compiled part of a large library, as in boost's filesystem; give it once for each
+  --search folder       another folder to look in for libraries this one needs (CMAKE_PREFIX_PATH is read too)
+
+HOW IT LOOKS
+  In this order, stopping at the first that answers: a rule for Torch, whose own files are scripts; the CMake package
+  records under lib/cmake (read as text; CMake is not run and need not be installed); the pkg-config file under
+  lib/pkgconfig (read as text); the folder's include/ and the libraries in lib/ that carry the name.
+
+EXIT CODE
+  0 found; 1 nothing in the folder describes the library; 2 the command line is wrong.
+
+EXAMPLES
+  pluss find fmt --prefix /opt/homebrew/opt/fmt
+  pluss find boost --prefix /opt/homebrew/opt/boost --component filesystem
+)"},
     {"new",
      "  pluss new name                                     start a project in a new folder\n",
      R"(pluss new - start a project in a new folder
@@ -773,6 +802,7 @@ BUILDING
                              %LOCALAPPDATA%\pluss\cache on Windows)
   PLUSS_DEPS                 a folder of third-party libraries to use instead of the project's [pack]
   CMAKE_PREFIX_PATH          where libraries installed elsewhere are, such as a conda environment
+  PKG_CONFIG_PATH            folders of .pc files, searched besides each library's own lib/pkgconfig
   PLUSS_USE_CMAKE=1          build programs with CMake
   PLUSS_CMAKE_ARGS           extra arguments for the CMake configure step (also selects CMake)
   CC, CFLAGS                 the C compiler and extra flags, for the C sources of a project (CXX and CXXFLAGS for C++)

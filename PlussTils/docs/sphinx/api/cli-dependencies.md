@@ -14,7 +14,8 @@ commit, or an archive. Name it in `deps` like any library. Use it instead of cop
 | `url`, `sha256` | the address of a `.tar.*` or `.zip` and its 64-character checksum | a released archive |
 | `sources` | patterns, inside that folder, of the files to compile | the folder has no `plussmap.toml` of its own, or you want only some files |
 | `include`, `define`, `flags`, `link` | what the compiler is given; paths are inside that folder | headers that are not in `include/` |
-| `prefix`, `libs` | a folder where a library is installed, and the names of its libraries to link | a library that is already on the machine (see [Installed libraries](#installed-libraries)) |
+| `prefix`, `libs` | a folder where a library is installed, and the names of its libraries to link (leave `libs` out and `pluss` reads them from the folder) | a library that is already on the machine (see [Installed libraries](#installed-libraries)) |
+| `components` | the compiled parts of a large library found in a `prefix`, such as `["filesystem"]` | a library that is made of several (Boost) |
 | `optional` | `true`: a missing `prefix` switches the library off instead of stopping the build | a library the program can do without |
 
 A dependency takes one of `path`, `git` or `url`. A commit and a checksum name the source exactly, so a later build
@@ -283,6 +284,38 @@ variable, so no machine's path is written in the file.
 Every dependency with a `prefix` defines `PLUSS_HAVE_<NAME>` (the name in capitals, other characters as `_`) as `1` when its
 folder was found and `0` when an `optional` one was missing. A missing folder that is not `optional` stops the build and
 names the library.
+
+### A prefix alone
+
+Write only the folder, and `pluss` works out the rest from what the library installed. It reads, in this order, and stops at the
+first that answers:
+
+1. a rule for Torch, whose own files are scripts, not records: its include folders, the defines it was built with, and the
+   libraries in its `lib/`;
+2. the CMake package records under `lib/cmake` (read as text; CMake is not run and need not be installed): the library's
+   targets, with what each defines, includes and links, and the targets those need;
+3. the pkg-config file under `lib/pkgconfig` (read as text), with the files it requires;
+4. the folder's own `include/`, and the libraries in `lib/` that carry the name.
+
+```toml
+[project]
+deps = ["pluss", "torch", "fmt"]
+
+[dependency.torch]
+prefix = "${env:TORCH_HOME}"
+
+[dependency.fmt]
+prefix = "/opt/homebrew/opt/fmt"
+```
+
+`components` names the compiled parts of a library that is made of several, as in `components = ["filesystem", "system"]`.
+`version = ">=1.80"` stops the build when the files in the folder say an older one is installed. Anything written beside
+`prefix` (`include`, `define`, `flags`, `link`) is added to what was found, so a library can be mostly discovered and
+adjusted by hand. A project that lists both `pluss` and `torch` in `deps` is compiled with `PLUSS_ENABLE_TORCH=1`.
+
+[`pluss find`](cli-find.md) prints what `pluss` works out for a folder, and the files it read, so the answer can be copied into
+`plussmap.toml` and written by hand. Where nothing in the folder describes the library, the build stops, names the places that
+were looked in, and says to give `libs`.
 
 ### Example 7: a folder of headers, found by its prefix
 

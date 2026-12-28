@@ -169,3 +169,4 @@ Tables:
 ## Compatibility
 
 A C++20 compiler is needed. The `pluss` command builds your programs without CMake; CMake 3.28 or newer is needed only if you build with CMake. See the download page for the archive for your system.
+- New: a `[dependency.name]` with only a `prefix` is built from what the library installed (its CMake package records, its pkg-config file, or its `include/` and `lib/`; Torch has a rule of its own), with no CMake or pkg-config program needed. `components` names the parts of a large library, `version` checks the installed one, and a project that lists both `pluss` and `torch` is built with `PLUSS_ENABLE_TORCH=1`. New `pluss find name --prefix folder` shows what is found. `[programs.name] mains = true` needs no `each`: it takes every file with `main()` in `src/` (or beside `plussmap.toml`).

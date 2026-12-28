@@ -17,10 +17,12 @@
 
 #include "native_build.h"
 #include "letpp.h"
+#include "package_finder.h"
 #include "project_file.h"
 
 namespace pluss_cli::project {
 
+namespace finder = pluss_cli::finder;
 using native::digest;
 using native::Records;
 using native::text_of;
@@ -474,6 +476,35 @@ class Planner {
         settings.public_define.push_back("PLUSS_HAVE_" + upper + "=0");
         return external_.emplace(dependency.name, std::move(settings)).first->second;
       }
+      if (dependency.libs.empty()) {
+        // Only the folder is given: what the library installed says what it needs.
+        finder::Request request;
+        request.name = dependency.name;
+        request.prefix = prefix;
+        request.components = dependency.components;
+        finder::Found found;
+        try {
+          found = finder::find(request);
+        } catch (const finder::NotFound& error) {
+          if (dependency.optional) {
+            settings = Settings{};
+            settings.public_define.push_back("PLUSS_HAVE_" + upper + "=0");
+            return external_.emplace(dependency.name, std::move(settings)).first->second;
+          }
+          throw Mistake{"dependency '" + dependency.name + "': " + error.what()};
+        }
+        if (!dependency.version.empty()) {
+          if (found.version.empty()) throw Mistake{"dependency '" + dependency.name + "': 'version' is set, but the files in '" + prefix.string() + "' do not say which version it is"};
+          check_version(dependency, found.version);
+        }
+        for (const auto& item : found.includes) settings.public_include.push_back(item);
+        for (const auto& item : found.defines) settings.public_define.push_back(item);
+        for (const auto& item : found.flags) settings.public_flags.push_back(item);
+        for (const auto& item : found.link) settings.public_link.push_back(item);
+        for (const auto& note : found.notes) std::cerr << "pluss: dependency '" << dependency.name << "': " << note << "\n";
+        settings.public_define.push_back("PLUSS_HAVE_" + upper + "=1");
+        return external_.emplace(dependency.name, std::move(settings)).first->second;
+      }
       if (fs::is_directory(prefix / "include", ec)) settings.public_include.push_back((prefix / "include").generic_string());
       std::vector<fs::path> libraries;
       for (const char* folder : {"lib", "lib64"}) {
@@ -763,6 +794,13 @@ class Planner {
       extra(settings.public_flags);
     }
     if (needs.pluss) {
+      // A program that uses PlussII and Torch together gets the switch PlussII's Torch bridge looks for.
+      const auto torch = std::find_if(needs.dependencies.begin(), needs.dependencies.end(), [](const Dependency* d) {
+        std::string name = d->name;
+        for (char& c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return name == "torch" || name == "libtorch";
+      });
+      if (torch != needs.dependencies.end()) shared.push_back("-DPLUSS_ENABLE_TORCH=1");
       for (const auto& definition : sdk().definitions) shared.push_back("-D" + definition);
       for (const auto& folder : sdk().includes) shared.insert(shared.end(), {"-isystem", folder});
     }

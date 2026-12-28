@@ -266,6 +266,7 @@ struct Dependency {
   // An installed library folder (`prefix`, ${env:NAME} allowed): its include/ and lib/ are used, and `libs` names what to link.
   std::string prefix;
   std::vector<std::string> libs;
+  std::vector<std::string> components;  // compiled parts of a large library found in `prefix` (boost: filesystem, system)
   bool optional = false;  // missing: switched off (PLUSS_HAVE_<NAME>=0) instead of stopping the build
   Settings settings;  // all of it reaches what depends on the dependency
   // Source taken from somewhere else: a folder (`path`), a commit (`git` and `rev`) or an archive (`url` and `sha256`).
@@ -986,7 +987,14 @@ class ProjectReader {
     std::vector<std::string> each_of, excluded;
     list_into(table, "each", each_of);
     list_into(table, "exclude", excluded);
-    if (each_of.empty()) fail(table, where + " has no 'each'");
+    // mains = true: only a file that defines main() is a program; with no 'each', the sources are src/ when the project has
+    // one, else the .cpp files beside plussmap.toml.
+    if (each_of.empty()) {
+      const Value* flag = table.get("mains");
+      if (flag == nullptr || flag->kind != Value::Kind::boolean || !flag->flag) fail(table, where + " has no 'each'; list the files, or write mains = true to take every file with a main()");
+      std::error_code ec;
+      each_of.push_back(fs::is_directory(project.root / "src", ec) ? "src/**/*.cpp" : "*.cpp");
+    }
     // mains = true: only a file that defines main() is a program; the other files the patterns match are compiled once, as a
     // library of the group that every program of it links.
     bool mains = false;
@@ -1059,7 +1067,7 @@ class ProjectReader {
 
   Dependency dependency_of(const std::string& name, const Value& table) const {
     const std::string where = "[dependency." + name + "]";
-    const std::set<std::string> known = sectioned({"include", "define", "flags", "link", "framework", "pkg-config", "version", "path", "git", "rev", "url", "sha256", "sources", "prefix", "libs", "optional"});
+    const std::set<std::string> known = sectioned({"include", "define", "flags", "link", "framework", "pkg-config", "version", "path", "git", "rev", "url", "sha256", "sources", "prefix", "libs", "components", "optional"});
     only(table, known, where);
     check_platform_tables(table, known, "dependency." + name);
     Dependency dependency;
@@ -1069,6 +1077,7 @@ class ProjectReader {
     dependency.version = string_of(table, "version", "");
     dependency.prefix = string_of(table, "prefix", "");
     list_into(table, "libs", dependency.libs);
+    list_into(table, "components", dependency.components);
     if (const Value* optional = table.get("optional")) {
       if (optional->kind != Value::Kind::boolean) fail(*optional, "'optional' is true or false");
       dependency.optional = optional->flag;
@@ -1084,7 +1093,8 @@ class ProjectReader {
       dependency.settings.public_link.push_back("-framework");
       dependency.settings.public_link.push_back(framework);
     }
-    if (!dependency.version.empty() && dependency.pkg_config.empty()) fail(table, where + ": 'version' is checked with pkg-config; give 'pkg-config' too");
+    if (!dependency.components.empty() && (dependency.prefix.empty() || !dependency.libs.empty())) fail(table, where + ": 'components' names the parts of a library found in a 'prefix'; give 'prefix' and leave out 'libs'");
+    if (!dependency.version.empty() && dependency.pkg_config.empty() && dependency.prefix.empty()) fail(table, where + ": 'version' is checked against what pkg-config or the 'prefix' reports; give one of them too");
     dependency.path = string_of(table, "path", "");
     dependency.git = string_of(table, "git", "");
     dependency.rev = string_of(table, "rev", "");

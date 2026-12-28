@@ -143,6 +143,7 @@
         { label: "test", path: "api/cli-test.html" },
         { label: "check", path: "api/cli-check.html" },
         { label: "new", path: "api/cli-new.html" },
+        { label: "find", path: "api/cli-find.html" },
         { label: "init", path: "api/cli-init.html" },
         { label: "package", path: "api/cli-package.html" },
         { label: "plussmap.toml", path: "api/cli-project-file.html" },

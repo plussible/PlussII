@@ -677,6 +677,35 @@ write(prefixed, "plussmap.toml", '[project]\nname = "app"\n[dependency.turbo]\nl
 r = run("build", cwd=prefixed)
 check("libs without a prefix is refused", r.returncode != 0 and "'libs' names libraries inside a 'prefix'" in r.stderr, r)
 
+# ---- a prefix alone: what the library installed says what it needs --------------------------------------------------
+found = TOP / "found"
+use = '#include <iostream>\n#include <widget.h>\nint main() { std::cout << WIDGET_LEVEL << " " << WIDGET_MODE << "\\n"; }\n'
+write(found, "cm/include/widget.h", "#pragma once\n")
+write(found, "cm/lib/cmake/widget/widget-targets.cmake",
+      'add_library(widget::widget INTERFACE IMPORTED)\nset_target_properties(widget::widget PROPERTIES\n  INTERFACE_COMPILE_DEFINITIONS "WIDGET_LEVEL=3;$<$<CONFIG:Debug>:WIDGET_DEBUG>"\n'
+      '  INTERFACE_INCLUDE_DIRECTORIES "$<BUILD_INTERFACE:/nowhere>;${_IMPORT_PREFIX}/include"\n)\n')
+write(found, "pc/include/widget.h", "#pragma once\n")
+write(found, "pc/lib/pkgconfig/widget.pc", "prefix=/elsewhere\nincludedir=${prefix}/include\nName: widget\nVersion: 2.5.1\nCflags: -I${includedir} -DWIDGET_LEVEL=4\nLibs:\n")
+write(found, "plain/include/widget.h", "#pragma once\n")
+for kind, level in (("cm", "3"), ("pc", "4"), ("plain", "")):
+    project = found / ("p_" + kind)
+    write(project, "main.cpp", use if level else use.replace("WIDGET_LEVEL", "5"))
+    extra = '\nversion = ">=2.0"' if kind == "pc" else ""
+    write(project, "plussmap.toml", '[project]\nname = "p"\ndeps = ["widget"]\n[all]\ndefine = ["WIDGET_MODE=7"]\n[dependency.widget]\nprefix = "%s"%s\n[programs.apps]\nmains = true\n' % ((found / kind).as_posix(), extra))
+    r = run("run", cwd=project)
+    expect = (level or "5") + " 7"
+    check("a prefix alone is read from its " + {"cm": "CMake package records", "pc": "pkg-config file", "plain": "include folder"}[kind], r.returncode == 0 and r.stdout.strip().endswith(expect), r)
+write(found, "p_pc/plussmap.toml", '[project]\nname = "p"\ndeps = ["widget"]\n[all]\ndefine = ["WIDGET_MODE=7"]\n[dependency.widget]\nprefix = "%s"\nversion = ">=3.0"\n[programs.apps]\nmains = true\n' % (found / "pc").as_posix())
+r = run("build", cwd=found / "p_pc")
+check("a version the prefix does not meet is refused", r.returncode != 0 and "2.5.1" in (r.stdout + r.stderr), r)
+write(found, "t/include/torch/torch.h", "#pragma once\n")
+write(found, "t/main.cpp", '#include <iostream>\n#include <torch/torch.h>\nint main() {\n#ifdef PLUSS_ENABLE_TORCH\n std::cout << "switched on\\n";\n#endif\n}\n')
+write(found, "t/plussmap.toml", '[project]\nname = "t"\ndeps = ["pluss", "torch"]\n[dependency.torch]\nprefix = "%s"\n[programs.apps]\nmains = true\npch = "none"\n' % (found / "t").as_posix())
+r = run("run", cwd=found / "t")
+check("PlussII together with Torch switches Torch support on", r.returncode == 0 and "switched on" in r.stdout, r)
+r = run("find", "widget", "--prefix", str(found / "cm"), cwd=found)
+check("pluss find shows what a prefix gives", r.returncode == 0 and 'define = ["WIDGET_LEVEL=3"]' in r.stdout, r)
+
 # ---- mains = true: programs are the files with a main(), the other files are shared -------------------------------
 mixed = TOP / "mixed"
 write(mixed, "src/util.h", "int twice(int);\n")

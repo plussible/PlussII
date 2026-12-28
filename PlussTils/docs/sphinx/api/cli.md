@@ -22,6 +22,7 @@ Version numbers, paths and compiler names will be those of your own machine.
 | `pluss ask` | finds current documentation and optionally asks your configured model | [ask](cli-ask.md) |
 | `pluss chronicle` | explains the last failure: what, where, and where to begin | [chronicle](cli-chronicle.md) |
 | `pluss new` | starts a project in a new folder | [new](cli-new.md) |
+| `pluss find` | shows what `pluss` works out about an installed library, and from which files | [find](cli-find.md) |
 | `pluss init` | writes the project file a folder's layout stands for | [init](cli-init.md) |
 | `pluss package` | lays out and zips a download of your own | [package](cli-package.md) |
 | `plussmap.toml` | the project file | [plussmap.toml](cli-project-file.md) |
@@ -59,6 +60,7 @@ cli-ask
 cli-chronicle
 cli-new
 cli-init
+cli-find
 cli-package
 cli-project-file
 cli-dependencies
