@@ -13,10 +13,10 @@ on:
       - .github/actions/rocky8/**
 
 env:
-  PACK: deps-3
+  PACK: deps-4
   # deps-3 differs from deps-2 on Linux only (it adds FreeType, curl and SQLite); the macOS and Windows archives are
   # deps-2's, which are deps-1's, unchanged. Empty UNCHANGED_FROM to build every system anew.
-  UNCHANGED_FROM: deps-2
+  UNCHANGED_FROM: deps-3
 
 permissions:
   contents: write
