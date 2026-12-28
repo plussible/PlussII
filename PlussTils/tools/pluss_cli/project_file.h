@@ -982,6 +982,13 @@ class ProjectReader {
       if (value->kind != Value::Kind::boolean) fail(*value, "'default' is true or false");
       target.by_default = value->flag;
     }
+    for (const auto& section : here_) {  // [target.x.option] default = true: a target an option switches on (or off)
+      const Value* here = table.get(section);
+      const Value* value = here != nullptr ? here->get("default") : nullptr;
+      if (value == nullptr) continue;
+      if (value->kind != Value::Kind::boolean) fail(*value, "'default' is true or false");
+      target.by_default = value->flag;
+    }
     if (const Value* value = table.get("timeout")) {
       if (value->kind != Value::Kind::integer || value->number < 1 || value->number > 86400) fail(*value, "'timeout' is a number of seconds, 1 to 86400");
       target.timeout = value->number;

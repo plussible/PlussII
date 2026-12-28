@@ -808,13 +808,20 @@ std::optional<BuildRequest> read_request(const std::string& command, const std::
       return std::nullopt;
     }
   }
+  if (request.sources.empty() && !stray.empty()) {
+    std::cerr << "pluss " << command << ": there is no file called '" << stray << "'. Write the file with its extension (.cpp, .cc, .cxx or .pls), as in: pluss "
+              << command << " " << stray << ".cpp\n";
+    return std::nullopt;
+  }
   if (request.sources.empty()) {
     std::cerr << "pluss " << command << ": give a .cpp or .pls file, for example: pluss " << command << " hello.cpp\n";
     return std::nullopt;
   }
   for (const auto& source : request.sources) {
     if (!fs::is_regular_file(source)) {
-      std::cerr << "pluss " << command << ": '" << source.string() << "' is not a file\n";
+      std::error_code shown;
+      const fs::path near = fs::relative(source, fs::current_path(), shown);
+      std::cerr << "pluss " << command << ": '" << (shown || near.empty() ? source.string() : near.generic_string()) << "' is not a file\n";
       // In a project the file may be in a folder of it: say where, and how the project builds it.
       std::error_code ec;
       if (const auto project = project_file_for({}, false); project && source.filename() != source.stem()) {

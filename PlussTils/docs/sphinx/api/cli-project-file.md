@@ -214,7 +214,8 @@ The command ends with exit code 2.
 ### Example 3: settings, and a part that can be left out
 
 `default` lists the systems where an option is on. `[x.option]` adds to `[x]` when it is on, `[x.no-option]` when it is
-off.
+off. A target of its own that only the option builds is written `default = false` in the target and `default = true` in its
+`[target.x.option]` table.
 
 `plussmap.toml`:
 

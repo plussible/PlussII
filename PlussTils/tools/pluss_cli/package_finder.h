@@ -1036,7 +1036,7 @@ class Finder {
     std::string exact, same, only;
     int imported = 0;
     for (const auto& [name, target] : records.targets) {
-      if (target.properties.empty() && target.alias.empty()) continue;
+      if (target.properties.empty() && target.alias.empty() && (target.kind.empty() || target.kind == "UNKNOWN")) continue;
       ++imported;
       only = name;
       const std::string p = lower(part(name)), s = lower(space(name));
@@ -1051,7 +1051,7 @@ class Finder {
     // Names like Arrow::arrow_shared and Arrow::arrow_static: the shared one.
     std::string shared, any;
     for (const auto& [name, target] : records.targets) {
-      if (target.properties.empty() && target.alias.empty()) continue;
+      if (target.properties.empty() && target.alias.empty() && (target.kind.empty() || target.kind == "UNKNOWN")) continue;
       const std::string s = lower(space(name)), p = lower(part(name));
       if (s != wanted && s.find(wanted) == std::string::npos && p.find(wanted) == std::string::npos) continue;
       if (any.empty()) any = name;
