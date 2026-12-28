@@ -1,0 +1,47 @@
+name: verify the rebuilt Linux downloads
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: the build run that made plussii-cpp-ubuntu-24.04 and plussii-cpp-ubuntu-24.04-arm
+        type: string
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: "ubuntu 22.04 g++ 11",  runner: ubuntu-24.04,     artifact: plussii-cpp-ubuntu-24.04,     image: "ubuntu:22.04",   pre: "apt-get update && apt-get install -y unzip g++", env: ""}
+          - {name: "ubuntu 24.04 g++ 13",  runner: ubuntu-24.04,     artifact: plussii-cpp-ubuntu-24.04,     image: "ubuntu:24.04",   pre: "apt-get update && apt-get install -y unzip g++", env: ""}
+          - {name: "debian 12 g++ 12",      runner: ubuntu-24.04,     artifact: plussii-cpp-ubuntu-24.04,     image: "debian:12",      pre: "apt-get update && apt-get install -y unzip g++", env: ""}
+          - {name: "rocky 8 toolset 11",    runner: ubuntu-24.04,     artifact: plussii-cpp-ubuntu-24.04,     image: "rockylinux:8",   pre: "dnf install -y unzip gcc-toolset-11-gcc-c++", env: "/opt/rh/gcc-toolset-11/root/usr/bin"}
+          - {name: "rocky 8 toolset 13",    runner: ubuntu-24.04,     artifact: plussii-cpp-ubuntu-24.04,     image: "rockylinux:8",   pre: "dnf install -y unzip gcc-toolset-13-gcc-c++", env: "/opt/rh/gcc-toolset-13/root/usr/bin"}
+          - {name: "rocky 9 g++ 11",        runner: ubuntu-24.04,     artifact: plussii-cpp-ubuntu-24.04,     image: "rockylinux:9",   pre: "dnf install -y unzip gcc-c++", env: ""}
+          - {name: "ubuntu 22.04 arm g++ 11", runner: ubuntu-24.04-arm, artifact: plussii-cpp-ubuntu-24.04-arm, image: "ubuntu:22.04", pre: "apt-get update && apt-get install -y unzip g++", env: ""}
+          - {name: "debian 12 arm g++ 12",  runner: ubuntu-24.04-arm, artifact: plussii-cpp-ubuntu-24.04-arm, image: "debian:12",      pre: "apt-get update && apt-get install -y unzip g++", env: ""}
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    timeout-minutes: 40
+    steps:
+      - name: Only what a new user has
+        run: ${{ matrix.pre }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dl
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Unpack and build the page's first program
+        run: |
+          [ -n "${{ matrix.env }}" ] && export PATH="${{ matrix.env }}:$PATH"
+          c++ --version | head -1
+          unzip -q dl/*.zip -d sdk
+          D="$(echo $PWD/sdk/*)"
+          "$D/bin/pluss" version
+          mkdir -p hello-plussii && cd hello-plussii
+          printf '#include <iostream>\n#include <pluss/pluss.h>\nint main() {\n  const pluss::Series x = pluss::make_series({1.0, 2.0, 3.0});\n  std::cout << x.mean().item<double>() << "\\n";\n}\n' > main.cpp
+          printf '[project]\nname = "hello_plussii"\n\n[target.hello_plussii]\nsources = ["main.cpp"]\ndeps = ["pluss"]\n' > plussmap.toml
+          "$D/bin/pluss" doctor || true
+          out="$("$D/bin/pluss" run 2>&1)" && status=0 || status=$?
+          echo "$out" | tail -12
+          [ "$status" = 0 ] && echo "$out" | tail -1 | grep -qx 2
