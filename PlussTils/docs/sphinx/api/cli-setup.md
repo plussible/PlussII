@@ -18,9 +18,20 @@ pluss setup --remove [--dir folder]
 | `--no-path` | make the pointer and leave your `PATH` for you to change |
 | `--remove` | undo: take the pointer and the `PATH` line away |
 
-Setup puts a pointer to the download in one folder of your own and adds that folder to your `PATH`, once, saying which
-file it changed. There is one such line: setting up with `--dir` moves it to that folder. After unpacking a newer download, run `setup` from the new one: only the pointer moves. The download
+Setup puts a link to this `pluss` in one folder of your own (`~/.pluss/bin`, or `folder/bin` with `--dir`; on Windows the
+link is a file called `pluss.cmd`) and adds that folder to your `PATH`, once, saying which file it changed. On macOS and
+Linux the change is one marked line in your shell's startup file (the one `SHELL` names, and `ZDOTDIR` for zsh); on
+Windows it is your user `PATH`. Run it once from the download, by its path. Running `setup` from a newer download moves the
+link to it. There is one such line: setting up with `--dir` moves it to that folder. After unpacking a newer download, run `setup` from the new one: only the pointer moves. The download
 itself is never changed. On Windows, run `.\pluss.exe setup` in PowerShell.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | done |
+| `1` | something could not be written; the message says what to do by hand |
+| `2` | the command line is wrong |
 
 ## Examples
 

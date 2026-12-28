@@ -64,6 +64,7 @@ A PROJECT
   --profile name        relwithdebinfo (the default), release, debug, or a [profile.name] of plussmap.toml
   --with name           turn an [option.name] of plussmap.toml on
   --without name        turn it off
+  --platform name       build and run for a [platform.name] of plussmap.toml (see: pluss help plussmap.toml)
   --jobs N              files compiled at once, 1 to 999
   --build-dir path      put the build in this folder instead of the cache
   --clean               discard the build first
@@ -120,6 +121,8 @@ OPTIONS
   --profile name        relwithdebinfo (the default), release, debug, or a [profile.name] of plussmap.toml
   --with name           turn an [option.name] of plussmap.toml on
   --without name        turn it off
+  --platform name       build for a [platform.name] of plussmap.toml (see: pluss help plussmap.toml)
+  --project folder      the project to use when you are not inside it
   --jobs N              files compiled at once, 1 to 999
   --build-dir path      put the results in this folder instead of the cache
   --clean               discard what was built and start again
@@ -155,7 +158,8 @@ USAGE
 OPTIONS
   --out folder          where the zip goes (default: dist/ in the project)
   --suffix name         add -name to the zip's name, to tell two flavours of one version apart
-  --with name, --without name, --profile name, --jobs N, --build-dir path, --clean, --verbose
+  --with name, --without name, --profile name, --platform name, --jobs N, --build-dir path, --clean, --verbose,
+  -k, --project folder
                         as for pluss build. Targets cannot be named: [package] names them.
 
 THE [package] TABLE
@@ -195,8 +199,10 @@ WHAT A TEST IS
 OPTIONS
   name ...              run only the tests whose names contain one of these words
                         (this also runs tests marked "default = false")
-  --release, --debug, --profile name, --with name, --without name, --build-dir path, --clean, --verbose, -k
+  --release, --debug, --profile name, --with name, --without name, --platform name, --build-dir path, --clean,
+  --verbose, -k, --project folder
                         as for pluss build
+  --unlisted            run nothing: list the test files that no target builds (exit 1 if any)
   --jobs N              files compiled at once, and tests run at once, 1 to 999
   --test-jobs N         tests run at once, without limiting the compiles
   --timeout N           seconds after which a test that names no limit of its own is stopped
@@ -767,6 +773,14 @@ BUILDING
   CMAKE_PREFIX_PATH          where libraries installed elsewhere are, such as a conda environment
   PLUSS_USE_CMAKE=1          build programs with CMake
   PLUSS_CMAKE_ARGS           extra arguments for the CMake configure step (also selects CMake)
+  CC, CFLAGS                 the C compiler and extra flags, for the C sources of a project (CXX and CXXFLAGS for C++)
+  PLUSS_NVCC                 the CUDA compiler for a program that needs one (otherwise CUDA_HOME, CUDA_PATH or
+                             CUDA_ROOT/bin/nvcc, then nvcc on PATH, then /usr/local/cuda)
+  PLUSS_CUDNN_ROOT           where cuDNN is (otherwise CUDNN_ROOT, CUDNN_PATH, CUDNN_HOME, a folder of CPATH with
+                             cudnn.h, then /usr)
+  XDG_CACHE_HOME             where the cache is on Linux when PLUSS_CACHE_DIR is not set (then ~/.cache/pluss)
+  HOME, USERPROFILE          the user's folder: ~/.pluss, the cache on macOS, and the shell's startup file for setup
+  SHELL, ZDOTDIR             which startup file pluss setup adds the PATH line to (macOS and Linux)
 
 ASK
   PLUSS_ASK_PROVIDER         ollama or openai
@@ -779,7 +793,13 @@ OTHER
   PLUSS_PREFIX               the PlussII download to read, when pluss is not inside one
   PLUSS_PYTHON               the Python used by pluss kernel
   PLUSS_NO_CHRONICLE=1       keep no record of failures
+  PLUSS_NO_UPDATE_CHECK=1    never ask whether a newer release exists (pluss version, pluss doctor)
   PLUSS_RELEASE_CHANNEL      the channel name pluss package records
+  PLUSS_ASK_HOME             the folder pluss_ask reads its documentation from (the command-only build)
+
+SET BY PLUSS
+  PLUSS_NOTEBOOK=1           set for a program that pluss run --report or a notebook kernel starts: tables and plots
+                             are handed back to pluss as HTML and SVG instead of opening windows
 )"},
     {"version",
      "  pluss version                                      print the version\n",

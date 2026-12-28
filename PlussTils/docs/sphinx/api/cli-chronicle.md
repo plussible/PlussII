@@ -37,6 +37,14 @@ It ends with exit code 2 when the arguments are wrong, and with exit code 1 when
 | `--list` | Print one entry for each kept failure, newest first, with the command that failed and one line on what happened. |
 | `--clear` | Delete every kept failure and say how many there were. Nothing else is done, whatever else is given. |
 
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | a failure was explained, the list was printed or cleared, or there was nothing to explain |
+| `1` | the page cannot be written |
+| `2` | the command line is wrong |
+
 ## Where the failures come from
 
 A failure is kept at the moment the command that failed ends. A command that succeeds keeps nothing.

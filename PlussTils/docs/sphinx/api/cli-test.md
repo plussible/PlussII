@@ -11,18 +11,41 @@ however the tests finish.
 ## Usage
 
 ```text
-pluss test [name ...] [options]
+pluss test [folder] [name ...] [options] [-- arguments]
 ```
 
-Give words to run only the tests whose names contain one of them. The options are those of
-[`pluss build`](cli-build.md), and two of its own:
+Give words to run only the tests whose names contain one of them; naming a word also runs a test marked
+`default = false`.
 
 | Option | Meaning |
 |---|---|
-| `--timeout N` | stop a test after `N` seconds, when it names no limit of its own |
-| `--test-jobs N` | run at most `N` tests at once, without limiting how many files compile at once |
+| `folder` | the project's folder, when it is not the current one |
 | `--project folder` | the project to test, when the command is started outside it |
+| `name ...` | run only the tests whose names contain one of these words |
+| `--release`, `--debug` | optimise fully, or build with debug information and no optimisation |
+| `--profile name` | `relwithdebinfo` (the default), `release`, `debug`, `asan`, `tsan`, `ubsan`, or a `[profile.name]` of `plussmap.toml` |
+| `--with name`, `--without name` | turn an `[option.name]` of `plussmap.toml` on or off |
+| `--platform name` | build and run the tests for a [`[platform.name]`](cli-platforms.md) |
+| `--build-dir path` | put the build in this folder instead of the cache |
+| `--clean` | discard what was built and start again |
+| `--verbose` | show every command as it runs |
+| `-k`, `--keep-going` | carry on past a failed step and report every failure |
+| `--jobs N` | how many files to compile at once, and how many tests to run at once, 1 to 999 |
+| `--test-jobs N` | run at most `N` tests at once, without limiting how many files compile at once, 1 to 999 |
+| `--timeout N` | stop a test after `N` seconds (up to five digits), when it names no limit of its own |
+| `--unlisted` | run nothing; list the test files that no target builds, and exit 1 if there are any |
 | `-- arguments` | given to every test program chosen, after its `args` |
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | every test passed |
+| `1` | a test failed, or the build did |
+| `2` | there are no tests, no test matches the words, or the command line is wrong |
+
+Each test prints one line, `passed` or `FAILED`, and a failed test's output is shown under its line. A test the system
+stops for lack of memory is run again on its own. The last line counts the tests that passed.
 
 A file named like a test (`test_*.cpp`, `*_test.cpp`, `*_tests.cpp`) that lies beside a test but is in no target is
 mentioned before the build. When a file that `git` does not track fails to compile, `pluss` says so.

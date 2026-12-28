@@ -11,8 +11,15 @@ small program, runs it, and says what to fix if a step fails. Run it first on a 
 pluss doctor
 ```
 
-The exit code is 0 when everything needed to run programs is in place. The test program prints the version, the
+Each step prints `[ok]` or `[FAIL]` with what to do. It finds the download and the C++ compiler (`CXX` names another), then builds and runs a small program against the download. CMake, version 3.28 or newer, is checked only when programs are set to be built with it; otherwise it is needed just for folders with a `CMakeLists.txt`. For notebooks use [`pluss kernel check`](cli-kernel/check.md). The exit code is 0 when everything needed to run programs is in place. The test program prints the version, the
 compiler, the system and the compute platforms it can use.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | everything needed to build and run is in place |
+| `1` | something is missing; each `[FAIL]` line says what to do |
 
 ## Examples
 

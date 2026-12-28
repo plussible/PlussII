@@ -8,8 +8,32 @@ download and zips it. This is how PlussII's own downloads are made.
 ## Usage
 
 ```text
-pluss package [--out folder] [--suffix name] [--with name | --without name]
+pluss package [--out folder] [--suffix name] [options]
 ```
+
+Targets cannot be named on the command line: `[package]` names them. Program arguments are not accepted.
+
+| Option | Meaning |
+|---|---|
+| `--out folder` | where the zip goes (default: `dist/` in the project) |
+| `--suffix name` | add `-name` to the zip's name, to tell two flavours of one version apart |
+| `--with name`, `--without name` | turn an `[option.name]` of `plussmap.toml` on or off |
+| `--profile name` | the way to build; the default for a package is `release` |
+| `--platform name` | build for a [`[platform.name]`](cli-platforms.md) |
+| `--jobs N` | how many files to compile at once, 1 to 999 |
+| `--build-dir path` | put the build in this folder instead of the cache |
+| `--clean` | discard what was built and start again |
+| `--verbose` | show every command as it runs |
+| `-k`, `--keep-going` | carry on past a failed step and report every failure |
+| `--project folder` | the project to package, when you are not inside it |
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | the zip was written, and its path printed |
+| `1` | the build failed |
+| `2` | there is no `[package]` in `plussmap.toml`, targets were named, or the command line is wrong |
 
 The result is `<name>-<version>-<system>-<processor>.zip`, in `dist/` unless `--out` names another folder, and the
 command prints its path. The build is a release build.

@@ -5,15 +5,17 @@
 Registers a C++ notebook kernel that runs PlussII, so a notebook can use it like any other language.
 
 ```text
-pluss kernel install [name] [--pin] [--clang-repl path] [--sysroot path] [--yes]
+pluss kernel install [name] [--pin] [--clang-repl path] [--sysroot path] [--extra-flags flags] [--yes]
 ```
 
 | Option | Meaning |
 |---|---|
-| `name` | what the kernel is called and shown as; `pluss` when left out |
+| `name` | what the kernel is called and shown as; `pluss` when left out, lower-cased. Different names keep kernels side by side. `--name name` is the same |
+| `--name name` | the same as giving `name` |
 | `--pin` | keep this kernel on this download, whatever `pluss setup` chooses later |
 | `--clang-repl path` | which `clang-repl` runs the cells, when it is not found by itself |
-| `--sysroot path` | the system SDK to compile against (macOS) |
+| `--sysroot path` | the system SDK to compile against (macOS), when `clang-repl` cannot read the default one |
+| `--extra-flags flags` | extra compiler flags for the kernel |
 | `--yes` | also add the editor setting and extension, without asking |
 
 It needs Python 3 with `ipykernel` and `jupyter_client` (`PLUSS_PYTHON` chooses the Python), and `clang-repl` from LLVM.

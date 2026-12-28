@@ -20,6 +20,14 @@ pluss init [folder]
 
 It does not overwrite: a folder that already has a `plussmap.toml` is left alone.
 
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | `plussmap.toml` was written |
+| `1` | there is already a `plussmap.toml`, or there are no sources in `src/` or `lib/` |
+| `2` | more than one folder was given |
+
 ## Examples
 
 ### Example 1: a program and a library

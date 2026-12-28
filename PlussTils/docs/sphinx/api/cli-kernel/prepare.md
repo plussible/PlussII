@@ -10,7 +10,7 @@ time it starts on it; this command does that ahead of time. [`pluss update`](../
 pluss kernel prepare
 ```
 
-It takes no options. It does nothing, and says nothing, when no kernel follows the download in use or when Jupyter's
+It takes no options. It also puts the program the kernels start with in `~/.pluss/kernel`. It does nothing, and says nothing, when no kernel follows the download in use or when Jupyter's
 Python packages are not installed.
 
 ## Examples

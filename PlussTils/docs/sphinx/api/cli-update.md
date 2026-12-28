@@ -65,6 +65,68 @@ On Windows a running program cannot be replaced. When the copy you are running i
 goes in `<channel>-2` instead, and the next update puts it back. The download is checked with `certutil` and unpacked
 with `tar`, which Windows provides.
 
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | it is installed, or there is nothing newer |
+| `1` | a step failed; nothing was changed |
+| `2` | the command line is wrong |
+
+## Examples
+
+### Example 1: is there something newer?
+
+`--check` downloads nothing and changes nothing. Run from a download older than the newest release, it names the file, its size and where it would go. `--dir` moves that place, and the channel is `steady` here because it is named.
+
+```bash
+pluss update --check --channel steady --dir /tmp/plussii-demo
+```
+
+```text
+A newer steady release is available: plussii-cpp-0.0.7-Darwin-arm64-mps.zip (118 MB).
+It will be installed in /tmp/plussii-demo/sdk/steady,
+and the pluss command in your terminals will run it.
+```
+
+### Example 2: the plain download instead of the GPU one
+
+`--cpu` takes the download without a GPU backend, so on an Apple Silicon Mac the name loses `-mps`.
+
+```bash
+pluss update --check --channel steady --dir /tmp/plussii-demo --cpu
+```
+
+```text
+A newer steady release is available: plussii-cpp-0.0.7-Darwin-arm64.zip (118 MB).
+It will be installed in /tmp/plussii-demo/sdk/steady,
+and the pluss command in your terminals will run it.
+```
+
+### Example 3: a channel that does not exist
+
+```bash
+pluss update --channel nightly --check
+```
+
+```text
+pluss update: the channel is steady or transient, not 'nightly'.
+```
+
+The command ends with exit code 2.
+
+### Example 4: an option that does not exist
+
+```bash
+pluss update --bogus
+```
+
+```text
+pluss update: unknown option '--bogus'. See: pluss help update
+```
+
+The command ends with exit code 2.
+
 ## See also
 
 - [pluss version](cli-version.md)

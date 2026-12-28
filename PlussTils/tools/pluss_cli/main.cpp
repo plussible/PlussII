@@ -2895,7 +2895,7 @@ long process_number() {
 
 int command_update(const std::vector<std::string>& args) {
   std::string channel = PLUSS_RELEASE_CHANNEL, dir;
-  bool check = false, yes = false, cpu = false, force = false, no_path = false;
+  bool check = false, yes = false, cpu = false, force = false, no_path = false, named = false;
   for (std::size_t i = 0; i < args.size(); ++i) {
     const std::string& arg = args[i];
     if (arg == "--check") check = true;
@@ -2903,8 +2903,13 @@ int command_update(const std::vector<std::string>& args) {
     else if (arg == "--cpu") cpu = true;
     else if (arg == "--force") force = true;
     else if (arg == "--no-path") no_path = true;
-    else if ((arg == "--channel" || arg == "--dir") && i + 1 < args.size()) (arg == "--dir" ? dir : channel) = args[++i];
+    else if ((arg == "--channel" || arg == "--dir") && i + 1 < args.size()) { (arg == "--dir" ? dir : channel) = args[++i]; if (arg == "--channel") named = true; }
+    else if (arg == "--channel" || arg == "--dir") { std::cerr << "pluss update: " << arg << " needs a value. See: pluss help update\n"; return 2; }
     else { std::cerr << "pluss update: unknown option '" << arg << "'. See: pluss help update\n"; return 2; }
+  }
+  if (named && channel != "steady" && channel != "transient") {
+    std::cerr << "pluss update: the channel is steady or transient, not '" << channel << "'.\n";
+    return 2;
   }
   if (channel != "steady" && channel != "transient") {
     std::cerr << "pluss update: this download was built from source, so there is no channel to follow. Say which: --channel steady or --channel transient.\n";

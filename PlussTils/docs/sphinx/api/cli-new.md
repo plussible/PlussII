@@ -21,6 +21,14 @@ name becomes `_`.
 | `CMakeLists.txt`, `CMakePresets.json` | the same program for CMake, pointing at this download |
 | `README.md`, `.gitignore` | the usual two |
 
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | the project was created |
+| `1` | the folder is not empty |
+| `2` | the name is missing or not allowed |
+
 ## Examples
 
 ### Example 1: a new project, ready to run

@@ -8,14 +8,36 @@ editor or an assistant that reads them.
 ## Usage
 
 ```text
-pluss check file.cpp [more.cpp ...] [--json] [--release | --debug]
-pluss check - [--json]
+pluss check file.cpp [more.cpp ...] [options]
+pluss check - [options]
 ```
 
-`-` reads the program from standard input. The exit code is 0 when everything builds and 1 when something does not.
+Each file is checked on its own, as [`pluss run`](cli-run.md) would build it: the `.cpp` beside each local header it
+includes is built with it. Files end in `.cpp`, `.cc`, `.cxx` or `.pls`.
+
+| Option | Meaning |
+|---|---|
+| `-` | read the program from standard input |
+| `--json` | answer as JSON, for editors and other tools |
+| `--release`, `--debug` | the build type (default: optimised, keeping readable stack traces) |
+| `--jobs N` | how many files to compile at once, 1 to 256 |
+| `--clean` | discard the cached build first |
+| `--verbose` | show the build |
+
+**Output.** A program that builds prints `ok: file.cpp compiles and links ...`. Otherwise there is one line per problem,
+`file:line:column: severity: message`.
 
 With `--json` each file gives an object holding `file`, `ok`, `stage` and `diagnostics`; each diagnostic has `file`,
-`line`, `column`, `severity` and `message`. Several files give a list.
+`line`, `column`, `severity` and `message`. `advice` is added for a missing or a second `main()`, and `output` when no
+diagnostic could be read. Several files give a list.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | everything builds |
+| `1` | something does not build |
+| `2` | the command line is wrong |
 
 If this PlussII download links libraries installed in another prefix, set `CMAKE_PREFIX_PATH` to that prefix before
 running `pluss check`. The native builder reads the installed libraries' exported target records and links their

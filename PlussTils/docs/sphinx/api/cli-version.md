@@ -9,7 +9,15 @@
 
 ```text
 pluss version
+pluss --version
 ```
+
+`pluss --version` is the same command.
+
+The first line is the version and the channel, for example `0.0.7 steady`. A Transient has no release number and gives its
+name, for example `transient-mps` (the flavour of the download follows the name). The list of published releases
+(`https://plussii.com/release-manifest.json`) is asked for at most once a day and kept in the cache folder; nothing but
+that request is sent, and nothing is said when there is no network.
 
 ## Notes after the version
 

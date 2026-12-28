@@ -9,24 +9,69 @@ nothing, in a project folder, and it builds the project's program with everythin
 
 ```text
 pluss run program.cpp [more.cpp ...] [options] [-- arguments]
-pluss run [--target name] [options] [-- arguments]
+pluss run program.cpp --project folder [--target library ...] [options] [-- arguments]
+pluss run [folder] [--target name] [options] [-- arguments]
 ```
+
+Files end in `.cpp`, `.cc`, `.cxx` or `.pls`. Each file named is a program of its own and needs its own `main()`. The first
+argument that is neither an option nor a source file starts your program's arguments, and so does `--`; write `--`
+whenever an argument looks like an option or a source file. With no source file, the project of this folder is run.
+
+Several programs are built and run one after another, stopping at the first that fails; `--parallel` runs them at the same
+time instead. A file ending in `.pls`, or a `.cpp` that includes `<pluss/tils/niche.h>`, may use the `let` forms: typed
+declarations, several results bound at once (`let x, y = compute();`, with `let _, y = compute();` to discard one) and
+`out.format("{name} is {age + 1:>3}")`, where each `{expression:spec}` reads its value from your code (`{x=}` prints
+`x=3`, and `{x:{width}.{prec}f}` takes a computed width). `pluss` translates them to C++20 in the build cache; a project
+may list `.pls` sources in `plussmap.toml`.
+
+**Options for source files**
 
 | Option | Meaning |
 |---|---|
-| `--release`, `--debug` | the build type; without either, an optimised build that keeps readable stack traces |
-| `--jobs N` | how many files to compile at once |
-| `--clean` | discard the cached build and compile again |
+| `--release` | optimise fully, with no debug information |
+| `--debug` | no optimisation, with debug information (without either flag the build is optimised and keeps readable stack traces) |
+| `--jobs N` | how many files to compile at once, 1 to 256 (default: the number of cores, up to 8) |
+| `--clean` | discard the cached build and compile everything again |
 | `--verbose` | show the build as it happens |
-| `--parallel` | with several source files, run the programs at the same time |
-| `--report`, `--report=page.html` | also write one page holding everything the program printed and showed |
-| `--target name` | in a project, which program to run; with `--project`, a library to link, given once for each |
-| `--project folder` | build the file against the libraries of the project in that folder |
-| `--platform name` | in a project, build and run for a [`[platform.name]`](cli-platforms.md) |
+| `--parallel` | with several programs, run them at the same time; each one's output is printed whole, in order |
+| `--report` | also write `<program>-report.html` here: everything printed, with its tables and plots |
+| `--report=page.html` | the same, under a name you choose (one program only). Tables and plots go into the page instead of opening windows |
+| `--project folder` | build the file against the libraries of the project in that folder, without adding it to `plussmap.toml` |
+| `--target name` | with `--project`, a library to link, given once for each; without it, the library called `pluss` is linked when there is one, otherwise all of them |
 | `--` | everything after it belongs to your program |
 
-The exit code of `pluss run` is the exit code of your program. A build that fails prints the compiler's messages and
-ends with exit code 1.
+**Options for a project**
+
+| Option | Meaning |
+|---|---|
+| `folder` | the project's folder, when it is not the current one. Without it `pluss` looks for a `plussmap.toml` in this folder and above, and otherwise for a folder laid out as `src/`, `lib/`, `include/` and `tests/` |
+| `--project folder` | the project to use when you are not inside it; with `pluss run file.cpp` it names the project whose libraries the file is built against |
+| `--target name` | which target to use. `pluss build` also takes target names as plain words |
+| `--release` | optimise fully, with no debug information |
+| `--debug` | no optimisation, with debug information |
+| `--profile name` | `relwithdebinfo` (the default: optimised, keeping readable stack traces), `release`, `debug`, `asan`, `tsan`, `ubsan`, or a `[profile.name]` of `plussmap.toml`. `--release` and `--debug` are short for the first two |
+| `--with name`, `--without name` | turn an `[option.name]` of `plussmap.toml` on or off |
+| `--platform name` | build for a [`[platform.name]`](cli-platforms.md) of `plussmap.toml` |
+| `--jobs N` | how many files to compile at once, 1 to 999 (the default is the number of cores, limited by memory) |
+| `--build-dir path` | put the results in this folder instead of the cache |
+| `--clean` | discard what was built and start again; only folders `pluss` built into are deleted |
+| `--verbose` | show every command as it runs |
+| `-k`, `--keep-going` | carry on past a failed step and report every failure |
+| `--` | everything after it is given to your program, after the target's own `args` |
+
+A folder that has only a `CMakeLists.txt` is built with CMake, and then only `--target`, `--build-dir`, `--jobs` (1 to 256),
+`--release`, `--debug`, `--clean` and `--verbose` are used.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| your program's | `pluss run` ends with the exit code of your program, so a script can test it |
+| `1` | the build failed; the compiler's messages are printed |
+| `2` | the command line is wrong, or `plussmap.toml` is |
+
+When it fails, [`pluss chronicle`](cli-chronicle.md) explains the last failure and [`pluss doctor`](cli-doctor.md)
+checks that this machine can build.
 
 ## A file of your own against a project
 

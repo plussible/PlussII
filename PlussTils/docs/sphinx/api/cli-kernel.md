@@ -107,3 +107,5 @@ cli-kernel/clean
 cli-kernel/prepare
 cli-kernel/purge
 ```
+
+The kernel commands need Python 3 with `jupyter_client` and `clang-repl`; the environment variable `PLUSS_PYTHON` picks which Python is used.

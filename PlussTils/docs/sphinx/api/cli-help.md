@@ -11,7 +11,9 @@ for a kernel command, and `pluss <command> --help` is the same as `pluss help <c
 ## Usage
 
 ```text
-pluss help [command [subcommand]]
+pluss help
+pluss help <command>
+pluss help kernel <subcommand>
 pluss <command> --help
 pluss help plussmap.toml
 pluss help environment

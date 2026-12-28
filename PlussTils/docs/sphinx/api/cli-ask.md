@@ -41,6 +41,8 @@ pluss ask --provider openai --model MODEL "question"
 ```
 
 `pluss ask` needs a question: without one it says so and ends with exit code 2. Use `pluss ask -` to read the question from standard input.
+`--top` takes a number from 1 to 8. `--offline` uses only the documentation in this download and contacts nothing on plussii.com; `--refresh` checks for newer published documentation now (otherwise it is checked every six hours); the two cannot be used together. `--json` cannot be combined with `--example` or `--provider`. `--model` is required with `--provider`, and a local Ollama address (`PLUSS_ASK_OLLAMA_URL`, default `http://127.0.0.1:11434/api/chat`) must be a local one. By default no model and no account is used: `pluss` first tries to write the program itself from documented operations, says why when it cannot, and never claims that a program was compiled: check it with [`pluss check`](cli-check.md) or [`pluss run`](cli-run.md).
+
 `--search` explicitly keeps the search-only mode even if a provider was configured. `--top` controls how many pages
 the answer may draw from; the default is five. All modes print the documentation revision and source URLs.
 
@@ -399,3 +401,11 @@ so you can subsequently write `pluss ask "your question"`.
 
 The CLI uses the published docs as evidence, but a language model can still make mistakes. Check method signatures
 in the printed sources and compile generated programs before relying on them.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | the question was answered |
+| `1` | the download or the model could not be used |
+| `2` | the command line or the settings are wrong, such as a missing question or `--offline` with `--refresh` |

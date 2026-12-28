@@ -12,9 +12,16 @@ pluss kernel check [--name name] [--fix] [notebook.ipynb ...]
 |---|---|
 | `--name name` | which kernel; `pluss` when left out |
 | `notebook.ipynb ...` | also look in these notebooks for cell tags an earlier kernel left behind |
-| `--fix` | add the editor setting and extension and clean the notebooks named, keeping a copy of every file changed |
+| `--fix` | add the editor setting and extension and clean the notebooks named, keeping a copy of every file changed (the original is saved beside it) |
 
 Without `--fix` nothing is changed.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | everything is fine |
+| `1` | there is something to fix |
 
 ## Examples
 

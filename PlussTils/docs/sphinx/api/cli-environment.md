@@ -19,6 +19,13 @@ pluss help environment
 | `PLUSS_CACHE_DIR` | where builds, documentation and kept failures are stored; by default the system's cache folder for the user | a disk with room, or a clean slate |
 | `PLUSS_DEPS` | a folder of third-party libraries, used instead of the project's `[pack]` | libraries you built yourself |
 | `CMAKE_PREFIX_PATH` | where libraries installed elsewhere are, such as an environment's folder | libraries found by `pkg-config` or by name |
+| `CC`, `CFLAGS` | the C compiler and extra flags, for the C sources of a project (`CXX` and `CXXFLAGS` are for C++) | a project that has C files |
+| `XDG_CACHE_HOME` | on Linux, where the cache goes when `PLUSS_CACHE_DIR` is not set (then `~/.cache/pluss`) | a disk with room |
+| `HOME`, `USERPROFILE` | the user's folder: `~/.pluss`, the cache folder on macOS, and where [`pluss setup`](cli-setup.md) looks for the shell's startup file | a user whose folder is not the usual one |
+| `SHELL`, `ZDOTDIR` | which startup file `pluss setup` adds its `PATH` line to (macOS and Linux) | a shell whose startup file is somewhere else |
+| `PLUSS_NVCC` | the CUDA compiler for a program that needs one; otherwise `CUDA_HOME`, `CUDA_PATH` or `CUDA_ROOT` followed by `/bin/nvcc`, then `nvcc` on `PATH`, then `/usr/local/cuda` | a toolkit in an unusual place |
+| `PLUSS_CUDNN_ROOT` | where cuDNN is; otherwise `CUDNN_ROOT`, `CUDNN_PATH`, `CUDNN_HOME`, a folder of `CPATH` that has `cudnn.h`, then `/usr` | a cuDNN in an unusual place |
+| `PLUSS_ASK_HOME` | the folder that holds `bin/` and `share/pluss/docs/`, for the command-only build of `pluss ask` | a copy of `pluss ask` without the rest of the download |
 | `PLUSS_USE_CMAKE=1` | build programs with CMake | a folder that has only a `CMakeLists.txt` |
 | `PLUSS_CMAKE_ARGS` | extra arguments for the CMake configure step; also selects CMake | the same |
 | `PLUSS_ASK_PROVIDER`, `PLUSS_ASK_MODEL`, `PLUSS_ASK_OLLAMA_URL`, `OPENAI_API_KEY` | the provider, the model, a local model's address and the key for [`pluss ask`](cli-ask.md) | so that every `ask` uses the same model |
@@ -27,6 +34,7 @@ pluss help environment
 | `PLUSS_PYTHON` | the Python that [`pluss kernel`](cli-kernel.md) uses | a Python other than the first one found |
 | `PLUSS_NO_CHRONICLE=1` | keep no record of failures | when nothing may be written about a run |
 | `PLUSS_NO_UPDATE_CHECK=1` | never ask whether a newer release exists | machines without a network, scripts |
+| `PLUSS_NOTEBOOK=1` | set by `pluss` itself, not by you, for a program started by `pluss run --report` or by a notebook kernel: tables and plots are handed back as HTML and SVG instead of opening windows | reading it in your own program, to tell the two apart |
 | `PLUSS_RELEASE_CHANNEL` | the channel name that [`pluss package`](cli-package.md) records | building a download of your own |
 
 The examples below use a small project in `examples/tils/cli/envs` and cover the variables that change what a command prints.

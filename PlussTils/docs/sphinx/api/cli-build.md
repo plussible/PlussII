@@ -9,20 +9,39 @@ with whatever they depend on. The project is a [`plussmap.toml`](cli-project-fil
 ## Usage
 
 ```text
-pluss build [target ...] [options]
+pluss build [folder] [target ...] [options]
 ```
+
+With no target named, every library and program is built. Tests are built by [`pluss test`](cli-test.md), and a target
+marked `default = false` only when you name it. A named target is built together with everything it depends on.
 
 | Option | Meaning |
 |---|---|
-| `--release`, `--debug`, `--profile name` | which way to build; each is kept apart, so switching back costs nothing |
-| `--with name`, `--without name` | turn one of the project's options on or off |
-| `--platform name` | build for a [`[platform.name]`](cli-platforms.md) |
-| `--jobs N` | how many files to compile at once |
-| `-k`, `--keep-going` | carry on past a failure and report everything that fails |
-| `--unlisted` | build nothing; list the source files in an `examples`, `test` or `tests` folder that no target builds, and exit 1 if there are any |
-| `--build-dir path` | put the results in a folder of your choosing |
-| `--clean` | discard what was built and start again |
+| `folder` | the project's folder, when it is not the current one. Without it `pluss` looks for a `plussmap.toml` in this folder and above, and otherwise for a folder laid out as `src/`, `lib/`, `include/` and `tests/` |
+| `--project folder` | the project to use when you are not inside it |
+| `target ...` | build only these targets; `--target name` does the same |
+| `--release` | optimise fully, with no debug information |
+| `--debug` | no optimisation, with debug information |
+| `--profile name` | `relwithdebinfo` (the default: optimised, keeping readable stack traces), `release`, `debug`, `asan`, `tsan`, `ubsan`, or a `[profile.name]` of `plussmap.toml`. `--release` and `--debug` are short for the first two |
+| `--with name`, `--without name` | turn an `[option.name]` of `plussmap.toml` on or off |
+| `--platform name` | build for a [`[platform.name]`](cli-platforms.md) of `plussmap.toml` |
+| `--jobs N` | how many files to compile at once, 1 to 999 (the default is the number of cores, limited by memory) |
+| `--build-dir path` | put the results in this folder instead of the cache |
+| `--clean` | discard what was built and start again; only folders `pluss` built into are deleted |
 | `--verbose` | show every command as it runs |
+| `-k`, `--keep-going` | carry on past a failed step and report every failure |
+| `--unlisted` | build nothing; list the source files in an `examples`, `test` or `tests` folder that no target builds, and exit 1 if there are any |
+
+A folder that has only a `CMakeLists.txt` is built with CMake, and then only `--target`, `--build-dir`, `--jobs` (1 to 256),
+`--release`, `--debug`, `--clean` and `--verbose` are used.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | everything asked for was built |
+| `1` | a step failed |
+| `2` | the command line or `plussmap.toml` is wrong |
 
 Three profiles need no `[profile.name]` table: `asan` checks memory use, `tsan` checks threads and `ubsan` stops on
 undefined behaviour. A project's own profile of the same name comes first. [`pluss test`](cli-test.md) shows one at
