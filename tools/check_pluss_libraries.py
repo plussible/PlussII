@@ -8,7 +8,7 @@ The libraries are installed by the system's own way (apt, brew, vcpkg); this say
 """
 import os, pathlib, shutil, subprocess, sys, tempfile
 
-PLUSS = sys.argv[1]
+PLUSS = os.path.abspath(sys.argv[1])
 given = dict(a.split("=", 1) for a in sys.argv[2:] if "=" in a and not a.startswith("--"))
 for i, a in enumerate(sys.argv):
     if a == "--prefix" and i + 1 < len(sys.argv):
