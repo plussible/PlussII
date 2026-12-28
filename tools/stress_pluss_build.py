@@ -122,7 +122,8 @@ killed_dir = str(TOP / "out killed")
 process = subprocess.Popen([PLUSS, "build", "--build-dir", killed_dir, "--jobs", "2"], cwd=killed, env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(4)
 if WINDOWS:
-    process.kill()
+    # Ctrl-C ends the build and the compilers it started; kill() alone would leave them writing object files afterwards.
+    subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True)
 else:
     process.send_signal(signal.SIGINT)
 try:
