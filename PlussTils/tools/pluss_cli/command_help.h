@@ -549,7 +549,8 @@ TABLES
   [package]            what pluss package puts in a zip (see: pluss help package)
 
 KEYS OF A TARGET
-  type                 executable (the default), static, shared or test
+  type                 executable (the default), static, shared, module (a library another program loads by its own
+                       name: name.so, name.pyd on Windows, such as a Python extension) or test
   sources, exclude     file patterns: * stays within a folder, ** crosses folders
   deps                 other targets, dependencies, and "pluss" for PlussII
   include, define, flags, link

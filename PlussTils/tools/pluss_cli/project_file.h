@@ -872,8 +872,8 @@ class ProjectReader {
     target.name = name;
     target.line = table.line;
     target.type = string_of(table, "type", "executable");
-    if (target.type != "executable" && target.type != "static" && target.type != "shared" && target.type != "test") {
-      fail(table, where + ": type is \"executable\", \"static\", \"shared\" or \"test\"");
+    if (target.type != "executable" && target.type != "static" && target.type != "shared" && target.type != "module" && target.type != "test") {
+      fail(table, where + ": type is \"executable\", \"static\", \"shared\", \"module\" or \"test\"");
     }
     common_of(table, target, where);
     list_into(table, "sources", target.sources);

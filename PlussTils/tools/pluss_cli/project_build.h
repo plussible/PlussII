@@ -397,9 +397,11 @@ class Planner {
 #if defined(_WIN32)
     if (target.type == "static") return options_.build / "lib" / (target.name + ".lib");
     if (target.type == "shared") return options_.build / "bin" / (target.name + ".dll");  // beside the programs that load it
+    if (target.type == "module") return options_.build / "bin" / (target.name + ".pyd");  // a module another program loads, by its own name
     return options_.build / "bin" / (target.name + ".exe");
 #else
     if (target.type == "static") return options_.build / "lib" / ("lib" + target.name + ".a");
+    if (target.type == "module") return options_.build / "lib" / (target.name + ".so");  // a module another program loads, by its own name
     if (target.type == "shared") {
 #if defined(__APPLE__)
       return options_.build / "lib" / ("lib" + target.name + ".dylib");
@@ -1193,7 +1195,7 @@ class Planner {
         command.push_back(flag);
       }
     }
-    if (target.type == "shared") {
+    if (target.type == "shared" || target.type == "module") {
 #if defined(_WIN32)
       command.insert(command.end(), {"-shared", "-Wl,/IMPLIB:" + import_library(target).generic_string()});
 #elif defined(__APPLE__)

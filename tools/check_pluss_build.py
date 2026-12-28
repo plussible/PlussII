@@ -706,6 +706,31 @@ check("PlussII together with Torch switches Torch support on", r.returncode == 0
 r = run("find", "widget", "--prefix", str(found / "cm"), cwd=found)
 check("pluss find shows what a prefix gives", r.returncode == 0 and 'define = ["WIDGET_LEVEL=3"]' in r.stdout, r)
 
+# ---- a package laid out as Boost lays out its own: a config that sets folders, a variant file, and a list it walks -------
+write(found, "bx/include/gadget.h", "#pragma once\n")
+write(found, "bx/lib/cmake/gadget_part-1.0/gadget_part-config.cmake",
+      'if(TARGET Gadget::part)\n  return()\nendif()\n'
+      'get_filename_component(_G_CMAKEDIR "${CMAKE_CURRENT_LIST_DIR}/../" REALPATH)\n'
+      'get_filename_component(_G_INCLUDEDIR "${_G_CMAKEDIR}/../../include/" ABSOLUTE)\n'
+      'file(GLOB __variants "${CMAKE_CURRENT_LIST_DIR}/libgadget_part-variant*.cmake")\n'
+      'foreach(f IN LISTS __variants)\n  include(${f})\nendforeach()\n'
+      'foreach(dep IN LISTS _GADGET_DEPS)\n  set_property(TARGET Gadget::part APPEND PROPERTY INTERFACE_COMPILE_DEFINITIONS "GADGET_NEEDS_${dep}")\nendforeach()\n')
+write(found, "bx/lib/cmake/gadget_part-1.0/libgadget_part-variant-shared.cmake",
+      'if(CMAKE_SIZEOF_VOID_P EQUAL 4)\n  return()\nendif()\n'
+      'add_library(Gadget::part SHARED IMPORTED)\nset_target_properties(Gadget::part PROPERTIES\n  INTERFACE_INCLUDE_DIRECTORIES "${_G_INCLUDEDIR}"\n  INTERFACE_COMPILE_DEFINITIONS "GADGET_PART=9"\n)\n'
+      'list(APPEND _GADGET_DEPS atomic headers)\n')
+write(found, "bx/main.cpp", '#include <iostream>\n#include <gadget.h>\nint main() {\n#if defined(GADGET_NEEDS_atomic) && defined(GADGET_NEEDS_headers)\n std::cout << "gadget " << GADGET_PART << "\\n";\n#endif\n}\n')
+write(found, "bx/plussmap.toml", '[project]\nname = "bx"\ndeps = ["gadget"]\n[dependency.gadget]\nprefix = "%s"\ncomponents = ["part"]\n[programs.apps]\nmains = true\n' % (found / "bx").as_posix())
+r = run("run", cwd=found / "bx")
+check("a package that sets folders in its config, walks a list and includes its variant file is read", r.returncode == 0 and "gadget 9" in r.stdout, r)
+
+# ---- type = "module": a library another program loads by its own name --------------------------------------------
+modular = TOP / "modular"
+write(modular, "src/m.cpp", "int add(int a, int b) { return a + b; }\n")
+write(modular, "plussmap.toml", '[project]\nname = "modular"\n[target.m]\ntype = "module"\nsources = ["src/m.cpp"]\n')
+r = run("build", cwd=modular)
+check("a module is built under its own name, with no lib prefix", r.returncode == 0, r)
+
 # ---- the compile list beside plussmap.toml, for editors ------------------------------------------------------------
 listed = TOP / "listed"
 write(listed, "src/a.cpp", "int main() { return 0; }\n")

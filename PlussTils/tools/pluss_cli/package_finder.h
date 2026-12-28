@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -198,54 +199,283 @@ struct CTarget {
   std::map<std::string, std::string> properties;   // upper-case key: the value, ';' between items
 };
 
-// The imported targets of the records, by name. `root` is where the library is installed, `here` the folder of the file.
+// The imported targets of the records, by name, found by running the few commands a package's files are made of: `set`,
+// `list`, `get_filename_component`, `file(GLOB)`, `include`, `if`/`else`/`endif` over `EXISTS`, `TARGET`, `DEFINED` and
+// comparisons, `foreach` over a list, `add_library`, `set_target_properties` and `set_property`. Everything else is left
+// alone. `root` is where the library is installed.
 struct Records {
   std::map<std::string, CTarget> targets;
   std::string version;
   std::map<std::string, std::string> variables;
+  std::set<std::string> done;       // files already run
+  bool windows = false, apple = false;
+  bool returning = false;           // return() was reached in the file being run
+  int depth = 0;
 
-  void read(const fs::path& file, const fs::path& root) {
-    const std::string here = file.parent_path().generic_string();
-    const auto expand = [&](std::string value) {
-      value = replace_all(value, "${_IMPORT_PREFIX}", root.generic_string());
-      value = replace_all(value, "${PACKAGE_PREFIX_DIR}", root.generic_string());
-      value = replace_all(value, "${CMAKE_CURRENT_LIST_DIR}", here);
-      value = replace_all(value, "${_DIR}", here);
-      return value;
-    };
-    for (const Command& command : commands_of(read_file(file))) {
-      const auto& a = command.args;
-      if (command.name == "add_library" && a.size() >= 2) {
-        CTarget& target = targets[a[0]];
-        if (a.size() >= 3 && a[1] == "ALIAS") target.alias = a[2];
-        else if (target.kind.empty()) target.kind = a[1];
-      } else if (command.name == "set_target_properties") {
-        std::size_t k = 0;
-        std::vector<std::string> names;
-        while (k < a.size() && a[k] != "PROPERTIES") names.push_back(a[k++]);
-        for (++k; k + 1 < a.size(); k += 2) {
-          for (const std::string& name : names) targets[name].properties[a[k]] = expand(a[k + 1]);
-        }
-      } else if (command.name == "set_property" && a.size() >= 4 && a[0] == "TARGET") {
-        std::size_t k = 1;
-        std::vector<std::string> names;
-        while (k < a.size() && a[k] != "APPEND" && a[k] != "PROPERTY" && a[k] != "APPEND_STRING") names.push_back(a[k++]);
-        const bool append = k < a.size() && a[k] == "APPEND";
-        if (append) ++k;
-        if (k + 1 < a.size() && a[k] == "PROPERTY") {
-          std::string value;
-          for (std::size_t v = k + 2; v < a.size(); ++v) value += (value.empty() ? "" : ";") + expand(a[v]);
-          for (const std::string& name : names) {
-            std::string& slot = targets[name].properties[a[k + 1]];
-            slot = append && !slot.empty() ? slot + ";" + value : value;
+  Records() = default;
+
+  static std::vector<std::string> items_of(const std::string& list) {
+    std::vector<std::string> items;
+    std::size_t from = 0;
+    while (from <= list.size()) {
+      const std::size_t semi = list.find(';', from);
+      const std::string part = list.substr(from, semi == std::string::npos ? std::string::npos : semi - from);
+      if (!part.empty()) items.push_back(part);
+      if (semi == std::string::npos) break;
+      from = semi + 1;
+    }
+    return items;
+  }
+
+  // ${NAME} and $ENV{NAME} worked out; a name that is not set stays as written unless `blank` says it is empty.
+  std::string subst(std::string text, bool blank = false) const {
+    for (int round = 0; round < 6 && text.find("${") != std::string::npos; ++round) {
+      std::string out;
+      bool changed = false;
+      for (std::size_t i = 0; i < text.size();) {
+        if (text[i] == '$' && i + 1 < text.size() && text[i + 1] == '{') {
+          int open = 1;
+          std::size_t j = i + 2;
+          for (; j < text.size() && open > 0; ++j) {
+            if (text[j] == '{') ++open;
+            else if (text[j] == '}') --open;
           }
+          if (open != 0) { out += text.substr(i); break; }
+          const std::string name = subst(text.substr(i + 2, j - i - 3), blank);
+          const auto it = variables.find(name);
+          if (it != variables.end()) { out += it->second; changed = true; }
+          else if (blank && name.find("${") == std::string::npos) { changed = true; }
+          else out += "${" + name + "}";
+          i = j;
+        } else {
+          out += text[i++];
         }
-      } else if (command.name == "set" && a.size() >= 2) {
-        variables[a[0]] = expand(a[1]);
-        if (a[0] == "PACKAGE_VERSION" && version.empty() && a[1].find("${") == std::string::npos) version = a[1];
+      }
+      if (!changed) { text = out; break; }
+      text = out;
+    }
+    return text;
+  }
+
+  bool defined_true(const std::string& value) const {
+    const std::string v = lower(value);
+    if (v.empty() || v == "0" || v == "off" || v == "no" || v == "false" || v == "n" || v == "ignore" || v == "notfound" || v.size() > 9 && v.compare(v.size() - 9, 9, "-notfound") == 0) return false;
+    return true;
+  }
+
+  bool atom(const std::vector<std::string>& a, std::size_t& i) const {
+    if (i >= a.size()) return false;
+    const std::string& word = a[i];
+    if (word == "NOT") { ++i; return !atom(a, i); }
+    if (word == "EXISTS" && i + 1 < a.size()) { std::error_code ec; const bool yes = fs::exists(a[i + 1], ec); i += 2; return yes; }
+    if (word == "TARGET" && i + 1 < a.size()) { const auto at = targets.find(a[i + 1]); const bool yes = at != targets.end() && (!at->second.kind.empty() || !at->second.alias.empty()); i += 2; return yes; }
+    if (word == "DEFINED" && i + 1 < a.size()) { std::string name = a[i + 1]; i += 2; return variables.count(name) != 0; }
+    const auto value_of = [&](const std::string& token) {
+      const auto it = variables.find(token);
+      return it != variables.end() ? it->second : token;
+    };
+    if (i + 2 < a.size() + 0 && i + 2 <= a.size() - 1) {
+      const std::string& op = a[i + 1];
+      if (op == "STREQUAL" || op == "EQUAL" || op == "MATCHES" || op == "VERSION_LESS" || op == "VERSION_GREATER" || op == "VERSION_EQUAL" ||
+          op == "VERSION_LESS_EQUAL" || op == "VERSION_GREATER_EQUAL" || op == "LESS" || op == "GREATER" || op == "IN_LIST" || op == "STRLESS" || op == "STRGREATER") {
+        const std::string left = value_of(word), right = value_of(a[i + 2]);
+        i += 3;
+        if (op == "STREQUAL" || op == "EQUAL" || op == "VERSION_EQUAL") return left == right;
+        return false;
+      }
+    }
+    ++i;
+    if (word == "WIN32") return windows;
+    if (word == "APPLE") return apple;
+    if (word == "UNIX") return !windows;
+    const auto it = variables.find(word);
+    if (it != variables.end()) return defined_true(it->second);
+    return defined_true(word) && word != "ON" ? (word == "1" || word == "TRUE" || word == "YES" || word == "ON") : (word == "ON");
+  }
+
+  bool holds(const std::vector<std::string>& a) const {
+    std::vector<std::string> args;
+    for (const std::string& word : a) args.push_back(subst(word, true));
+    // Quoted empty words are kept: "" STREQUAL "".
+    bool result = false, first = true;
+    std::size_t i = 0;
+    bool pending_or = false;
+    while (i < args.size()) {
+      bool term = atom(args, i);
+      while (i < args.size() && args[i] == "AND") { ++i; term = atom(args, i) && term; }
+      result = first ? term : (pending_or ? (result || term) : (result && term));
+      first = false;
+      pending_or = false;
+      if (i < args.size() && args[i] == "OR") { ++i; pending_or = true; }
+    }
+    return result;
+  }
+
+  static std::string place(const std::string& path, const std::string& mode) {
+    if (mode == "NAME") return fs::path(path).filename().generic_string();
+    if (mode == "PATH" || mode == "DIRECTORY") return fs::path(path).parent_path().generic_string();
+    fs::path made = fs::path(path).lexically_normal();
+    std::string text = made.generic_string();
+    while (text.size() > 1 && text.back() == '/') text.pop_back();
+    return text;
+  }
+
+  // Index of the command that ends the block opened at `open` (matching endif/endforeach), or the end.
+  static std::size_t block_end(const std::vector<Command>& c, std::size_t open, const char* opener, const char* closer) {
+    int level = 0;
+    for (std::size_t i = open; i < c.size(); ++i) {
+      if (c[i].name == opener) ++level;
+      else if (c[i].name == closer && --level == 0) return i;
+    }
+    return c.size();
+  }
+
+  void run(const std::vector<Command>& c, std::size_t from, std::size_t to, const fs::path& file, const fs::path& root) {
+    for (std::size_t i = from; i < to && !returning; ++i) {
+      const Command& command = c[i];
+      const std::string& name = command.name;
+      if (name == "if") {
+        const std::size_t end = std::min(block_end(c, i, "if", "endif"), to);
+        // the branches of this block: where each starts, and the condition that opens it
+        std::vector<std::size_t> starts{i};
+        int level = 0;
+        for (std::size_t j = i + 1; j < end; ++j) {
+          if (c[j].name == "if") ++level;
+          else if (c[j].name == "endif") --level;
+          else if (level == 0 && (c[j].name == "else" || c[j].name == "elseif")) starts.push_back(j);
+        }
+        starts.push_back(end);
+        for (std::size_t k = 0; k + 1 < starts.size(); ++k) {
+          const bool opens = c[starts[k]].name == "else" || holds(c[starts[k]].args);
+          if (opens) { run(c, starts[k] + 1, starts[k + 1], file, root); break; }
+        }
+        i = end;
+      } else if (name == "foreach") {
+        const std::size_t end = block_end(c, i, "foreach", "endforeach");
+        const auto& a = command.args;
+        std::vector<std::string> values;
+        if (a.size() >= 2) {
+          std::size_t k = 1;
+          if (k < a.size() && a[k] == "IN") {
+            ++k;
+            if (k < a.size() && a[k] == "LISTS") { for (++k; k < a.size(); ++k) { const auto it = variables.find(a[k]); if (it != variables.end()) for (const auto& v : items_of(it->second)) values.push_back(v); } }
+            else if (k < a.size() && a[k] == "ITEMS") { for (++k; k < a.size(); ++k) for (const auto& v : items_of(subst(a[k]))) values.push_back(v); }
+          } else {
+            for (; k < a.size(); ++k) for (const auto& v : items_of(subst(a[k]))) values.push_back(v);
+          }
+          if (values.size() > 4000) values.resize(4000);
+          for (const std::string& value : values) {
+            variables[a[0]] = value;
+            run(c, i + 1, end, file, root);
+          }
+          variables.erase(a[0]);
+        }
+        i = end;
+      } else if (name == "macro" || name == "function") {
+        i = block_end(c, i, name.c_str(), name == "macro" ? "endmacro" : "endfunction");
+      } else if (name == "return") {
+        returning = true;
+      } else {
+        command_of(command, file, root);
       }
     }
   }
+
+  void command_of(const Command& command, const fs::path& file, const fs::path& root) {
+    const std::string& name = command.name;
+    std::vector<std::string> a;
+    for (const std::string& word : command.args) a.push_back(subst(word));
+    if (name == "add_library" && a.size() >= 2) {
+      CTarget& target = targets[a[0]];
+      if (a.size() >= 3 && a[1] == "ALIAS") target.alias = a[2];
+      else if (target.kind.empty()) target.kind = a[1];
+    } else if (name == "set_target_properties") {
+      std::size_t k = 0;
+      std::vector<std::string> names;
+      while (k < a.size() && a[k] != "PROPERTIES") names.push_back(a[k++]);
+      for (++k; k + 1 < a.size(); k += 2) {
+        for (const std::string& target : names) targets[target].properties[a[k]] = a[k + 1];
+      }
+    } else if (name == "set_property" && a.size() >= 4 && a[0] == "TARGET") {
+      std::size_t k = 1;
+      std::vector<std::string> names;
+      while (k < a.size() && a[k] != "APPEND" && a[k] != "PROPERTY" && a[k] != "APPEND_STRING") names.push_back(a[k++]);
+      const bool append = k < a.size() && a[k] == "APPEND";
+      if (append) ++k;
+      if (k + 1 < a.size() && a[k] == "PROPERTY") {
+        std::string value;
+        for (std::size_t v = k + 2; v < a.size(); ++v) value += (value.empty() ? "" : ";") + a[v];
+        for (const std::string& target : names) {
+          std::string& slot = targets[target].properties[a[k + 1]];
+          slot = append && !slot.empty() ? slot + ";" + value : value;
+        }
+      }
+    } else if ((name == "set" || name == "set_and_check") && !a.empty()) {
+      if (a.size() >= 2 && a[1] != "CACHE") {
+        std::string value;
+        for (std::size_t v = 1; v < a.size() && a[v] != "CACHE" && a[v] != "PARENT_SCOPE"; ++v) value += (value.empty() ? "" : ";") + a[v];
+        variables[a[0]] = value;
+        if (a[0] == "PACKAGE_VERSION" && version.empty() && value.find("${") == std::string::npos) version = value;
+      } else if (a.size() == 1) {
+        variables.erase(a[0]);
+      }
+    } else if (name == "unset" && !a.empty()) {
+      variables.erase(a[0]);
+    } else if (name == "list" && a.size() >= 2 && a[0] == "APPEND") {
+      std::string& slot = variables[a[1]];
+      for (std::size_t v = 2; v < a.size(); ++v) slot += (slot.empty() ? "" : ";") + a[v];
+    } else if (name == "get_filename_component" && a.size() >= 3) {
+      variables[a[0]] = place(a[1], a[2]);
+    } else if (name == "file" && a.size() >= 3 && (a[0] == "GLOB" || a[0] == "GLOB_RECURSE")) {
+      std::string found;
+      for (std::size_t v = 2; v < a.size(); ++v) {
+        if (a[v] == "LIST_DIRECTORIES" || a[v] == "RELATIVE" || a[v] == "CONFIGURE_DEPENDS") continue;
+        const fs::path pattern(a[v]);
+        const std::string stem = pattern.filename().generic_string();
+        const std::size_t star = stem.find('*');
+        for (const fs::path& entry : list_directory(pattern.parent_path())) {
+          const std::string have = entry.filename().generic_string();
+          if (star == std::string::npos ? have == stem : (have.size() >= stem.size() - 1 && starts_with(have, stem.substr(0, star)) && have.compare(have.size() - (stem.size() - star - 1), stem.size() - star - 1, stem.substr(star + 1)) == 0)) {
+            found += (found.empty() ? "" : ";") + entry.generic_string();
+          }
+        }
+      }
+      // a library that installs both variants is linked as the shared one: the static files run first
+      std::vector<std::string> parts = items_of(found);
+      std::stable_partition(parts.begin(), parts.end(), [](const std::string& f) { return lower(f).find("static") != std::string::npos; });
+      found.clear();
+      for (const auto& part : parts) found += (found.empty() ? "" : ";") + part;
+      variables[a[1]] = found;
+    } else if (name == "include" && !a.empty()) {
+      fs::path other = a[0];
+      std::error_code ec;
+      if (fs::is_regular_file(other, ec)) execute(other, root);
+    }
+  }
+
+  // Runs one file, once.
+  void execute(const fs::path& file, const fs::path& root) {
+    const std::string key = file.lexically_normal().generic_string();
+    if (!done.insert(key).second || depth > 12) return;
+    ++depth;
+    const std::string saved_dir = variables.count("CMAKE_CURRENT_LIST_DIR") ? variables["CMAKE_CURRENT_LIST_DIR"] : "";
+    const std::string saved_file = variables.count("CMAKE_CURRENT_LIST_FILE") ? variables["CMAKE_CURRENT_LIST_FILE"] : "";
+    variables["CMAKE_CURRENT_LIST_DIR"] = file.parent_path().generic_string();
+    variables["CMAKE_CURRENT_LIST_FILE"] = file.generic_string();
+    variables["_IMPORT_PREFIX"] = root.generic_string();
+    variables["PACKAGE_PREFIX_DIR"] = root.generic_string();
+    variables["CMAKE_SIZEOF_VOID_P"] = "8";
+    const std::vector<Command> commands = commands_of(read_file(file));
+    const bool outer = returning;
+    returning = false;
+    run(commands, 0, commands.size(), file, root);
+    returning = outer;
+    variables["CMAKE_CURRENT_LIST_DIR"] = saved_dir;
+    variables["CMAKE_CURRENT_LIST_FILE"] = saved_file;
+    --depth;
+  }
+
+  void read(const fs::path& file, const fs::path& root) { execute(file, root); }
 
   const CTarget* get(const std::string& name) const {
     std::string at = name;
@@ -518,6 +748,7 @@ class Finder {
     if (!done) done = from_pc(found);
     if (!done) done = from_folder(found);
     if (!done) throw NotFound(not_found_message());
+    if (wanted == "pybind11") python_for_pybind11(found);
     return found;
   }
 
@@ -574,6 +805,34 @@ class Finder {
     add_once(found.link, "-Wl,-rpath," + library.parent_path().generic_string());
   }
 
+  // pybind11 builds against Python's headers, which its own files leave to the Python in use: PLUSS_PYTHON, else python3.
+  void python_for_pybind11(Found& found) const {
+    const char* chosen = std::getenv("PLUSS_PYTHON");
+    const std::string python = chosen != nullptr && *chosen != 0 ? chosen : "python3";
+#if defined(_WIN32)
+    FILE* pipe = _popen(("\"" + python + "\" -c \"import sysconfig;print(sysconfig.get_paths()['include'])\" 2>nul").c_str(), "r");
+#else
+    FILE* pipe = popen(("'" + python + "' -c \"import sysconfig;print(sysconfig.get_paths()['include'])\" 2>/dev/null").c_str(), "r");
+#endif
+    std::string line;
+    if (pipe != nullptr) {
+      char buffer[1024];
+      while (std::fgets(buffer, sizeof buffer, pipe) != nullptr) line += buffer;
+#if defined(_WIN32)
+      _pclose(pipe);
+#else
+      pclose(pipe);
+#endif
+    }
+    line = trim(line);
+    if (line.empty() || !dir_exists(line)) {
+      found.notes.push_back("Python's headers were not found (" + python + "); set PLUSS_PYTHON to the Python the module is for");
+      return;
+    }
+    add_once(found.includes, fs::path(line).generic_string());
+    if (apple_) { add_once(found.link, "-Wl,-undefined,dynamic_lookup"); }
+  }
+
   // ---- 1. Torch: its own files are scripts, so its parts are named here
   bool torch(Found& found) {
     tried_.push_back("Torch: include/torch/csrc/api/include and lib/libtorch");
@@ -584,6 +843,8 @@ class Finder {
     if (dir_exists(include / "torch" / "csrc" / "api" / "include")) add_once(found.includes, (include / "torch" / "csrc" / "api" / "include").generic_string());
     // What its own records add: the defines the libraries were built with.
     Records records;
+    records.windows = windows_;
+    records.apple = apple_;
     for (const fs::path& folder : {root_ / "share" / "cmake" / "Caffe2", root_ / "share" / "cmake" / "Torch"}) {
       for (const fs::path& file : list_directory(folder)) {
         const std::string name = file.filename().string();
@@ -644,18 +905,40 @@ class Finder {
     return folders;
   }
 
+  // The files that record a package's targets (fmt-targets.cmake, libboost_x-variant-shared.cmake, xConfig.cmake); not the
+  // scripts a package carries to help a CMake project (pybind11Tools.cmake, FindX.cmake), which are not records.
+  static bool is_record_file(const std::string& lowered) {
+    if (lowered.find("version") != std::string::npos) return false;
+    for (const char* script : {"tools", "common", "find", "detect", "helper", "macros", "modules", "utils"}) {
+      if (lowered.find(script) != std::string::npos) return false;
+    }
+    return true;
+  }
+
   static bool has_package_records(const fs::path& folder) {
     for (const fs::path& file : list_directory(folder)) {
       const std::string name = lower(file.filename().string());
-      if (file.extension() == ".cmake" && name.find("target") != std::string::npos) return true;
+      if (file.extension() == ".cmake" && is_record_file(name)) return true;
     }
     return false;
   }
 
   void read_folder(Records& records, const fs::path& folder, const fs::path& root, Found& found) const {
-    for (const fs::path& file : list_directory(folder)) {
+    // The config file first: it sets what the others use, and runs them itself where it includes them.
+    std::vector<fs::path> files = list_directory(folder);
+    const auto rank = [](const fs::path& f) {
+      const std::string n = lower(f.filename().string());
+      if (n.find("config") != std::string::npos) return 0;                                  // sets what the rest use
+      for (const char* per_build : {"-release", "-debug", "-relwith", "-minsize", "-noconfig", "variant"}) {
+        if (n.find(per_build) != std::string::npos) return 2;                               // adds to the targets
+      }
+      return 1;                                                                              // defines the targets
+    };
+    std::stable_sort(files.begin(), files.end(), [&](const fs::path& x, const fs::path& y) { return rank(x) < rank(y); });
+    for (const fs::path& file : files) {
       if (file.extension() != ".cmake") continue;
       const std::string name = lower(file.filename().string());
+      if (!is_record_file(name) && name.find("version") == std::string::npos) continue;
       if (name.find("version") != std::string::npos) {
         Records v;
         v.read(file, root);
@@ -670,6 +953,8 @@ class Finder {
   bool from_cmake(Found& found) {
     tried_.push_back("CMake package records: lib/cmake/" + request_.name + "*/ with exported targets");
     Records records;
+    records.windows = windows_;
+    records.apple = apple_;
     std::vector<fs::path> folders;
     for (const fs::path& folder : package_folders(root_, request_.name)) {
       if (has_package_records(folder)) folders.push_back(folder);
@@ -746,6 +1031,9 @@ class Finder {
     }
     if (!exact.empty()) return {exact};
     if (!same.empty()) return {same};
+    for (const auto& [name, target] : records.targets) {   // Boost::headers stands for the header-only parts
+      if (lower(space(name)) == wanted && lower(part(name)) == "headers" && !target.kind.empty()) return {name};
+    }
     // Names like Arrow::arrow_shared and Arrow::arrow_static: the shared one.
     std::string shared, any;
     for (const auto& [name, target] : records.targets) {
@@ -850,13 +1138,15 @@ class Finder {
     const std::size_t at = target_name.find("::");
     if (at == std::string::npos) return;
     const std::string package = target_name.substr(0, at);
-    if (pulled_.count(package) != 0) return;
-    pulled_.insert(package);
-    for (const fs::path& root : roots_) {
-      for (const fs::path& folder : package_folders(root, package)) {
-        if (!has_package_records(folder)) continue;
-        read_folder(records, folder, root, found);
-        if (records.get(target_name) != nullptr) return;
+    if (!pulled_.insert(target_name).second) return;
+    const std::string part = lower(target_name.substr(at + 2));
+    for (const std::string& wanted : {package + "_" + part, package}) {
+      for (const fs::path& root : roots_) {
+        for (const fs::path& folder : package_folders(root, wanted)) {
+          if (!has_package_records(folder)) continue;
+          read_folder(records, folder, root, found);
+          if (records.get(target_name) != nullptr) return;
+        }
       }
     }
   }

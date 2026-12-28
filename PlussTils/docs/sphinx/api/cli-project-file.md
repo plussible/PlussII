@@ -42,7 +42,7 @@ list that folder too, as `include = ["include/folder1/subfolder1"]` under `[all]
 
 | Key of a target | Meaning |
 |---|---|
-| `type` | `executable` (the default), `static`, `shared` or `test` |
+| `type` | `executable` (the default), `static`, `shared`, `module` or `test`. A `module` is a library another program loads by its own name, `name.so` (`name.pyd` on Windows), such as a Python extension |
 | `sources`, `exclude` | patterns: `*` stays within a folder, `**` crosses folders |
 | `deps` | other targets, dependencies, and `pluss` for PlussII |
 | `include`, `define`, `flags`, `link` | for this target; the `public-` forms also reach whatever depends on it |
