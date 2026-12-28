@@ -138,7 +138,10 @@ inline void make(const project::Project& project, const project::BuildOptions& o
     // pkg-config: the stem of the file is the name -l takes.
     std::string stem = fs::path(file).stem().string();
     if (stem.rfind("lib", 0) == 0) stem = stem.substr(3);
-    std::string pc = "prefix=" + prefix.generic_string() + "\nincludedir=${prefix}/include\nlibdir=${prefix}/lib\n\n";
+    // A space in a folder name is written with a backslash before it, as the file format asks: pkg-config prints the path from it.
+    std::string folder = prefix.generic_string();
+    for (std::size_t at = folder.find(' '); at != std::string::npos; at = folder.find(' ', at + 2)) folder.insert(at, "\\");
+    std::string pc = "prefix=" + folder + "\nincludedir=${prefix}/include\nlibdir=${prefix}/lib\n\n";
     pc += "Name: " + library->name + "\nDescription: " + library->name + ", installed by pluss\nVersion: " + version + "\n";
     if (!used.empty()) {
       pc += "Requires:";
