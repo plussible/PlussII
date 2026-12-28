@@ -5,6 +5,9 @@
 `pluss test` builds the project's tests and runs them, several at once. A test is an ordinary program: it passes when
 its exit code is 0. No test framework is needed, and one you already use works as it is.
 
+The results are printed in the order of the project, each as soon as the results before it are, so a run reads the same every time
+however the tests finish.
+
 ## Usage
 
 ```text

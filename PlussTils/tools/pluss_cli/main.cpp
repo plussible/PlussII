@@ -1674,14 +1674,26 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
       words.insert(words.end(), program_args.begin(), program_args.end());
       return run_program(words, /*capture=*/false, program.cwd).code;
     }
-    // Tests run at the same time; each one's output is kept apart and shown when it failed.
+    // Tests run at the same time; each one's output is kept apart and shown when it failed. The results are printed in the order
+    // of the project, each as soon as every result before it has been printed, so a run reads the same every time.
     std::atomic<std::size_t> next{0};
     std::vector<Outcome> outcomes(artifacts->size());
     std::mutex printing;
     std::size_t failed = 0;
     constexpr int killed = 128 + 9;  // SIGKILL: what the system does to a program when memory runs out
     std::vector<std::size_t> again;
-    const auto attempt = [&](std::size_t i, bool together) {
+    std::vector<std::size_t> shared, alone;  // a serial test has the machine to itself
+    for (std::size_t i = 0; i < artifacts->size(); ++i) ((*artifacts)[i].serial ? alone : shared).push_back(i);
+    std::vector<std::size_t> position(artifacts->size(), 0);  // where a test stands in the order the results are printed in
+    {
+      std::size_t at = 0;
+      for (const std::size_t i : shared) position[i] = at++;
+      for (const std::size_t i : alone) position[i] = at++;
+    }
+    std::vector<std::string> lines(artifacts->size());
+    std::vector<bool> finished(artifacts->size(), false);
+    std::size_t printed = 0;
+    const auto attempt = [&](std::size_t i, bool together, bool in_order) {
       const auto& program = (*artifacts)[i];
       std::vector<std::string> words = other ? other->runner : std::vector<std::string>{};
       words.push_back(program.file.string());
@@ -1697,30 +1709,37 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
       }
       if (late) outcomes[i].output += "stopped after " + std::to_string(seconds) + " s\n";
       const std::lock_guard<std::mutex> hold(printing);
+      std::string line;
       if (outcomes[i].code == 0) {
-        std::cout << "passed  " << program.name << "\n";
+        line = "passed  " + program.name + "\n";
       } else if (outcomes[i].code == killed && together) {
         again.push_back(i);
-        std::cout << "killed  " << program.name << " (it will run again on its own)\n";
+        line = "killed  " + program.name + " (it will run again on its own)\n";
       } else {
         ++failed;
-        std::cout << "FAILED  " << program.name << " (exit code " << outcomes[i].code << ")\n" << outcomes[i].output;
-        if (!outcomes[i].output.empty() && outcomes[i].output.back() != '\n') std::cout << "\n";
+        line = "FAILED  " + program.name + " (exit code " + std::to_string(outcomes[i].code) + ")\n" + outcomes[i].output;
+        if (!outcomes[i].output.empty() && outcomes[i].output.back() != '\n') line += "\n";
+      }
+      if (!in_order) {
+        std::cout << line;
+      } else {
+        lines[position[i]] = std::move(line);
+        finished[position[i]] = true;
+        const std::size_t total = shared.size() + alone.size();
+        while (printed < total && finished[printed]) std::cout << lines[printed++];
       }
       std::cout.flush();
     };
-    std::vector<std::size_t> shared, alone;  // a serial test has the machine to itself
-    for (std::size_t i = 0; i < artifacts->size(); ++i) ((*artifacts)[i].serial ? alone : shared).push_back(i);
     const std::size_t at_once = std::min<std::size_t>(test_jobs != 0 ? test_jobs : options.jobs, shared.size());
     const auto worker = [&] {
-      for (std::size_t i = next++; i < shared.size(); i = next++) attempt(shared[i], at_once > 1);
+      for (std::size_t i = next++; i < shared.size(); i = next++) attempt(shared[i], at_once > 1, true);
     };
     std::vector<std::thread> workers;
     for (std::size_t i = 1; i < at_once; ++i) workers.emplace_back(worker);
     worker();
     for (auto& thread : workers) thread.join();
-    for (const std::size_t i : alone) attempt(i, /*together=*/false);
-    for (const std::size_t i : again) attempt(i, /*together=*/false);  // with the machine to itself
+    for (const std::size_t i : alone) attempt(i, /*together=*/false, true);
+    for (const std::size_t i : again) attempt(i, /*together=*/false, false);  // with the machine to itself
     std::cout << artifacts->size() - failed << " of " << artifacts->size() << " tests passed\n";
     return failed == 0 ? 0 : 1;
   } catch (const project::Mistake& mistake) {

@@ -140,13 +140,12 @@ pluss run rooms.cpp
 `pluss check` compiles a file and reports its errors without running it. `pluss run --release` optimises fully and keeps no
 debug information; `--debug` does the opposite; with neither, the program is optimised and keeps readable stack traces.
 
-<!-- run: c1_hello | pluss check hello.cpp && echo "hello.cpp compiles" -->
+<!-- run: c1_hello | pluss check hello.cpp >/dev/null && echo "hello.cpp compiles" -->
 ```bash
-pluss check hello.cpp && echo "hello.cpp compiles"
+pluss check hello.cpp >/dev/null && echo "hello.cpp compiles"
 ```
 
 ```text
-ok: hello.cpp compiles and links against PlussII 0.0.7
 hello.cpp compiles
 ```
 <!-- /run -->

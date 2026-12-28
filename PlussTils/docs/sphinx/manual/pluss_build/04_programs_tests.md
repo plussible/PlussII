@@ -110,11 +110,11 @@ The command ends with exit code 2.
 
 ## Run the tests
 
-`pluss test` builds every test and runs them, several at once; `--jobs 1` runs them one at a time, in a fixed order, which is the form shown here. A test passes when it exits with 0.
+`pluss test` builds every test and runs them, several at once. The results are printed in the order of the project, each as soon as the ones before it are, so a run reads the same every time. (A `pluss` older than the release after 0.0.7 prints them as they finish, so the order can differ; `--jobs 1` fixes it.) A test passes when it exits with 0.
 
-<!-- run: c4_tools | pluss test --jobs 1 -->
+<!-- run: c4_tools | pluss test -->
 ```bash
-pluss test --jobs 1
+pluss test
 ```
 
 ```text
@@ -129,9 +129,9 @@ The command ends with exit code 1.
 
 `broken_test` fails on purpose, so the run ends with a code other than 0. Name tests to run only those:
 
-<!-- run: c4_tools | pluss test count_test total_test --jobs 1 -->
+<!-- run: c4_tools | pluss test count_test total_test -->
 ```bash
-pluss test count_test total_test --jobs 1
+pluss test count_test total_test
 ```
 
 ```text

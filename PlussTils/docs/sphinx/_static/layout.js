@@ -557,6 +557,7 @@
     documentRoot.appendChild(sidebar);
 
     let activeIndex = 0;
+    const listeners = [];
     const setActive = (idx, opts = {}) => {
       const { updateHash = true, resetScroll = true } = opts;
       if (idx < 0 || idx >= items.length) {
@@ -566,6 +567,7 @@
       items.forEach((item, i) => {
         item.section.classList.toggle("pluss-method-hidden", i !== idx);
       });
+      listeners.forEach((fn) => fn(activeIndex));
       links.forEach((a, i) => {
         a.classList.toggle("active", i === idx);
       });
@@ -594,6 +596,11 @@
       items,
       getActiveIndex: () => activeIndex,
       setActive: (idx) => setActive(idx, { updateHash: true, resetScroll: true }),
+      onChange: (fn) => {
+        if (typeof fn === "function") {
+          listeners.push(fn);
+        }
+      },
     };
   }
 

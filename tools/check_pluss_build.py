@@ -677,6 +677,14 @@ write(prefixed, "plussmap.toml", '[project]\nname = "app"\n[dependency.turbo]\nl
 r = run("build", cwd=prefixed)
 check("libs without a prefix is refused", r.returncode != 0 and "'libs' names libraries inside a 'prefix'" in r.stderr, r)
 
+# ---- pluss test prints in the order of the project, however the tests finish ---------------------------------------
+ordered = TOP / "ordered"
+write(ordered, "slow.cpp", "#include <chrono>\n#include <thread>\nint main() { std::this_thread::sleep_for(std::chrono::milliseconds(1500)); }\n")
+write(ordered, "quick.cpp", "int main() { return 0; }\n")
+write(ordered, "plussmap.toml", '[project]\nname = "ordered"\n[target.a_slow]\ntype = "test"\nsources = ["slow.cpp"]\n[target.b_quick]\ntype = "test"\nsources = ["quick.cpp"]\n')
+r = run("test", "--jobs", "4", cwd=ordered)
+check("test results are printed in the order of the project, not the order they finish", r.returncode == 0 and r.stdout.splitlines()[:2] == ["passed  a_slow", "passed  b_quick"], r)
+
 # ---- feature checks, test controls, sanitizers, platforms --------------------------------------------------------
 more = TOP / "more"
 write(more, "main.cpp", '#include <iostream>\nint main() { std::cout << HAS << std::endl; }\n')
