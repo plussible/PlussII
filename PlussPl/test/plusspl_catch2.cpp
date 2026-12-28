@@ -70,6 +70,23 @@ TEST_CASE("PlussPl fits a figure to a notebook's output and keeps its real size"
   REQUIRE(svg.find("<rect width=\"10\" height=\"5\"/>") != std::string::npos);  // the drawing is untouched
 }
 
+TEST_CASE("PlussPl turns crowded category labels counter-clockwise so the last one stays inside", "[plusspl][ticks]") {
+  using namespace pluss::pl;
+
+  Studio book("crowded-labels");
+  book.size(840.0, 336.0);
+  auto& pane = book.pane2("brands");
+  const std::vector<double> at{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+  pane.x_ticks(at, {"Wide World Importers", "Southridge Video", "The Phone Company", "Adventure Works", "Northwind Traders", "Tailspin Toys",
+                    "Wide World Importers", "Southridge Video", "The Phone Company", "Adventure Works", "Northwind Traders", "Tailspin Toys"});
+  pane.trend(at, std::vector<double>{1, 3, 2, 4, 3, 5, 2, 4, 3, 5, 4, 6});
+  pane.x_limits(Range1d{0.5, 12.5});
+  const std::string svg = book.to_svg();
+  // A label turned counter-clockwise ends at its tick, so no label runs to the right of the last one.
+  REQUIRE(svg.find("rotate(-") != std::string::npos);
+  REQUIRE(svg.find("text-anchor=\"end\"") != std::string::npos);
+}
+
 TEST_CASE("PlussPl ticks each distinct label once and thins evenly", "[plusspl][ticks]") {
   // A month with one row per city: the label repeats, the position of its first row is kept.
   const std::vector<double> positions{0, 1, 2, 3, 4, 5};

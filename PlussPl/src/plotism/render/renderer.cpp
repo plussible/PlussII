@@ -226,7 +226,7 @@ struct MarkScope {
 struct PaneLayout {
   Rect outer{};
   Rect plot{};
-  double auto_x_tick_rotation{0.0}; // degrees the supplied x labels are turned to fit their slots; 0 when upright
+  double auto_x_tick_rotation{0.0}; // degrees (negative: counter-clockwise) the supplied x labels are turned to fit their slots; 0 when upright
 };
 
 struct KeyEntry {
@@ -2639,12 +2639,14 @@ struct YLabelFit {
   if (upright <= slot) {
     return 0.0;
   }
+  // Counter-clockwise, so each label ends at its tick and rises to the right: the last label stays inside the pane,
+  // where a label turned the other way would run past the right edge.
   for (const double degrees : {30.0, 45.0}) {
     if (tick_font * look().tick_label_spacing_factor / std::sin(degrees * (kPi / 180.0)) <= slot) {
-      return degrees;
+      return -degrees;
     }
   }
-  return 90.0;
+  return -90.0;
 }
 
 [[nodiscard]] std::vector<PaneLayout> layout_panes(const Studio& studio) {
