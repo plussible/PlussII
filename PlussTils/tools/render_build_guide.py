@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Fills the build guide with real files and real output.
 
-The guide's pages are in PlussTils/docs/sphinx/manual/build/. Each worked step is kept as a permanent project under
-PlussTils/examples/build/<project>/, and a page shows it with two kinds of marker:
+The guide's pages are in PlussTils/docs/sphinx/manual/pluss_build/. Each worked step is kept as a permanent project under
+PlussTils/examples/pluss_build/<project>/, and a page shows it with two kinds of marker:
 
   <!-- file: <project>/<path> -->     ... <!-- /file -->    the file, exactly as it is on disk
   <!-- run: <project> | <command> --> ... <!-- /run -->     the command, and what it printed
@@ -28,8 +28,8 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-PAGES = ROOT / "PlussTils/docs/sphinx/manual/build"
-PROJECTS = ROOT / "PlussTils/examples/build"
+PAGES = ROOT / "PlussTils/docs/sphinx/manual/pluss_build"
+PROJECTS = ROOT / "PlussTils/examples/pluss_build"
 
 FILE = re.compile(r"<!-- file: (?P<path>[^ ]+) -->\n(?P<body>.*?)<!-- /file -->", re.S)
 RUN = re.compile(r"<!-- run: (?P<project>[^ |]+) \| (?P<command>.+?) -->\n(?P<body>.*?)<!-- /run -->", re.S)

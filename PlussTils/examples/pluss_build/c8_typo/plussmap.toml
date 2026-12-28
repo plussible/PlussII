@@ -1,0 +1,6 @@
+[project]
+name = "typo"
+deps = ["pluss"]
+
+[target.app]
+souces = ["main.cpp"]

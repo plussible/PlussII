@@ -1,0 +1,6 @@
+[project]
+name = "noheader"
+deps = ["pluss"]
+
+[target.app]
+sources = ["main.cpp"]

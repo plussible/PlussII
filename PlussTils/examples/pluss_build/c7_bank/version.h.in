@@ -1,0 +1,3 @@
+#pragma once
+#define BANK_NAME "@NAME@"
+#define BANK_VERSION "@VERSION@"

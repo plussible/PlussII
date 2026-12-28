@@ -1,0 +1,53 @@
+[project]
+name = "bank"
+deps = ["pluss"]
+
+[all]
+include = ["include"]
+
+# A third-party library the audits may use: left out when the machine does not have it.
+[dependency.turbo]
+prefix = "${env:TURBO_HOME:-vendor/turbo}"
+optional = true
+
+# A header filled in before anything is compiled.
+[generate.version]
+template = "version.h.in"
+output = "bank/version.h"
+values = { NAME = "bank", VERSION = "2.1" }
+
+# The code every program shares.
+[target.bank_io]
+type = "static"
+sources = ["src/io/*.cpp"]
+public-include = ["include"]
+
+# One program for every file in a folder.
+[programs.eda]
+each = ["src/eda/*.cpp"]
+name = "{file}"
+deps = ["bank_io"]
+needs = ["version"]
+
+[programs.tables]
+each = ["src/tables/*.cpp"]
+name = "{file}"
+deps = ["bank_io"]
+default = false
+
+[programs.audit]
+each = ["src/audit/*.cpp"]
+name = "{file}"
+deps = ["bank_io", "turbo"]
+default = false
+
+[programs.tests]
+each = ["tests/*.cpp"]
+name = "{file}"
+type = "test"
+deps = ["bank_io"]
+
+# A way of building of your own, chosen with --profile.
+[profile.checked]
+define = ["BANK_CHECKED=1"]
+flags = ["-O0", "-g"]

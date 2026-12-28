@@ -46,7 +46,7 @@
 <span class="card-name">Command line</span>
 <span class="card-model">From source to a running program</span>
 <p class="card-desc">Build and run C++ files, check compiler errors, create projects, save reports, diagnose a download, and manage notebook kernels.</p>
-<a href="manual/build/index.html">Build with pluss, from one file to a large project</a> · <a href="manual/tils-cli.html">Learn the pluss commands</a>
+<a href="manual/pluss_build/index.html">Build with pluss, from one file to a large project</a> · <a href="manual/tils-cli.html">Learn the pluss commands</a>
 </div>
 
 </div>
@@ -71,7 +71,7 @@ manual/tils-settings
 manual/tils-cache
 manual/tils-datastore
 manual/tils-parallel
-manual/build/index
+manual/pluss_build/index
 manual/tils-cli
 manual/tils-notebook
 manual/tils-aux-transmit

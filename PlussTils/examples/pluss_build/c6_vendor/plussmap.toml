@@ -1,0 +1,20 @@
+[project]
+name = "vendor_demo"
+deps = ["pluss"]
+
+# Installed in a folder: its include/ is used.
+[dependency.speed]
+prefix = "vendor/speed"
+
+# The same, but the folder comes from the environment when it is set.
+[dependency.turbo]
+prefix = "${env:TURBO_HOME:-vendor/turbo}"
+optional = true
+
+# Source kept beside the project: its include/ folder, or the folder itself.
+[dependency.units]
+path = "vendor/units"
+
+[target.vendor_demo]
+sources = ["main.cpp"]
+deps = ["speed", "units", "turbo"]

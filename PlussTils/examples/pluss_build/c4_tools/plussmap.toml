@@ -1,0 +1,15 @@
+[project]
+name = "tools"
+deps = ["pluss"]
+
+[all]
+include = ["include"]
+
+[programs.tools]
+each = ["tools/*.cpp"]
+name = "{file}"
+
+[programs.tests]
+each = ["tests/*.cpp"]
+name = "{file}"
+type = "test"

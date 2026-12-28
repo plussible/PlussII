@@ -1,0 +1,13 @@
+[project]
+name = "cycle"
+deps = ["pluss"]
+
+[target.first]
+type = "static"
+sources = ["main.cpp"]
+deps = ["second"]
+
+[target.second]
+type = "static"
+sources = ["main.cpp"]
+deps = ["first"]

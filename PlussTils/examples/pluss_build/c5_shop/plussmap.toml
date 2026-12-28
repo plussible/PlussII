@@ -1,0 +1,23 @@
+[project]
+name = "shop"
+deps = ["pluss"]
+
+[target.pricing]
+type = "static"
+sources = ["pricing/src/*.cpp"]
+public-include = ["pricing/include"]
+
+[target.report]
+type = "static"
+sources = ["report/src/*.cpp"]
+public-include = ["report/include"]
+deps = ["pricing"]
+
+[target.shop]
+sources = ["app/main.cpp"]
+deps = ["report"]
+
+[target.price_test]
+type = "test"
+sources = ["tests/price_test.cpp"]
+deps = ["pricing"]

@@ -1,0 +1,11 @@
+[project]
+name = "noprefix"
+deps = ["pluss"]
+
+[dependency.fast]
+prefix = "vendor/fast"
+libs = ["fast"]
+
+[target.app]
+sources = ["main.cpp"]
+deps = ["fast"]

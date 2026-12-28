@@ -1,0 +1,6 @@
+[project]
+name = "nosource"
+deps = ["pluss"]
+
+[target.app]
+sources = ["main.cpp", "helpers.cpp"]
