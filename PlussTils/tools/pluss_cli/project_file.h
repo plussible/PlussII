@@ -322,6 +322,7 @@ struct Project {
   std::optional<Package> package;
   fs::path root, file;
   std::string name, standard = "c++20";
+  std::vector<std::string> includes;     // [project] include: folders (or patterns of folders) that hold a plussmap.toml of their own
   std::vector<std::string> unlisted_ok;  // [project] unlisted-ok: files that no target builds on purpose (patterns), left out of --unlisted
   Settings all;  // added to every target
   std::vector<Target> targets;
@@ -381,8 +382,9 @@ class ProjectReader {
   // `platform` is "macos", "linux" or "windows": a [x.<platform>] table adds to [x] on that system only. `chosen` is
   // what --with and --without said about the project's options: [x.<option>] adds to [x] with it, [x.no-<option>] without.
   static Project read(const fs::path& file, const std::string& text, std::string platform,
-                      const std::map<std::string, bool>& chosen = {}, const Machine& machine = {}, int depth = 0) {
+                      const std::map<std::string, bool>& chosen = {}, const Machine& machine = {}, int depth = 0, bool part = false) {
     ProjectReader reader;
+    reader.part_ = part;
     reader.machine_ = &machine;
     reader.root_ = file.parent_path();
     reader.name_ = file.filename().string();
@@ -405,7 +407,8 @@ class ProjectReader {
     reader.options_of(root, chosen, project);
     std::vector<std::string> everywhere;  // [project] deps: what every target depends on
     if (const Value* head = root.get("project")) {
-      reader.only(*head, {"name", "standard", "deps", "requires", "unlisted-ok"}, "[project]");
+      reader.only(*head, {"name", "standard", "deps", "requires", "unlisted-ok", "include"}, "[project]");
+      reader.list_into(*head, "include", project.includes);
       reader.list_into(*head, "deps", everywhere);
       reader.list_into(*head, "unlisted-ok", project.unlisted_ok);
       project.name = reader.string_of(*head, "name", "");
@@ -427,7 +430,7 @@ class ProjectReader {
     if (const Value* pack = root.get("pack")) project.pack = reader.pack_of(*pack);
     if (const Value* package = root.get("package")) project.package = reader.package_of(*package, project);
     // A file that names no target takes them from the folders, as a folder with no file at all does.
-    if (project.targets.empty() && root.get("target") == nullptr && root.get("programs") == nullptr &&
+    if (project.targets.empty() && project.includes.empty() && root.get("target") == nullptr && root.get("programs") == nullptr &&
         (pluss_cli::layout::has_sources(project.root / "src") || pluss_cli::layout::has_sources(project.root / "lib"))) {
       const Value found = TomlReader(pluss_cli::layout::describe(project.root, project.name), reader.name_).read();
       reader.each(found, "target", [&](const std::string& name, const Value& table) { project.targets.push_back(reader.target_of(name, table)); });
@@ -445,7 +448,7 @@ class ProjectReader {
         std::find(project.all.include.begin(), project.all.include.end(), "include") == project.all.include.end()) {
       project.all.include.push_back("include");
     }
-    if (project.targets.empty()) {
+    if (project.targets.empty() && project.includes.empty()) {
       throw Mistake{reader.name_ + ": the project has no [target.<name>] or [programs.<name>], and no source files in src/ or lib/ to make them from"};
     }
     for (Target& target : project.targets) {
@@ -453,6 +456,7 @@ class ProjectReader {
         if (dep != target.name && std::find(target.deps.begin(), target.deps.end(), dep) == target.deps.end()) target.deps.push_back(dep);
       }
     }
+    reader.include_files(project, chosen, depth);
     reader.import_sources(project, depth);
     reader.check(project);
     return project;
@@ -664,6 +668,77 @@ class ProjectReader {
       }
     }
     return out;
+  }
+
+  // [project] include: each folder named (a pattern such as "libs/*" names many) holds a plussmap.toml that describes its own
+  // targets, with paths written from its own folder. They join this project: a library's folder, its sources and its
+  // include/ travel with it, and what the file's [all] gives its targets stays with them. A name used twice is refused, with
+  // both files.
+  void include_files(Project& project, const std::map<std::string, bool>& chosen, int depth) const {
+    if (project.includes.empty()) return;
+    if (depth >= 16) throw Mistake{name_ + ": project files include one another more than 16 deep; do they go round in a circle?"};
+    std::vector<fs::path> files;
+    for (const auto& entry : project.includes) {
+      const bool is_file = entry.size() > 5 && entry.compare(entry.size() - 5, 5, ".toml") == 0;
+      const std::string pattern = is_file ? entry : (entry.empty() || entry.back() == '/' ? entry : entry + "/") + "plussmap.toml";
+      std::vector<std::string> found = files_matching(project.root, pattern);
+      std::sort(found.begin(), found.end());
+      if (found.empty()) throw Mistake{name_ + ": [project] include '" + entry + "' names no plussmap.toml"};
+      for (const auto& file : found) files.push_back((project.root / file).lexically_normal());
+    }
+    std::map<std::string, fs::path> made_by;  // target or dependency name -> the file that made it
+    for (const auto& target : project.targets) made_by[target.name] = project.file;
+    for (const auto& dependency : project.dependencies) made_by[dependency.name] = project.file;
+    const auto shown = [&](const fs::path& file) { return fs::relative(file, project.root).generic_string(); };
+    std::set<std::string> seen;
+    for (const fs::path& file : files) {
+      if (!seen.insert(file.generic_string()).second) continue;
+      std::ifstream in(file, std::ios::binary);
+      const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+      Project other;
+      try {
+        other = read(file, text, platform_, chosen, *machine_, depth + 1, true);
+      } catch (const Mistake& mistake) {
+        throw Mistake{shown(file) + " (included by " + name_ + "): " + mistake.what};
+      }
+      if (!other.generators.empty()) throw Mistake{shown(file) + ": [generate] belongs in the project's own plussmap.toml, not in an included one"};
+      const auto claim = [&](const std::string& name, const char* kind) {
+        const auto [at, fresh] = made_by.emplace(name, file);
+        if (!fresh) {
+          throw Mistake{std::string("two ") + kind + " are called '" + name + "': one in " + shown(at->second.empty() ? project.file : at->second) + " and one in " + shown(file) +
+                        ". Give one of them another name"};
+        }
+      };
+      for (const Dependency& theirs : other.dependencies) {
+        claim(theirs.name, "dependencies");
+        Dependency copy = theirs;
+        copy.settings = settings_from(theirs.settings, other.root);
+        if (!copy.prefix.empty() && copy.prefix.rfind("${", 0) != 0) copy.prefix = folder_from(copy.prefix, other.root);
+        project.dependencies.push_back(std::move(copy));
+      }
+      for (const Target& theirs : other.targets) {
+        claim(theirs.name, "targets");
+        if (!theirs.needs.empty()) throw Mistake{shown(file) + ": target '" + theirs.name + "' has a generated file, which is not supported in an included file"};
+        Target copy = theirs;
+        copy.sources = files_from(other.root, theirs.sources, theirs.exclude);
+        copy.exclude.clear();
+        copy.settings = settings_from(theirs.settings, other.root);
+        Settings all = settings_from(other.all, other.root);
+        if (theirs.type == "static" || theirs.type == "shared") {
+          // Its headers reach whatever uses the library, as the include/ of a library does in any layout.
+          copy.settings.public_include.insert(copy.settings.public_include.end(), all.include.begin(), all.include.end());
+          all.include.clear();
+        }
+        append(copy.settings, all);
+        if (!copy.cwd.empty()) copy.cwd = folder_from(copy.cwd, other.root);
+        if (!copy.pch.empty() && copy.pch != "none" && copy.pch != "pluss") copy.pch = folder_from(copy.pch, other.root);
+        if (copy.standard.empty()) copy.standard = other.standard;
+        project.targets.push_back(std::move(copy));
+      }
+      for (const auto& pattern : other.empty_patterns) project.empty_patterns.push_back(shown(file) + ": " + pattern);
+      for (const auto& pattern : other.unlisted_ok) project.unlisted_ok.push_back((fs::relative(other.root, project.root) / pattern).generic_string());
+    }
+    if (project.targets.empty()) throw Mistake{name_ + ": the included files have no [target.<name>] or [programs.<name>]"};
   }
 
   // Replaces each dependency that is source with targets of this project: its own libraries, when it has a plussmap.toml
@@ -1169,7 +1244,8 @@ class ProjectReader {
       const std::string at = name_ + ":" + std::to_string(t.line) + ": target '" + t.name + "' ";
       for (const auto& dep : t.deps) {
         if (((dep == "pluss" || dep == "cuda" || dep == "cudnn") && targets.count(dep) == 0) || names.count(dep) != 0) continue;
-        if (targets.count(dep) == 0) throw Mistake{at + "depends on '" + dep + "', which is neither a target nor a dependency"};
+        if (targets.count(dep) == 0 && !part_) throw Mistake{at + "depends on '" + dep + "', which is neither a target nor a dependency"};
+        if (project.target(dep) == nullptr) continue;  // an included file names a neighbour's target: checked once they are together
         const std::string type = project.target(dep)->type;
         if (type == "executable" || type == "test") throw Mistake{at + "depends on '" + dep + "', which is a program, not a library"};
       }
@@ -1203,6 +1279,7 @@ class ProjectReader {
   }
 
   std::string name_, platform_;
+  bool part_ = false;  // an included file: it may name targets of its neighbours, which the project that includes it checks
   fs::path root_;
   const Machine* machine_ = nullptr;
   std::vector<std::string> sections_, here_;  // every [x.<section>] the file may hold, and those that apply to this build

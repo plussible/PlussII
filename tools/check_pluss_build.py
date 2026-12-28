@@ -731,6 +731,20 @@ write(modular, "plussmap.toml", '[project]\nname = "modular"\n[target.m]\ntype =
 r = run("build", cwd=modular)
 check("a module is built under its own name, with no lib prefix", r.returncode == 0, r)
 
+# ---- [project] include: a folder's own plussmap.toml joins the project --------------------------------------------------
+parts = TOP / "parts"
+write(parts, "libs/io/include/io/io.h", "#pragma once\nconst char* greeting();\n")
+write(parts, "libs/io/src/io.cpp", '#include <io/io.h>\nconst char* greeting() { return "from io"; }\n')
+write(parts, "libs/io/plussmap.toml", '[target.io]\ntype = "static"\nsources = ["src/*.cpp"]\n')
+write(parts, "apps/report/main.cpp", '#include <io/io.h>\n#include <iostream>\nint main() { std::cout << greeting() << "\\n"; }\n')
+write(parts, "apps/report/plussmap.toml", '[target.report]\nsources = ["main.cpp"]\ndeps = ["io"]\n')
+write(parts, "plussmap.toml", '[project]\nname = "parts"\ninclude = ["libs/*", "apps/report"]\n')
+r = run("run", "--target", "report", cwd=parts)
+check("[project] include joins each folder's plussmap.toml, with its paths read from its own folder", r.returncode == 0 and r.stdout.strip().endswith("from io"), r)
+write(parts, "apps/report/plussmap.toml", '[target.io]\nsources = ["main.cpp"]\n')
+r = run("build", cwd=parts)
+check("a target name used in two included files is refused, naming both files", r.returncode != 0 and "libs/io/plussmap.toml" in r.stderr and "apps/report/plussmap.toml" in r.stderr, r)
+
 # ---- the compile list beside plussmap.toml, for editors ------------------------------------------------------------
 listed = TOP / "listed"
 write(listed, "src/a.cpp", "int main() { return 0; }\n")
