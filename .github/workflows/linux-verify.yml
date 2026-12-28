@@ -1,10 +1,7 @@
 name: verify the rebuilt Linux downloads
 on:
-  workflow_dispatch:
-    inputs:
-      run_id:
-        description: the build run that made plussii-cpp-ubuntu-24.04 and plussii-cpp-ubuntu-24.04-arm
-        type: string
+  push:
+    paths: [.github/workflows/linux-verify.yml]
 jobs:
   verify:
     strategy:
@@ -29,7 +26,7 @@ jobs:
         with:
           name: ${{ matrix.artifact }}
           path: dl
-          run-id: ${{ inputs.run_id }}
+          run-id: 52199498509
           github-token: ${{ github.token }}
       - name: Unpack and build the page's first program
         run: |
