@@ -7,7 +7,9 @@ The sum of each window of `window` consecutive observations.
 ## Signature
 
 ```cpp
-pluss::Series ts::rolling_sum(const pluss::Series& x, std::int64_t window, std::int64_t min_periods = 1);
+pluss::Series ts::rolling_sum(const pluss::Series& x, std::int64_t window,
+                              std::int64_t min_periods = 1,
+                              ts::NonFinitePolicy nonfinite = ts::NonFinitePolicy::Propagate);
 ```
 
 ## What It Does
@@ -15,6 +17,9 @@ pluss::Series ts::rolling_sum(const pluss::Series& x, std::int64_t window, std::
 `rolling_sum` slides a window of `window` consecutive observations along the series and reports the sum of each window at the window's last position. It turns counts or flows into totals over a trailing period. A position is reported only when its window holds at least `min_periods` observations; before that the result is `NaN`, so a window that has not yet filled is either reported (small `min_periods`) or withheld (`min_periods = window`).
 
 ## Parameters
+
+`ts::NonFinitePolicy nonfinite`
+: `min_periods` counts finite observations. `Propagate` (default) makes a window containing a non-finite value NaN; the result recovers when that value leaves. `SkipLeading` ignores only the prefix before the first finite observation. `Skip` excludes all non-finite values from each sum and count while retaining output positions.
 
 `const pluss::Series& x`
 : A one-dimensional series in time order. A series with more than one dimension is rejected.

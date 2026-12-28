@@ -25,6 +25,15 @@ enum class GapFillMode : std::uint8_t {
   Constant = 3,
 };
 
+// Non-finite inputs remain values unless the caller chooses a policy here.
+// SkipLeading ignores only the prefix before the first finite observation;
+// Skip also ignores later non-finite observations while retaining their positions.
+enum class NonFinitePolicy : std::uint8_t {
+  Propagate = 0,
+  SkipLeading = 1,
+  Skip = 2,
+};
+
 enum class ResampleOp : std::uint8_t {
   Mean = 0,
   Sum = 1,
@@ -47,7 +56,8 @@ CODEM_API pluss::codem::Series lag(const pluss::codem::Series& x, std::int64_t p
 CODEM_API pluss::codem::Series lead(const pluss::codem::Series& x, std::int64_t periods = 1);
 CODEM_API pluss::codem::Series rolling_mean(const pluss::codem::Series& x,
                                             std::int64_t window,
-                                            std::int64_t min_periods = 1);
+                                            std::int64_t min_periods = 1,
+                                            NonFinitePolicy nonfinite = NonFinitePolicy::Propagate);
 // Variances and standard deviations divide by (count - ddof): ddof = 1 (default) is the sample statistic, 0 the population one. A window
 // holding count <= ddof observations gives NaN.
 CODEM_API pluss::codem::Series rolling_std(const pluss::codem::Series& x,
@@ -56,7 +66,8 @@ CODEM_API pluss::codem::Series rolling_std(const pluss::codem::Series& x,
                                            std::int64_t ddof = 1);
 CODEM_API pluss::codem::Series rolling_sum(const pluss::codem::Series& x,
                                            std::int64_t window,
-                                           std::int64_t min_periods = 1);
+                                           std::int64_t min_periods = 1,
+                                           NonFinitePolicy nonfinite = NonFinitePolicy::Propagate);
 CODEM_API pluss::codem::Series rolling_var(const pluss::codem::Series& x,
                                            std::int64_t window,
                                            std::int64_t min_periods = 1,
@@ -67,8 +78,12 @@ CODEM_API pluss::codem::Series rolling_min(const pluss::codem::Series& x,
 CODEM_API pluss::codem::Series rolling_max(const pluss::codem::Series& x,
                                            std::int64_t window,
                                            std::int64_t min_periods = 1);
-CODEM_API pluss::codem::Series ema(const pluss::codem::Series& x, double alpha);
-CODEM_API pluss::codem::Series ewm_mean(const pluss::codem::Series& x, double alpha);
+CODEM_API pluss::codem::Series ema(const pluss::codem::Series& x,
+                                  double alpha,
+                                  NonFinitePolicy nonfinite = NonFinitePolicy::Propagate);
+CODEM_API pluss::codem::Series ewm_mean(const pluss::codem::Series& x,
+                                       double alpha,
+                                       NonFinitePolicy nonfinite = NonFinitePolicy::Propagate);
 CODEM_API pluss::codem::Series ewm_std(const pluss::codem::Series& x,
                                        double alpha,
                                        double epsilon = 1e-12);

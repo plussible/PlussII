@@ -1,6 +1,6 @@
 # Benchmarks
 
-Every measured report of PlussII is here, accuracy and speed together, one folder for each space. A report says what was compared, on which data, with which commands, and what came out, so that you can check the API against the libraries you already know before you rely on it.
+Every measured report of PlussII is here, accuracy and speed together, one folder for each space. A report says what was compared, on which data, with which commands, and what came out, so that you can check the API against the libraries you already know.
 
 How to read them:
 

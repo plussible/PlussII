@@ -110,6 +110,45 @@ Series apply_min_periods_(const Series& stat, const Series& x, std::int64_t wind
   return stat.masked_fill(valid.logical_not(), std::numeric_limits<double>::quiet_NaN());
 }
 
+void require_nonfinite_policy_(NonFinitePolicy policy) {
+  PLUSS_CHECK(policy == NonFinitePolicy::Propagate || policy == NonFinitePolicy::SkipLeading ||
+                  policy == NonFinitePolicy::Skip,
+              "subsp::stats::ts: invalid non-finite policy");
+}
+
+struct RollingFinite_ {
+  Series sum;
+  Series count;
+  Series allowed;
+};
+
+RollingFinite_ rolling_finite_(const Series& x, std::int64_t window,
+                               std::int64_t min_periods, NonFinitePolicy policy) {
+  const Series finite = x.isfinite();
+  const Series clean = pluss::series::where(finite, x, 0.0);
+  const Series count = finite.to(x.scalar_type()).stat.movsum(window);
+  Series allowed = count.ge(static_cast<double>(min_periods));
+  if (policy != NonFinitePolicy::Skip) {
+    Series bad = finite.logical_not();
+    if (policy == NonFinitePolicy::SkipLeading) {
+      const Series seen = finite.to(ScalarType::Int32).cumsum(0).gt(0);
+      bad = bad.logical_and(seen);
+    }
+    const Series bad_count = bad.to(x.scalar_type()).stat.movsum(window);
+    allowed = allowed.logical_and(bad_count.eq(0.0));
+  }
+  return {clean.stat.movsum(window), count, allowed};
+}
+
+Series shift_right_(const Series& x, std::int64_t offset, double fill) {
+  const auto n = x.numel();
+  Series shifted = pluss::series::full({n}, fill, cfg_like_(x, x.scalar_type()));
+  const Config index_cfg = Config{}.with_dtype(ScalarType::Int64).with_platform(x.platform());
+  const Series destination = pluss::series::arange(offset, n, index_cfg);
+  return pluss::index_put(shifted, std::vector<Series>{destination},
+                          x.slice(0, 0, n - offset), false);
+}
+
 } // namespace
 
 Series lag(const Series& x, std::int64_t periods) {
@@ -157,12 +196,18 @@ Series log_returns(const Series& x, std::int64_t periods) {
   return raw.masked_fill(valid.logical_not(), std::numeric_limits<double>::quiet_NaN());
 }
 
-Series rolling_mean(const Series& x, std::int64_t window, std::int64_t min_periods) {
+Series rolling_mean(const Series& x, std::int64_t window, std::int64_t min_periods,
+                    NonFinitePolicy nonfinite) {
   PLUSS_CHECK(window > 0, "subsp::stats::ts::rolling_mean: window must be > 0");
   PLUSS_CHECK(min_periods > 0, "subsp::stats::ts::rolling_mean: min_periods must be > 0");
   PLUSS_CHECK(min_periods <= window, "subsp::stats::ts::rolling_mean: min_periods cannot exceed window");
+  require_nonfinite_policy_(nonfinite);
   const Series xr = as_real_vector_(x, "rolling_mean");
-  return apply_min_periods_(xr.stat.movmean(window), xr, window, min_periods);
+  if (xr.numel() == 0) return xr;
+  const auto rolling = rolling_finite_(xr, window, min_periods, nonfinite);
+  const Series denominator = rolling.count.masked_fill(rolling.count.eq(0.0), 1.0);
+  return rolling.sum.div(denominator).masked_fill(rolling.allowed.logical_not(),
+                                                 std::numeric_limits<double>::quiet_NaN());
 }
 
 // Population -> sample statistic: multiply a population variance by count / (count - ddof), where count is the number of observations in
@@ -192,12 +237,17 @@ Series rolling_std(const Series& x, std::int64_t window, std::int64_t min_period
   return apply_min_periods_(ddof_variance_(xr.stat.movvar(window), window, ddof).sqrt(), xr, window, min_periods);
 }
 
-Series rolling_sum(const Series& x, std::int64_t window, std::int64_t min_periods) {
+Series rolling_sum(const Series& x, std::int64_t window, std::int64_t min_periods,
+                   NonFinitePolicy nonfinite) {
   PLUSS_CHECK(window > 0, "subsp::stats::ts::rolling_sum: window must be > 0");
   PLUSS_CHECK(min_periods > 0, "subsp::stats::ts::rolling_sum: min_periods must be > 0");
   PLUSS_CHECK(min_periods <= window, "subsp::stats::ts::rolling_sum: min_periods cannot exceed window");
+  require_nonfinite_policy_(nonfinite);
   const Series xr = as_real_vector_(x, "rolling_sum");
-  return apply_min_periods_(xr.stat.movsum(window), xr, window, min_periods);
+  if (xr.numel() == 0) return xr;
+  const auto rolling = rolling_finite_(xr, window, min_periods, nonfinite);
+  return rolling.sum.masked_fill(rolling.allowed.logical_not(),
+                                 std::numeric_limits<double>::quiet_NaN());
 }
 
 Series rolling_var(const Series& x, std::int64_t window, std::int64_t min_periods, std::int64_t ddof) {
@@ -224,30 +274,61 @@ Series rolling_max(const Series& x, std::int64_t window, std::int64_t min_period
   return apply_min_periods_(xr.stat.movmax(window), xr, window, min_periods);
 }
 
-Series ema(const Series& x, double alpha) {
+Series ema(const Series& x, double alpha, NonFinitePolicy nonfinite) {
   PLUSS_CHECK(alpha > 0.0 && alpha <= 1.0, "subsp::stats::ts::ema: alpha must be in (0, 1]");
+  require_nonfinite_policy_(nonfinite);
   const Series xr = as_real_vector_(x, "ema");
   const std::int64_t n = xr.numel();
-  if (n <= 1 || alpha == 1.0) {
-    return xr;
+  if (n == 0) return xr;
+  const double beta = 1.0 - alpha;
+  const Series finite = xr.isfinite();
+  Series first;
+  Series a;
+  Series b;
+  if (nonfinite == NonFinitePolicy::Propagate) {
+    const Config index_cfg = Config{}.with_dtype(ScalarType::Int64).with_platform(xr.platform());
+    first = pluss::series::arange(0, n, index_cfg).eq(0);
+    a = pluss::series::where(first, 0.0,
+                             pluss::series::full({n}, beta, cfg_like_(xr, xr.scalar_type())));
+    b = pluss::series::where(first, xr, xr.mul(alpha));
+  } else {
+    const Series seen_count = finite.to(ScalarType::Int32).cumsum(0);
+    first = finite.logical_and(seen_count.eq(1));
+    const Series ignored = nonfinite == NonFinitePolicy::Skip
+        ? finite.logical_not() : seen_count.eq(0);
+    a = pluss::series::where(ignored, 1.0,
+                             pluss::series::full({n}, beta, cfg_like_(xr, xr.scalar_type())));
+    a = pluss::series::where(first, 0.0, a);
+    b = pluss::series::where(ignored, 0.0, xr.mul(alpha));
+    b = pluss::series::where(first, xr, b);
   }
 
-  const double beta = 1.0 - alpha;
-  const double log_beta = std::log(beta);
-  const Series idx = pluss::series::arange(0, n, cfg_like_(xr, ScalarType::Int64)).to(xr.scalar_type());
-  const Series beta_pow = idx.mul(log_beta).exp();
-  const Series beta_pow_inv = idx.mul(-log_beta).exp();
-  const Series weighted = xr.mul(beta_pow_inv);
-  const Series prefix = weighted.cumsum(0);
-  const Series x0 = xr.select(0, 0).reshape({1}).expand(std::vector<std::int64_t>{n});
+  // Compose affine steps (state -> a * state + b) by doubling the span.
+  // No inverse powers of beta are formed, so long finite Series cannot overflow
+  // merely because of their length. Every operation stays on the input device.
+  for (std::int64_t offset = 1; offset < n;) {
+    const Series previous_a = shift_right_(a, offset, 1.0);
+    const Series previous_b = shift_right_(b, offset, 0.0);
+    const Series contribution = pluss::series::where(a.eq(0.0), 0.0,
+                                                     a.mul(previous_b));
+    b = b.add(contribution);
+    a = a.mul(previous_a);
+    if (offset > n / 2) break;
+    offset *= 2;
+  }
 
-  const Series ema_from_prefix = prefix.mul(beta_pow).mul(alpha);
-  const Series seed_term = beta_pow.mul(1.0 - alpha).mul(x0);
-  return ema_from_prefix.add(seed_term);
+  if (nonfinite == NonFinitePolicy::Skip) {
+    return b.masked_fill(finite.logical_not(), std::numeric_limits<double>::quiet_NaN());
+  }
+  if (nonfinite == NonFinitePolicy::SkipLeading) {
+    const Series seen = finite.to(ScalarType::Int32).cumsum(0).gt(0);
+    return b.masked_fill(seen.logical_not(), std::numeric_limits<double>::quiet_NaN());
+  }
+  return b;
 }
 
-Series ewm_mean(const Series& x, double alpha) {
-  return ema(x, alpha);
+Series ewm_mean(const Series& x, double alpha, NonFinitePolicy nonfinite) {
+  return ema(x, alpha, nonfinite);
 }
 
 Series ewm_std(const Series& x, double alpha, double epsilon) {

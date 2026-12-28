@@ -2,10 +2,12 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <pluss/ma.h>
+#include "CodeM/core/Errors.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 namespace {
@@ -16,6 +18,7 @@ using pluss::ScalarType;
 using pluss::Series;
 using pluss::subsp::stats::ts::Direction;
 using pluss::subsp::stats::ts::LagPlanOptions;
+using pluss::subsp::stats::ts::NonFinitePolicy;
 using pluss::subsp::stats::ts::PartitionOptions;
 using pluss::subsp::stats::ts::TsPartition;
 using pluss::subsp::stats::ts::build_lag_plan;
@@ -34,7 +37,221 @@ std::int64_t count_non_nan(const Series& x) {
       x.isfinite().to(pluss::pCPU, ScalarType::Float64).reshape({x.numel()}).sum().item<double>());
 }
 
+std::vector<double> to_f64(const Series& x) {
+  return x.to(pluss::pCPU, ScalarType::Float64).reshape({x.numel()}).host<double>();
+}
+
 } // namespace
+
+TEST_CASE("EMA non-finite policies preserve positions and compose", "[ts][ema][nonfinite]") {
+  namespace ts = pluss::subsp::stats::ts;
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const auto x = pluss::make_series(std::vector<double>{nan, nan, 1.0, 2.0, 3.0});
+
+  const auto strict = to_f64(ts::ema(x, 0.5));
+  REQUIRE(strict.size() == 5);
+  REQUIRE(std::all_of(strict.begin(), strict.end(), [](double v) { return std::isnan(v); }));
+
+  const auto leading = to_f64(ts::ema(x, 0.5, NonFinitePolicy::SkipLeading));
+  REQUIRE(std::isnan(leading[0]));
+  REQUIRE(std::isnan(leading[1]));
+  REQUIRE(leading[2] == Approx(1.0));
+  REQUIRE(leading[3] == Approx(1.5));
+  REQUIRE(leading[4] == Approx(2.25));
+  const auto ewm = to_f64(ts::ewm_mean(x, 0.5, NonFinitePolicy::SkipLeading));
+  REQUIRE(std::isnan(ewm[0]));
+  REQUIRE(std::isnan(ewm[1]));
+  for (std::size_t i = 2; i < ewm.size(); ++i) REQUIRE(ewm[i] == Approx(leading[i]));
+
+  const auto interior = pluss::make_series(std::vector<double>{1.0, 2.0, nan, 4.0});
+  const auto strict_interior = to_f64(ts::ema(interior, 0.5));
+  REQUIRE(strict_interior[1] == Approx(1.5));
+  REQUIRE(std::isnan(strict_interior[2]));
+  REQUIRE(std::isnan(strict_interior[3]));
+  const auto leading_only = to_f64(ts::ema(interior, 0.5, NonFinitePolicy::SkipLeading));
+  REQUIRE(std::isnan(leading_only[3]));
+  const auto skipped = to_f64(ts::ema(interior, 0.5, NonFinitePolicy::Skip));
+  REQUIRE(skipped[0] == Approx(1.0));
+  REQUIRE(skipped[1] == Approx(1.5));
+  REQUIRE(std::isnan(skipped[2]));
+  REQUIRE(skipped[3] == Approx(2.75));
+
+  const auto all_nan = to_f64(ts::ema(pluss::make_series(std::vector<double>{nan, nan}),
+                                       0.5, NonFinitePolicy::Skip));
+  REQUIRE(std::isnan(all_nan[0]));
+  REQUIRE(std::isnan(all_nan[1]));
+  REQUIRE(to_f64(ts::ema(interior, 1.0))[3] == Approx(4.0));
+  REQUIRE_THROWS_AS(ts::ema(interior, 0.5, static_cast<NonFinitePolicy>(255)), pluss::Error);
+  REQUIRE_THROWS_AS(ts::ema(interior, 0.0), pluss::Error);
+  REQUIRE_THROWS_AS(ts::ema(interior, 1.01), pluss::Error);
+
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto infinities = pluss::make_series(std::vector<double>{inf, nan, 2.0, inf, 4.0});
+  const auto finite_only = to_f64(ts::ema(infinities, 0.5, NonFinitePolicy::Skip));
+  REQUIRE(std::isnan(finite_only[0]));
+  REQUIRE(std::isnan(finite_only[1]));
+  REQUIRE(finite_only[2] == Approx(2.0));
+  REQUIRE(std::isnan(finite_only[3]));
+  REQUIRE(finite_only[4] == Approx(3.0));
+
+  std::vector<double> warmup(19, nan);
+  for (int i = 0; i < 500; ++i) warmup.push_back(100.0 + std::sin(i * 0.04));
+  const auto prices = pluss::make_series(warmup);
+  const auto first_ema = ts::ema(prices, 0.1, NonFinitePolicy::SkipLeading);
+  const auto second_ema = ts::ema(first_ema, 0.1, NonFinitePolicy::SkipLeading);
+  const auto third_ema = ts::ema(second_ema, 0.1, NonFinitePolicy::SkipLeading);
+  REQUIRE(std::isnan(to_f64(third_ema)[18]));
+  REQUIRE(std::isfinite(to_f64(third_ema).back()));
+}
+
+TEST_CASE("rolling means recover when non-finite values leave the window", "[ts][rolling][nonfinite]") {
+  namespace ts = pluss::subsp::stats::ts;
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const auto x = pluss::make_series(std::vector<double>{nan, nan, 1.0, 2.0, nan, 4.0, 5.0, 6.0});
+
+  const auto leading = to_f64(ts::rolling_mean(x, 2, 2, NonFinitePolicy::SkipLeading));
+  REQUIRE(std::isnan(leading[2]));
+  REQUIRE(leading[3] == Approx(1.5));
+  REQUIRE(std::isnan(leading[4]));
+  REQUIRE(std::isnan(leading[5]));
+  REQUIRE(leading[6] == Approx(4.5));
+
+  const auto skipped = to_f64(ts::rolling_mean(x, 2, 1, NonFinitePolicy::Skip));
+  REQUIRE(std::isnan(skipped[0]));
+  REQUIRE(skipped[2] == Approx(1.0));
+  REQUIRE(skipped[4] == Approx(2.0));
+  REQUIRE(skipped[5] == Approx(4.0));
+  REQUIRE(skipped[6] == Approx(4.5));
+  const auto sums = to_f64(ts::rolling_sum(x, 2, 2, NonFinitePolicy::Skip));
+  REQUIRE(std::isnan(sums[5]));
+  REQUIRE(sums[6] == Approx(9.0));
+  const auto strict = to_f64(ts::rolling_mean(x, 2, 2));
+  REQUIRE(std::isnan(strict[4]));
+  REQUIRE(strict[6] == Approx(4.5));
+
+  const auto smooth = ts::rolling_mean(x, 2, 2, NonFinitePolicy::SkipLeading);
+  const auto chained = to_f64(ts::ema(smooth, 0.5, NonFinitePolicy::Skip));
+  REQUIRE(std::isnan(chained[2]));
+  REQUIRE(chained[3] == Approx(1.5));
+  REQUIRE(std::isfinite(chained.back()));
+  REQUIRE_THROWS_AS(ts::rolling_mean(x, 2, 1, static_cast<NonFinitePolicy>(255)), pluss::Error);
+  const auto short_input = pluss::make_series(std::vector<double>{nan, 4.0});
+  const auto short_result = to_f64(ts::rolling_mean(short_input, 5, 1, NonFinitePolicy::Skip));
+  REQUIRE(std::isnan(short_result[0]));
+  REQUIRE(short_result[1] == Approx(4.0));
+  REQUIRE_THROWS_AS(ts::rolling_mean(x, 0), pluss::Error);
+  REQUIRE_THROWS_AS(ts::rolling_sum(x, 2, 3), pluss::Error);
+}
+
+TEST_CASE("EMA stays finite on long finite input", "[ts][ema][long]") {
+  namespace ts = pluss::subsp::stats::ts;
+  std::vector<double> input(4096);
+  for (std::size_t i = 0; i < input.size(); ++i)
+    input[i] = 10.0 + std::sin(static_cast<double>(i) * 0.01);
+  const auto actual = to_f64(ts::ema(pluss::make_series(input), 0.5));
+  double expected = input.front();
+  for (std::size_t i = 0; i < input.size(); ++i) {
+    if (i) expected += 0.5 * (input[i] - expected);
+    REQUIRE(std::isfinite(actual[i]));
+    REQUIRE(actual[i] == Approx(expected).margin(1e-9));
+  }
+}
+
+TEST_CASE("EMA policies match scalar recurrences across repeated gaps", "[ts][ema][nonfinite]") {
+  namespace ts = pluss::subsp::stats::ts;
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  std::vector<double> input(257);
+  for (std::size_t i = 0; i < input.size(); ++i)
+    input[i] = (i < 7 || i % 13 == 0 || i % 17 == 0) ? nan : 2.0 + std::cos(i * 0.13);
+  const auto series = pluss::make_series(input);
+  for (double alpha : {0.05, 0.5, 1.0}) {
+    for (auto policy : {NonFinitePolicy::Propagate, NonFinitePolicy::SkipLeading,
+                        NonFinitePolicy::Skip}) {
+      const auto actual = to_f64(ts::ema(series, alpha, policy));
+      double state = nan;
+      bool started = false;
+      for (std::size_t i = 0; i < input.size(); ++i) {
+        const double value = input[i];
+        if (!std::isfinite(value) &&
+            (policy == NonFinitePolicy::Skip || (policy == NonFinitePolicy::SkipLeading && !started))) {
+          REQUIRE(std::isnan(actual[i]));
+          continue;
+        }
+        if (!started) {
+          state = value;
+          started = true;
+        } else if (alpha == 1.0) {
+          state = value;
+        } else {
+          state = alpha * value + (1.0 - alpha) * state;
+        }
+        if (std::isnan(state)) REQUIRE(std::isnan(actual[i]));
+        else REQUIRE(actual[i] == Approx(state).margin(1e-10));
+      }
+    }
+  }
+}
+
+TEST_CASE("EMA preserves the MPS device through a finite scan", "[ts][ema][mps]") {
+  if (!pluss::mps::is_ready()) {
+    SUCCEED("MPS runtime unavailable on this host");
+    return;
+  }
+  namespace ts = pluss::subsp::stats::ts;
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  const auto input = pluss::make_series(std::vector<float>{nan, 1.0f, 2.0f, nan, 4.0f, 5.0f});
+  const auto gpu = ts::ema(input.to(pluss::pMPS), 0.5, NonFinitePolicy::Skip);
+  REQUIRE(gpu.platform() == pluss::pMPS);
+  const auto values = to_f64(gpu);
+  REQUIRE(std::isnan(values[0]));
+  REQUIRE(values[1] == Approx(1.0));
+  REQUIRE(values[2] == Approx(1.5));
+  REQUIRE(std::isnan(values[3]));
+  REQUIRE(values[4] == Approx(2.75));
+  REQUIRE(values[5] == Approx(3.875));
+}
+
+TEST_CASE("rolling policies match finite window sums and counts", "[ts][rolling][nonfinite]") {
+  namespace ts = pluss::subsp::stats::ts;
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  std::vector<double> input(73);
+  for (std::size_t i = 0; i < input.size(); ++i)
+    input[i] = (i < 4 || i % 11 == 0) ? nan : (i % 19 == 0 ? inf : 3.0 + std::sin(i * 0.2));
+  const auto series = pluss::make_series(input);
+  for (std::int64_t window : {1, 3, 11}) {
+    for (std::int64_t min_periods : std::vector<std::int64_t>{1, window}) {
+      for (auto policy : {NonFinitePolicy::Propagate, NonFinitePolicy::SkipLeading,
+                          NonFinitePolicy::Skip}) {
+        const auto sums = to_f64(ts::rolling_sum(series, window, min_periods, policy));
+        const auto means = to_f64(ts::rolling_mean(series, window, min_periods, policy));
+        for (std::size_t i = 0; i < input.size(); ++i) {
+          const auto begin = i + 1 > static_cast<std::size_t>(window)
+              ? i + 1 - static_cast<std::size_t>(window) : 0;
+          double sum = 0.0;
+          std::int64_t count = 0;
+          bool bad = false;
+          for (std::size_t j = begin; j <= i; ++j) {
+            if (std::isfinite(input[j])) {
+              sum += input[j];
+              ++count;
+            } else if (policy == NonFinitePolicy::Propagate ||
+                       (policy == NonFinitePolicy::SkipLeading && j >= 4)) {
+              bad = true;
+            }
+          }
+          if (bad || count < min_periods) {
+            REQUIRE(std::isnan(sums[i]));
+            REQUIRE(std::isnan(means[i]));
+          } else {
+            REQUIRE(sums[i] == Approx(sum).margin(1e-10));
+            REQUIRE(means[i] == Approx(sum / static_cast<double>(count)).margin(1e-10));
+          }
+        }
+      }
+    }
+  }
+}
 
 TEST_CASE("ts partition edge behavior", "[ts][partition][edge]") {
   SECTION("expanding window reverse creates valid ordered windows") {

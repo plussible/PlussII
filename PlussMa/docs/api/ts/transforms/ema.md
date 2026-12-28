@@ -7,7 +7,8 @@ The exponential moving average of a series; the same computation as `ewm_mean`.
 ## Signature
 
 ```cpp
-pluss::Series ts::ema(const pluss::Series& x, double alpha);
+pluss::Series ts::ema(const pluss::Series& x, double alpha,
+                      ts::NonFinitePolicy nonfinite = ts::NonFinitePolicy::Propagate);
 ```
 
 ## What It Does
@@ -15,6 +16,9 @@ pluss::Series ts::ema(const pluss::Series& x, double alpha);
 `ema` is the common name for [`ewm_mean`](ewm_mean.md) and returns exactly the same values: `y[0] = x[0]`, `y[t] = alpha · x[t] + (1 − alpha) · y[t − 1]`. Use whichever name reads better beside the surrounding code.
 
 ## Parameters
+
+`ts::NonFinitePolicy nonfinite`
+: With `Propagate` (default), a NaN or infinity affects later positions. `SkipLeading` leaves leading non-finite positions as NaN and seeds from the first finite value; later non-finite values still propagate. `Skip` also leaves an interior non-finite position as NaN, keeps the previous state, and applies one decay step at the next finite position. A stable scan avoids exponentially growing weights.
 
 `const pluss::Series& x`
 : A one-dimensional series in time order. A series with more than one dimension is rejected.

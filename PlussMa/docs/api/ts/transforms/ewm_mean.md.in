@@ -5,7 +5,8 @@ The exponentially weighted moving average of a series.
 ## Signature
 
 ```cpp
-pluss::Series ts::ewm_mean(const pluss::Series& x, double alpha);
+pluss::Series ts::ewm_mean(const pluss::Series& x, double alpha,
+                           ts::NonFinitePolicy nonfinite = ts::NonFinitePolicy::Propagate);
 ```
 
 ## What It Does
@@ -13,6 +14,9 @@ pluss::Series ts::ewm_mean(const pluss::Series& x, double alpha);
 `ewm_mean` computes `y[0] = x[0]` and `y[t] = alpha · x[t] + (1 − alpha) · y[t − 1]`: a weighted average of all past observations whose weights fall geometrically with age at rate `1 − alpha`. Unlike a rolling mean it has no window edge and no `NaN` start-up: every position has a value. It is the smoother behind exponential smoothing and the RiskMetrics-style variance estimate.
 
 ## Parameters
+
+`ts::NonFinitePolicy nonfinite`
+: The non-finite policies and stable scan are identical to `ema`: `Propagate` (default) carries a non-finite value forward, `SkipLeading` seeds at the first finite value, and `Skip` also preserves the previous state across interior gaps.
 
 `const pluss::Series& x`
 : A one-dimensional series in time order. A series with more than one dimension is rejected.
