@@ -4,6 +4,7 @@ The latest validated development build. It carries no version number and is repl
 
 ## Changes since 0.0.6
 
+- Linux: a compiler too old for C++20 (GCC 8 on Rocky 8, for example) or whose C++ library is older than the one the download was built with now gets a message that says so and what to install (`gcc-toolset-13`, a GCC module, a newer g++), from `pluss run`, `pluss build` and `pluss doctor`, instead of the compiler's own error.
 - macOS: `pluss setup` clears the "downloaded from the internet" mark that a browser puts on a ZIP and Finder passes to every file in it, so the download's libraries load without a trip to System Settings. The first start of `bin/pluss` itself still asks once (Privacy & Security, Open Anyway); the one-command install has no mark at all.
 - Fixed: `ActionValueAgent::learn` on a GPU stopped at its first batch with "expected all Series on same platform" (the row indices were made on the CPU); the agent now trains on Metal and CUDA and matches the CPU's training step for step.
 - Data-parallel training on one machine: `pluss::nn::parallel::DataParallel` runs one replica of a model on each shard of every batch at the same time, combines their gradients by shard size, applies one optimizer step to the primary and copies the values back, so the step equals the one-device step up to floating-point rounding; `split`, `average` and `total` are the pieces on their own. Several replicas on one platform of one machine only; more than one GPU or machine is not supported.

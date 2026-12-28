@@ -98,6 +98,7 @@ class Scheduler {
     std::vector<std::size_t> blocked(n, none);  // the failed step a step waits on, when there is one
     std::size_t finished = 0;
     bool stop = false;
+    bool advised = false;  // the compiler is too old: said once, not for every step
     for (std::size_t i = 0; i < n; ++i) {
       if (waiting[i] == 0) ready.emplace(priority[i], i);
     }
@@ -150,6 +151,12 @@ class Scheduler {
           ++outcome.current;
         }
         if (!output.empty()) std::cerr << output << (output.back() == '\n' ? "" : "\n");
+        if (!ok && !advised) {
+          if (const std::string advice = native::toolchain_advice(output); !advice.empty()) {
+            std::cerr << "pluss: " << advice << "\n";
+            advised = true;
+          }
+        }
         if (!ok) {
           outcome.ok = false;
           ++outcome.failed;

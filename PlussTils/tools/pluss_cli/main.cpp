@@ -819,6 +819,7 @@ BuildRequest program_request(const BuildRequest& request, const fs::path& main_f
 // (it implements a header, so it is found through that header's #include, never named), and two files with main().
 std::string link_advice(const std::string& output, const fs::path& main_file) {
   const std::string name = main_file.filename().string();
+  if (const std::string toolchain = pluss_cli::native::toolchain_advice(output); !toolchain.empty()) return toolchain;
   if (output.find("_main\"") != std::string::npos || output.find("undefined reference to `main'") != std::string::npos ||
       output.find("unresolved external symbol main") != std::string::npos) {
     return name + " has no int main(), so it is not a program. pluss run builds and runs programs; a file that "
@@ -2189,7 +2190,7 @@ int command_doctor() {
     request.sources = {work / "probe.cpp"};
     const Built built = build_program(prefix, request, /*capture=*/true);
     if (built.stage != "done") {
-      bad("building a test program", "the compiler or linker failed:\n" + built.output);
+      bad("building a test program", "the compiler or linker failed:\n" + built.output + (pluss_cli::native::toolchain_advice(built.output).empty() ? std::string() : "\n" + pluss_cli::native::toolchain_advice(built.output)));
       return 1;
     }
     ok("a test program compiled and linked against this download");
@@ -2265,7 +2266,7 @@ int command_doctor() {
   ok("a C++ compiler was found and CMake can use this download");
   const Outcome built = run_program({"cmake", "--build", slashes(build), "--config", "RelWithDebInfo", "--parallel"}, true);
   if (built.code != 0) {
-    bad("building a test program", "the compiler or linker failed:\n" + built.output);
+    bad("building a test program", "the compiler or linker failed:\n" + built.output + (pluss_cli::native::toolchain_advice(built.output).empty() ? std::string() : "\n" + pluss_cli::native::toolchain_advice(built.output)));
     return 1;
   }
   ok("a test program compiled and linked against this download");

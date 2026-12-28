@@ -957,4 +957,25 @@ class Builder {
   Records records_;
 };
 
+
+// What to tell a user whose compiler is too old for this download, from what the compiler printed; empty when the output shows
+// no such problem. A compiler that does not know C++20 says so about -std=c++20; a compiler whose C++ library is older than the
+// one the download was built with fails at the link step on a function the library does not have.
+inline std::string toolchain_advice(const std::string& output) {
+  const auto has = [&](const char* text) { return output.find(text) != std::string::npos; };
+  if (has("unrecognized command line option '-std=c++20'") || has("unrecognized command-line option '-std=c++20'") ||
+      has("invalid value 'c++20' in '-std=c++20'") || has("unknown argument: '-std=c++20'")) {
+    return "this compiler is too old for C++20. PlussII needs GCC 11 or newer (or a recent clang). On the Red Hat family of systems "
+           "(Rocky, Alma, RHEL 8) install gcc-toolset-13 and start a shell with it (scl enable gcc-toolset-13 bash); on a cluster, load "
+           "a newer GCC module; on Ubuntu or Debian install a newer g++. Then run pluss doctor.";
+  }
+  if (has("_M_replace_cold") || (has("undefined reference to `std::") && has("libplussqit")) || has("GLIBCXX_3.4.3")) {
+    return "the C++ library of this compiler is older than the one this download was built with, so the link step cannot find a "
+           "function it needs. Use a newer GCC (on the Red Hat family of systems install gcc-toolset-13 and start a shell with it, "
+           "scl enable gcc-toolset-13 bash; on a cluster, load a newer GCC module; on Ubuntu or Debian install a newer g++). "
+           "Then run pluss doctor.";
+  }
+  return {};
+}
+
 }  // namespace pluss_cli::native
