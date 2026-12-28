@@ -17,8 +17,6 @@ Files end in `.cpp`, `.cc`, `.cxx` or `.pls`. Each file named is a program of it
 argument that is neither an option nor a source file starts your program's arguments, and so does `--`; write `--`
 whenever an argument looks like an option or a source file. With no source file, the project of this folder is run.
 
-Every file named without `--target` must end in `.cpp`, `.cc`, `.cxx` or `.pls`. A word before any such file that is not one stops the run with a message that says what a file ends in and how to run a project's program by its target (`pluss run --target name`).
-
 Several programs, whether files or the project's targets (`--target a b c`), are built and run one after another, stopping at
 the first that fails; `--parallel` runs them at the same time instead. A file ending in `.pls`, or a `.cpp` that includes `<pluss/tils/niche.h>`, may use the `let` forms: typed
 declarations, several results bound at once (`let x, y = compute();`, with `let _, y = compute();` to discard one) and

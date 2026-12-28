@@ -801,11 +801,12 @@ std::optional<BuildRequest> read_request(const std::string& command, const std::
       break;
     }
   }
-  if (request.sources.empty() && !stray.empty()) {
-    std::cerr << "pluss " << command << ": '" << stray << "' is not a C++ source file. A file to " << command
-              << " ends in .cpp, .cc, .cxx or .pls, as in: pluss " << command << " " << stray << ".cpp\n"
-              << "To " << command << " a program of a project, name its target: pluss " << command << " --target " << stray << "\n";
-    return std::nullopt;
+  if (request.sources.empty() && !stray.empty()) {  // a file that is there, but is not C++: say so; a name that is not there says what to give
+    std::error_code ec;
+    if (fs::is_regular_file(stray, ec)) {
+      std::cerr << "pluss " << command << ": '" << stray << "' is not a C++ source file: its name does not end in .cpp, .cc, .cxx or .pls\n";
+      return std::nullopt;
+    }
   }
   if (request.sources.empty()) {
     std::cerr << "pluss " << command << ": give a .cpp or .pls file, for example: pluss " << command << " hello.cpp\n";
@@ -1486,12 +1487,6 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     else if (arg.rfind("-", 0) != 0 && fs::is_directory(arg, ec) && fs::weakly_canonical(fs::path(arg)) == file.parent_path()) continue;
     else if (arg.rfind("-", 0) != 0 && test) filters.push_back(arg);
     else if (arg.rfind("-", 0) != 0 && command == "build") wanted.push_back(target_name(arg));
-    else if (run && arg.rfind("-", 0) != 0) {
-      std::cerr << "pluss run: '" << arg << "' is not a C++ source file. A file to run ends in .cpp, .cc, .cxx or .pls, as in: pluss run " << arg << ".cpp\n"
-                << "To run a program of this project, name its target: pluss run --target " << arg << "\n"
-                << "Arguments for the program go after --\n";
-      return 2;
-    }
     else { std::cerr << "pluss " << command << ": unexpected argument '" << arg << "' (put program arguments after --)\n"; return 2; }
   }
   if (file.filename() == "pluss.toml") {
