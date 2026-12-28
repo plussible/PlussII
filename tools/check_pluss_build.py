@@ -677,6 +677,15 @@ write(prefixed, "plussmap.toml", '[project]\nname = "app"\n[dependency.turbo]\nl
 r = run("build", cwd=prefixed)
 check("libs without a prefix is refused", r.returncode != 0 and "'libs' names libraries inside a 'prefix'" in r.stderr, r)
 
+# ---- mains = true: programs are the files with a main(), the other files are shared -------------------------------
+mixed = TOP / "mixed"
+write(mixed, "src/util.h", "int twice(int);\n")
+write(mixed, "src/util.cpp", '#include "util.h"\nint twice(int x) { return 2 * x; }\n')
+write(mixed, "src/app.cpp", '#include <iostream>\n#include "util.h"\nint main() { std::cout << twice(21) << "\\n"; }\n')
+write(mixed, "plussmap.toml", '[project]\nname = "mixed"\n[programs.apps]\neach = ["src/*.cpp"]\nmains = true\n')
+r = run("run", "--target", "app", cwd=mixed)
+check("mains = true: a file with main() is a program and the file without one is shared", r.returncode == 0 and r.stdout.strip().endswith("42"), r)
+
 # ---- pluss run name.cpp finds the project's file of that name ---------------------------------------------------
 named = TOP / "byname"
 write(named, "src/hello.cpp", '#include <iostream>\nint main() { std::cout << "found\\n"; }\n')

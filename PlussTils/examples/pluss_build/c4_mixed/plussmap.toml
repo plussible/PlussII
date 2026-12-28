@@ -1,0 +1,10 @@
+[project]
+name = "mix"
+deps = ["pluss"]
+
+[all]
+include = ["include"]
+
+[programs.apps]
+each = ["src/*.cpp"]     # every .cpp in src/ ...
+mains = true             # ... but only the files that define main() are programs

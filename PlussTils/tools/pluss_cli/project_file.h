@@ -565,7 +565,7 @@ class ProjectReader {
   void options_of(const Value& root, const std::map<std::string, bool>& chosen, Project& project) {
     sections_ = {"macos", "linux", "windows"};
     here_ = {platform_};
-    const std::set<std::string> taken = setting_keys({"type", "sources", "exclude", "each", "name", "deps", "needs", "args", "cwd", "standard", "pch",
+    const std::set<std::string> taken = setting_keys({"type", "sources", "exclude", "each", "mains", "name", "deps", "needs", "args", "cwd", "standard", "pch",
                                                       "default", "timeout", "expect-fail", "serial", "header", "code", "path", "git", "rev", "url", "sha256", "framework", "pkg-config", "version", "targets", "rename", "templates", "files"});
     each(root, "option", [&](const std::string& option, const Value& table) {
       const std::string where = "[option." + option + "]";
@@ -971,7 +971,7 @@ class ProjectReader {
   // A pattern that matches no file adds nothing, so a group may be written before its first file exists.
   void programs_of(const std::string& group, const Value& table, Project& project) const {
     const std::string where = "[programs." + group + "]";
-    const auto known = setting_keys({"type", "each", "exclude", "name", "deps", "needs", "args", "cwd", "standard", "pch", "default", "timeout", "expect-fail", "serial"});
+    const auto known = setting_keys({"type", "each", "exclude", "mains", "name", "deps", "needs", "args", "cwd", "standard", "pch", "default", "timeout", "expect-fail", "serial"});
     only(table, known, where);
     check_platform_tables(table, known, "programs." + group);
     Target base;
@@ -987,11 +987,21 @@ class ProjectReader {
     list_into(table, "each", each_of);
     list_into(table, "exclude", excluded);
     if (each_of.empty()) fail(table, where + " has no 'each'");
+    // mains = true: only a file that defines main() is a program; the other files the patterns match are compiled once, as a
+    // library of the group that every program of it links.
+    bool mains = false;
+    if (const Value* value = table.get("mains")) {
+      if (value->kind != Value::Kind::boolean) fail(*value, "'mains' is true or false");
+      mains = value->flag;
+    }
+    std::vector<std::string> shared;
+    std::vector<Target> made;
     for (const auto& pattern : each_of) {
       const std::vector<std::string> found = files_matching(project.root, pattern);
       if (found.empty()) project.empty_patterns.push_back(where + " " + pattern);
       for (const auto& file : found) {
         if (std::any_of(excluded.begin(), excluded.end(), [&](const std::string& e) { return matches(e, file); })) continue;
+        if (mains && !pluss_cli::layout::has_main(project.root / file)) { shared.push_back(file); continue; }
         Target target = base;
         const fs::path as_path(file);
         std::string whole = as_path.parent_path().generic_string();
@@ -1003,9 +1013,24 @@ class ProjectReader {
         }
         target.sources = {file};
         if (project.target(target.name) != nullptr) fail(table, where + ": two targets are called '" + target.name + "'");
-        project.targets.push_back(std::move(target));
+        if (mains) made.push_back(std::move(target)); else project.targets.push_back(std::move(target));
       }
     }
+    if (!mains) return;
+    if (!shared.empty() && !made.empty()) {
+      Target library;
+      library.line = table.line;
+      library.type = "static";
+      library.name = group + "_shared";
+      if (project.target(library.name) != nullptr) fail(table, where + ": a target is already called '" + library.name + "'");
+      library.sources = shared;
+      library.deps = base.deps;
+      library.settings = base.settings;
+      library.standard = base.standard;
+      for (auto& target : made) target.deps.push_back(library.name);
+      project.targets.push_back(std::move(library));
+    }
+    for (auto& target : made) project.targets.push_back(std::move(target));
   }
 
   // The files below the project matching a pattern, as paths from the project's folder, sorted.

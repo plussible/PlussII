@@ -141,6 +141,112 @@ passed  total_test
 ```
 <!-- /run -->
 
+## Programs and the code they share, in one folder
+
+Most projects do not name their files after what they are. A folder holds `main.cpp` and `data_analysis.cpp`, which are
+programs, and `stats.cpp`, which only implements a header. `mains = true` on a group sorts them by what is inside:
+a file that defines `main()` is a program, and every other file the pattern matches is compiled once, as a library of
+the group that each program links. Adding a program is adding a file with a `main()`; adding shared code is adding a file
+without one.
+
+<!-- file: c4_mixed/include/mix/stats.h -->
+`include/mix/stats.h`:
+
+```cpp
+#pragma once
+
+#include <pluss/pluss.h>
+
+namespace mix {
+
+// The mean of the readings, defined in src/stats.cpp.
+double mean_reading();
+
+}  // namespace mix
+```
+<!-- /file -->
+
+<!-- file: c4_mixed/src/stats.cpp -->
+`src/stats.cpp`:
+
+```cpp
+#include <mix/stats.h>
+
+namespace mix {
+
+double mean_reading() { return pluss::make_series({2.0, 4.0, 9.0}).mean().item<double>(); }
+
+}  // namespace mix
+```
+<!-- /file -->
+
+<!-- file: c4_mixed/src/main.cpp -->
+`src/main.cpp`:
+
+```cpp
+#include <pluss/tils.h>
+
+#include <mix/stats.h>
+
+int main() { pluss::tils::println("main: mean {}", mix::mean_reading()); }
+```
+<!-- /file -->
+
+<!-- file: c4_mixed/src/data_analysis.cpp -->
+`src/data_analysis.cpp`:
+
+```cpp
+#include <pluss/tils.h>
+
+#include <mix/stats.h>
+
+int main() { pluss::tils::println("data_analysis: twice the mean {}", 2 * mix::mean_reading()); }
+```
+<!-- /file -->
+
+<!-- file: c4_mixed/plussmap.toml -->
+`plussmap.toml`:
+
+```toml
+[project]
+name = "mix"
+deps = ["pluss"]
+
+[all]
+include = ["include"]
+
+[programs.apps]
+each = ["src/*.cpp"]     # every .cpp in src/ ...
+mains = true             # ... but only the files that define main() are programs
+```
+<!-- /file -->
+
+`stats.cpp` has no `main()`, so it is not a program; the other two are, named after their files. Each is chosen with
+`--target`, and `pluss run` followed by the file's name finds it too (it says on the error stream which file it found):
+
+<!-- run: c4_mixed | pluss run --target data_analysis -->
+```bash
+pluss run --target data_analysis
+```
+
+```text
+data_analysis: twice the mean 10
+```
+<!-- /run -->
+
+<!-- run: c4_mixed | pluss run main.cpp -->
+```bash
+pluss run main.cpp
+```
+
+```text
+main: mean 5
+```
+<!-- /run -->
+
+The shared library is a target called `apps_shared`, after the group. Without `mains = true`, every file `each` matches is a
+program, and a file without a `main()` fails to link.
+
 ## Leave a group out of a plain build
 
 `default = false` on a target or a group leaves it out of a bare `pluss build` and `pluss test`; it is built when it is

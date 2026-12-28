@@ -509,6 +509,8 @@ TABLES
   [all]                settings added to every target
   [target.name]        one library, program or test
   [programs.name]      one program or test for every file that matches
+                       mains = true: only files that define main() are programs; the others are compiled once, as a
+                       library every program of the group links
   [dependency.name]    something not built here: a prefix folder with libs, libraries to link, or a pkg-config name
   [generate.name]      a file made before compiling, from a template or by a command
   [profile.name]       a way of building, chosen with --profile name
