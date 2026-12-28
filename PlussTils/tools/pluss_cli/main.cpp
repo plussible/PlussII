@@ -752,6 +752,8 @@ struct Built {
 
 // Reads the options both commands share. `extra` takes an option the command has of its own and says whether it did.
 // The first word that is not a source file (or everything after "--") is the program's own arguments.
+std::optional<fs::path> project_file_for(const std::vector<std::string>& args, bool words_are_names);
+
 std::optional<BuildRequest> read_request(const std::string& command, const std::vector<std::string>& args,
                                          const std::function<bool(const std::string&)>& extra) {
   BuildRequest request;
@@ -803,6 +805,23 @@ std::optional<BuildRequest> read_request(const std::string& command, const std::
   for (const auto& source : request.sources) {
     if (!fs::is_regular_file(source)) {
       std::cerr << "pluss " << command << ": '" << source.string() << "' is not a file\n";
+      // In a project the file may be in a folder of it: say where, and how the project builds it.
+      std::error_code ec;
+      if (const auto project = project_file_for({}, false); project && source.filename() != source.stem()) {
+        const fs::path root = project->parent_path();
+        std::size_t seen = 0;
+        for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end && seen < 20000; it.increment(ec), ++seen) {
+          const std::string name = it->path().filename().string();
+          if (it->is_directory(ec) && (name.rfind(".", 0) == 0 || name == "build" || name == "node_modules")) { it.disable_recursion_pending(); continue; }
+          if (it->is_regular_file(ec) && name == source.filename().string()) {
+            std::cerr << "  There is " << fs::relative(it->path(), root, ec).generic_string() << " in this project. To build it as the project does (with the settings of plussmap.toml), run:\n"
+                      << "    " << "pluss " << command << " --target " << source.stem().string() << "\n"
+                      << "  if the project names its program after the file. 'pluss " << command << " " << fs::relative(it->path(), root, ec).generic_string()
+                      << "' builds that one file alone, without them.\n";
+            break;
+          }
+        }
+      }
       return std::nullopt;
     }
   }
@@ -1893,6 +1912,29 @@ int command_run(const std::vector<std::string>& args) {
   }
   if (!has_source) {
     if (const auto file = project_file_for(args)) return command_native_project(prefix, *file, args, "run");
+  }
+  // pluss run name.cpp, inside a project, with no such file here: the file the project has by that name, run as the
+  // project builds it (its settings and libraries), the way a build tool finds a program by its name.
+  if (has_source) {
+    std::vector<std::string> sources;
+    for (auto it = args.begin(); it != own; ++it) if (is_source(*it)) sources.push_back(*it);
+    std::error_code ec;
+    if (sources.size() == 1 && !fs::is_regular_file(sources[0], ec)) {
+      if (const auto file = project_file_for({}, false)) {
+        const fs::path root = file->parent_path(), wanted = fs::path(sources[0]).filename();
+        std::size_t seen = 0;
+        for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end && seen < 20000; it.increment(ec), ++seen) {
+          const std::string name = it->path().filename().string();
+          if (it->is_directory(ec) && (name.rfind(".", 0) == 0 || name == "build" || name == "node_modules")) { it.disable_recursion_pending(); continue; }
+          if (it->is_regular_file(ec) && it->path().filename() == wanted) {
+            std::vector<std::string> mapped{"--target", wanted.stem().string()};
+            for (auto a = args.begin(); a != args.end(); ++a) if (a == args.begin() + (std::find(args.begin(), args.end(), sources[0]) - args.begin())) continue; else mapped.push_back(*a);
+            std::cerr << "pluss: " << sources[0] << " is " << fs::relative(it->path(), root, ec).generic_string() << ", the project's program '" << wanted.stem().string() << "'\n";
+            return command_native_project(prefix, *file, mapped, "run");
+          }
+        }
+      }
+    }
   }
   if (prefix.empty()) {
     std::cerr << "pluss: this program must stay in the bin folder of the extracted PlussII download.\n";

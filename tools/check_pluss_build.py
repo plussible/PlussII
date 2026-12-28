@@ -677,6 +677,13 @@ write(prefixed, "plussmap.toml", '[project]\nname = "app"\n[dependency.turbo]\nl
 r = run("build", cwd=prefixed)
 check("libs without a prefix is refused", r.returncode != 0 and "'libs' names libraries inside a 'prefix'" in r.stderr, r)
 
+# ---- pluss run name.cpp finds the project's file of that name ---------------------------------------------------
+named = TOP / "byname"
+write(named, "src/hello.cpp", '#include <iostream>\nint main() { std::cout << "found\\n"; }\n')
+write(named, "plussmap.toml", '[project]\nname = "byname"\n[programs.p]\neach = ["src/*.cpp"]\nname = "{file}"\n')
+r = run("run", "hello.cpp", cwd=named)
+check("pluss run name.cpp runs the project's program of that file name", r.returncode == 0 and "found" in r.stdout, r)
+
 # ---- pluss test prints in the order of the project, however the tests finish ---------------------------------------
 ordered = TOP / "ordered"
 write(ordered, "slow.cpp", "#include <chrono>\n#include <thread>\nint main() { std::this_thread::sleep_for(std::chrono::milliseconds(1500)); }\n")

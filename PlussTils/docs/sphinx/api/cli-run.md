@@ -24,6 +24,12 @@ declarations, several results bound at once (`let x, y = compute();`, with `let 
 `x=3`, and `{x:{width}.{prec}f}` takes a computed width). `pluss` translates them to C++20 in the build cache; a project
 may list `.pls` sources in `plussmap.toml`.
 
+**A file of the project, by name.** Inside a project, `pluss run name.cpp` with no such file in the current folder finds
+the file of that name in the project (`src/name.cpp`, say) and runs the project's program called `name`, built with the
+project's settings and libraries, so the folder does not have to be typed. It says which file it found. This is the same
+as `pluss run --target name`. To build one file alone, without the project's settings, give its path as it is
+(`pluss run src/name.cpp`).
+
 **Options for source files**
 
 | Option | Meaning |
