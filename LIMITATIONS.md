@@ -47,6 +47,10 @@ meet something that is not listed here, please open an issue.
   `NeighborImputer` and `IterativeImputer` changed when they moved to `Series`,
   so files saved by an earlier build do not load.
 
+## Building on Linux
+
+- **Linux: programs you build need the C++ library of GCC 13 or newer.** The Linux downloads were compiled with GCC 13, and a program that links against them on a system with an older C++ library (Ubuntu 22.04, Debian 12, and the Red Hat family 8 and 9 releases with their stock `g++`) stops at the link step with an undefined `std::string::_M_replace_cold`. Install a newer GCC (on the Red Hat family, `gcc-toolset-13`; on a cluster, a GCC 13 module). The same holds for 0.0.6. The Rocky 8 stock `g++` (GCC 8) cannot compile C++20 at all.
+
 ## The notebook
 
 - **Linux: `std::async`, `std::call_once` and `thread_local` in a cell.** The
