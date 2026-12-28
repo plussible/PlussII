@@ -161,11 +161,12 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
             sudo apt-get update
-            sudo apt-get install -y libfmt-dev libboost-filesystem-dev libnlopt-cxx-dev pybind11-dev python3-dev
+            sudo apt-get install -y libfmt-dev libboost-filesystem-dev libnlopt-cxx-dev pybind11-dev python3-dev pkg-config
           elif [ "$RUNNER_OS" = "macOS" ]; then
-            HOMEBREW_NO_AUTO_UPDATE=1 brew install fmt boost nlopt pybind11
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install fmt boost nlopt pybind11 pkgconf
           else
             "$VCPKG_INSTALLATION_ROOT/vcpkg" install fmt:x64-windows-static-md boost-filesystem:x64-windows-static-md nlopt:x64-windows-static-md pybind11:x64-windows-static-md
+            choco install pkgconfiglite -y --no-progress
           fi
 
       - name: Get the Transient download

@@ -110,6 +110,51 @@ if r.returncode == 0:
     p = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     check("Python loads the extension and calls it", p.returncode == 0 and "python loaded it" in p.stdout, p)
 
+# pluss install: what it writes is read by the real pkg-config and the real CMake, not only by pluss
+import shlex
+made = TOP / "made with pluss"
+(made / "src").mkdir(parents=True)
+(made / "include" / "geo").mkdir(parents=True)
+(made / "plussmap.toml").write_text('[project]\nname = "geo"\n[target.geo]\ntype = "static"\nsources = ["src/geo.cpp"]\npublic-include = ["include"]\npublic-define = ["GEO_ON=1"]\n')
+(made / "include" / "geo" / "geo.h").write_text("#pragma once\nint square(int);\n")
+(made / "src" / "geo.cpp").write_text("#include <geo/geo.h>\nint square(int x) { return x * x; }\n")
+put = TOP / "installed here"
+r = run("install", "--prefix", str(put), "--build-dir", str(TOP / "out geo"), cwd=made)
+check("pluss install writes the library, its header and its records", r.returncode == 0 and (put / "lib" / "pkgconfig" / "geo.pc").is_file(), r)
+user = TOP / "user of geo"
+user.mkdir()
+(user / "main.cpp").write_text('#include <geo/geo.h>\n#include <iostream>\nint main() { std::cout << square(6) << " " << GEO_ON << std::endl; }\n')
+compiler = os.environ.get("CXX") or ("clang++" if sys.platform.startswith("win") else "c++")
+pkg = shutil.which("pkg-config") or shutil.which("pkgconf")
+if pkg is None:
+    check("pkg-config is on this system, to read the file pluss install wrote", not os.environ.get("CI"))
+    print("note  no pkg-config on this system, so the pkg-config file was not read by it")
+else:
+    env = dict(os.environ, PKG_CONFIG_PATH=str(put / "lib" / "pkgconfig"))
+    flags = subprocess.run([pkg, "--cflags", "--libs", "geo"], capture_output=True, text=True, env=env)
+    check("pkg-config reads the file pluss install wrote", flags.returncode == 0 and "geo" in flags.stdout, flags)
+    exe = str(user / ("viapc.exe" if sys.platform.startswith("win") else "viapc"))
+    built = subprocess.run([compiler, "-std=c++20", str(user / "main.cpp"), *shlex.split(flags.stdout, posix=not sys.platform.startswith("win")), "-o", exe], capture_output=True, text=True)
+    ran = subprocess.run([exe], capture_output=True, text=True) if built.returncode == 0 else built
+    check("a program compiled with what pkg-config says runs", built.returncode == 0 and ran.stdout.split() == ["36", "1"], ran)
+cmake = shutil.which("cmake")
+if cmake is None:
+    check("cmake is on this system, to read the file pluss install wrote", not os.environ.get("CI"))
+    print("note  no cmake on this system, so the CMake package file was not read by it")
+else:
+    (user / "CMakeLists.txt").write_text("cmake_minimum_required(VERSION 3.20)\nproject(user CXX)\nset(CMAKE_CXX_STANDARD 20)\nfind_package(geo CONFIG REQUIRED)\n"
+                                         "add_executable(viacmake main.cpp)\ntarget_link_libraries(viacmake PRIVATE geo::geo)\n")
+    config = [cmake, "-S", str(user), "-B", str(user / "b"), "-DCMAKE_PREFIX_PATH=" + str(put).replace("\\", "/"), "-DCMAKE_BUILD_TYPE=Release"]
+    if sys.platform.startswith("win"):
+        config += ["-G", "Ninja", "-DCMAKE_CXX_COMPILER=" + compiler]
+    a = subprocess.run(config, capture_output=True, text=True)
+    check("CMake's find_package reads the file pluss install wrote", a.returncode == 0, a)
+    if a.returncode == 0:
+        b = subprocess.run([cmake, "--build", str(user / "b")], capture_output=True, text=True)
+        found = [f for f in (user / "b").rglob("viacmake*") if f.is_file() and f.suffix in ("", ".exe")]
+        ran = subprocess.run([str(found[0])], capture_output=True, text=True) if b.returncode == 0 and found else b
+        check("a program built by CMake against it runs", b.returncode == 0 and ran.stdout.split() == ["36", "1"], ran)
+
 shutil.rmtree(TOP, ignore_errors=True)
 print("%d failed" % failed)
 sys.exit(1 if failed else 0)
