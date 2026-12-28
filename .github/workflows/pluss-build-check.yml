@@ -48,6 +48,8 @@ jobs:
           sparse-checkout: |
             PlussTils/tools/pluss_cli
             PlussTils/src/doc
+            PlussTils/docs/sphinx/api
+            PlussTils/docs/sphinx/manual/pluss_build
             tools
 
       - name: Set up Python

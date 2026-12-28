@@ -820,8 +820,8 @@ std::optional<BuildRequest> read_request(const std::string& command, const std::
   for (const auto& source : request.sources) {
     if (!fs::is_regular_file(source)) {
       std::error_code shown;
-      const fs::path near = fs::relative(source, fs::current_path(), shown);
-      std::cerr << "pluss " << command << ": '" << (shown || near.empty() ? source.string() : near.generic_string()) << "' is not a file\n";
+      const fs::path typed = fs::relative(source, fs::current_path(), shown);
+      std::cerr << "pluss " << command << ": '" << (shown || typed.empty() ? source.string() : typed.generic_string()) << "' is not a file\n";
       // In a project the file may be in a folder of it: say where, and how the project builds it.
       std::error_code ec;
       if (const auto project = project_file_for({}, false); project && source.filename() != source.stem()) {
