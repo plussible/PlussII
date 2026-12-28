@@ -44,9 +44,9 @@ include = ["${pack}/include"]
 flags = ["-ffile-prefix-map=${project}=.", "-ffile-prefix-map=${build}=."]
 
 [pack]
-name = "deps-3"
-url = "https://github.com/plussible/PlussII/releases/download/deps-3/plussii-deps-3-${host}.tar.gz"
-sha256 = { "Darwin-arm64" = "f222e8adfda2e4c1b98bdfbcd950d8852726a5cf6aa552ead46ff2502b405029", "Darwin-x86_64" = "7c8ffdb40cc111ebf6ede24ed273aae629cbddd47f249cd67b88b6e64adb3559", "Linux-aarch64" = "1f09ef37b2aae55b4d54a95b03aeced1d93a66099750277c94f0cbcc06b46407", "Linux-x86_64" = "9a095dc644b5e52f2e414823cc1d0457514be2e478f935940d1a1ae7c8ea489d", "Windows-AMD64" = "9d6d56378a84491f3af3f11071e4e9d474e1bd1d6fc650211119eaaa99acc7f7" }
+name = "deps-4"
+url = "https://github.com/plussible/PlussII/releases/download/deps-4/plussii-deps-4-${host}.tar.gz"
+sha256 = { "Darwin-arm64" = "f222e8adfda2e4c1b98bdfbcd950d8852726a5cf6aa552ead46ff2502b405029", "Darwin-x86_64" = "7c8ffdb40cc111ebf6ede24ed273aae629cbddd47f249cd67b88b6e64adb3559", "Linux-aarch64" = "be43a2e4c6ba727f510dd63d6037f149c4f7434aa43413a652411bca080190e8", "Linux-x86_64" = "088b484c67034cd1fea4425adbb7bdc8d66288705944bc240d604cb848e88b2d", "Windows-AMD64" = "9d6d56378a84491f3af3f11071e4e9d474e1bd1d6fc650211119eaaa99acc7f7" }
 
 [generate.docs]
 command = ["python3", "PlussTils/tools/bundle_docs.py", "${project}", "${gen}/docs/docs.pack"]
