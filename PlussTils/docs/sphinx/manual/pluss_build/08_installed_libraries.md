@@ -381,6 +381,9 @@ library as a static library. `pluss` links the import libraries the package name
 | a library with several compiled parts | `prefix` and `components` |
 | a library you must have at least a version of | `prefix` and `version` |
 | files you want to name yourself | `prefix` and `libs`, or `include`, `define` and `link` without a `prefix` |
+| many libraries installed in one folder | `prefix` under `[project]`, and just the names in `deps` |
+| that one folder differs on each machine | leave `prefix` out of the file and set `PLUSS_PREFIX` when you run `pluss` (the file's own `prefix` wins) |
+| CUDA, which `pluss` finds by itself (on Linux) | `deps = ["cuda"]` or `deps = ["cudnn"]`: no table at all |
 | the library's source | `path`, `git` or `url` ([chapter 6](06_third_party.md)) |
 
 ## Pitfalls
