@@ -1,0 +1,41 @@
+name: use the zip with no pluss setup
+on: workflow_dispatch
+jobs:
+  zip:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-15,        asset: Darwin-arm64}
+          - {os: macos-15-intel,  asset: Darwin-x86_64}
+          - {os: ubuntu-24.04,    asset: Linux-x86_64}
+          - {os: windows-2022,    asset: Windows-AMD64}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Download and unzip the Steady download, nothing else
+        shell: bash
+        run: |
+          curl -fsSL -o pluss.zip "https://github.com/plussible/PlussII/releases/download/v0.0.7/plussii-cpp-0.0.7-${{ matrix.asset }}.zip"
+          mkdir dl && cd dl && (unzip -q ../pluss.zip || 7z x -y ../pluss.zip >/dev/null)
+          ls
+      - name: Run a scripted program by the full path to pluss (no setup)
+        shell: bash
+        run: |
+          D="$(echo $PWD/dl/*/)"; [ -x "${D}bin/pluss" ] || D="$(echo $PWD/dl/*/)"
+          P="${D}bin/pluss"; [ -f "$P.exe" ] && P="$P.exe"
+          mkdir work && cd work
+          printf '#include <iostream>\n#include <pluss/pluss.h>\nint main() {\n  const pluss::Series x = pluss::make_series({1.0, 2.0, 3.0});\n  std::cout << x.mean().item<double>() << "\\n";\n}\n' > hello.cpp
+          "$P" version
+          "$P" run hello.cpp
+          echo "--- second run, from another folder, with pluss on no PATH:"
+          cd .. && "$P" run work/hello.cpp
+      - name: Use the zip with no pluss command at all (CMake)
+        shell: bash
+        run: |
+          D="$(echo $PWD/dl/*/)"
+          mkdir cm && cd cm
+          printf 'cmake_minimum_required(VERSION 3.20)\nproject(t CXX)\nset(CMAKE_CXX_STANDARD 20)\nfind_package(Pluss REQUIRED)\nadd_executable(t main.cpp)\ntarget_link_libraries(t PRIVATE Pluss::pluss)\n' > CMakeLists.txt
+          printf '#include <iostream>\n#include <pluss/pluss.h>\nint main() {\n  const pluss::Series x = pluss::make_series({1.0, 2.0, 3.0});\n  std::cout << x.mean().item<double>() << "\\n";\n}\n' > main.cpp
+          cmake -S . -B b -DCMAKE_PREFIX_PATH="$D" -DCMAKE_BUILD_TYPE=Release 2>&1 | tail -4
+          cmake --build b --config Release 2>&1 | tail -3
+          ls b b/Release 2>/dev/null | grep -E "^t(\.exe)?$"; (./b/t || ./b/Release/t.exe)
