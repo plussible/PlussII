@@ -1367,7 +1367,9 @@ std::optional<fs::path> project_file_for(const std::vector<std::string>& args, b
     }
     if (args[i] == "--target" || args[i] == "--build-dir" || args[i] == "--jobs" || args[i] == "--profile" || args[i] == "--with" ||
         args[i] == "--without" || args[i] == "--out" || args[i] == "--suffix") {  // a value is not the project folder
+      const bool several = args[i] == "--target";  // --target takes every name that follows it
       ++i;
+      while (several && i + 1 < args.size() && args[i + 1] != "--" && args[i + 1].rfind("-", 0) != 0) ++i;
       continue;
     }
     const bool path = args[i] == "." || args[i] == ".." || args[i].find_first_of("/\\") != std::string::npos;
@@ -1418,7 +1420,8 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
   long long limit = 0;                // --timeout
   unsigned test_jobs = 0;             // --test-jobs; 0: as many as --jobs
   options.jobs = project_jobs();
-  bool clean = false, after_separator = false, unlisted_only = false;
+  bool clean = false, after_separator = false, unlisted_only = false, together = false;  // together: --parallel
+  const auto target_name = [](const std::string& word) { return is_source(word) ? fs::path(word).stem().string() : word; };
   for (std::size_t i = 0; i < args.size(); ++i) {
     const std::string& arg = args[i];
     std::error_code ec;
@@ -1433,7 +1436,10 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     if (takes_value && i + 1 >= args.size()) { std::cerr << "pluss " << command << ": " << arg << " needs a value\n"; return 2; }
     if (packaging && arg == "--out") request.out = fs::absolute(args[++i]);
     else if (packaging && arg == "--suffix") request.suffix = args[++i];
-    else if (arg == "--target") wanted.push_back(args[++i]);
+    else if (arg == "--target") {  // every name that follows, written as a target or as its file
+      do { wanted.push_back(target_name(args[++i])); } while (i + 1 < args.size() && args[i + 1] != "--" && args[i + 1].rfind("-", 0) != 0);
+    }
+    else if (run && arg == "--parallel") together = true;
     else if (arg == "--profile") profile = args[++i];
     else if (arg == "--release") profile = "release";
     else if (arg == "--debug") profile = "debug";
@@ -1471,7 +1477,7 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     }
     else if (arg.rfind("-", 0) != 0 && fs::is_directory(arg, ec) && fs::weakly_canonical(fs::path(arg)) == file.parent_path()) continue;
     else if (arg.rfind("-", 0) != 0 && test) filters.push_back(arg);
-    else if (arg.rfind("-", 0) != 0 && command == "build") wanted.push_back(arg);
+    else if (arg.rfind("-", 0) != 0 && command == "build") wanted.push_back(target_name(arg));
     else { std::cerr << "pluss " << command << ": unexpected argument '" << arg << "' (put program arguments after --)\n"; return 2; }
   }
   if (file.filename() == "pluss.toml") {
@@ -1640,7 +1646,6 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     // A group written before its files, or with a mistyped pattern, adds nothing: say so, once for each pattern.
     for (const auto& empty : loaded.empty_patterns) std::cerr << "pluss: note: " << empty << " matches no file yet\n";
     if (run) {
-      if (wanted.size() > 1) { std::cerr << "pluss run: name one --target to run\n"; return 2; }
       if (wanted.empty()) {
         std::vector<std::string> programs;
         for (const auto& target : loaded.targets) {
@@ -1654,10 +1659,12 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
         }
         wanted = programs;
       }
-      const project::Target* target = loaded.target(wanted.front());
-      if (target != nullptr && target->type != "executable" && target->type != "test") {
-        std::cerr << "pluss run: '" << wanted.front() << "' is a library, not a program\n";
-        return 2;
+      for (const auto& name : wanted) {
+        const project::Target* target = loaded.target(name);
+        if (target != nullptr && target->type != "executable" && target->type != "test") {
+          std::cerr << "pluss run: '" << name << "' is a library, not a program\n";
+          return 2;
+        }
       }
     }
     if (packaging) {
@@ -1687,12 +1694,38 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
       return 0;
     }
     if (run) {
-      const auto& program = artifacts->front();
-      std::vector<std::string> words = other ? other->runner : std::vector<std::string>{};
-      words.push_back(program.file.string());
-      words.insert(words.end(), program.args.begin(), program.args.end());
-      words.insert(words.end(), program_args.begin(), program_args.end());
-      return run_program(words, /*capture=*/false, program.cwd).code;
+      const auto command_of = [&](const project::Artifact& program) {
+        std::vector<std::string> words = other ? other->runner : std::vector<std::string>{};
+        words.push_back(program.file.string());
+        words.insert(words.end(), program.args.begin(), program.args.end());
+        words.insert(words.end(), program_args.begin(), program_args.end());
+        return words;
+      };
+      if (artifacts->size() == 1) return run_program(command_of(artifacts->front()), /*capture=*/false, artifacts->front().cwd).code;
+      if (!together) {  // one after the other, in the order named; the first that fails stops the run
+        for (const auto& program : *artifacts) {
+          const int code = run_program(command_of(program), /*capture=*/false, program.cwd).code;
+          if (code != 0) return code;
+        }
+        return 0;
+      }
+      // --parallel: all at once, each one's output kept whole and shown in the order named
+      std::vector<Outcome> outcomes(artifacts->size());
+      {
+        std::vector<std::thread> running;
+        for (std::size_t i = 0; i < artifacts->size(); ++i) {
+          running.emplace_back([&, i] { outcomes[i] = run_program(command_of((*artifacts)[i]), /*capture=*/true, (*artifacts)[i].cwd); });
+        }
+        for (auto& thread : running) thread.join();
+      }
+      int code = 0;
+      for (std::size_t i = 0; i < outcomes.size(); ++i) {
+        std::cout << "== " << (*artifacts)[i].name << " (exit code " << outcomes[i].code << ")\n" << outcomes[i].output;
+        if (!outcomes[i].output.empty() && outcomes[i].output.back() != '\n') std::cout << "\n";
+        if (code == 0 && outcomes[i].code != 0) code = outcomes[i].code;
+      }
+      std::cout.flush();
+      return code;
     }
     // Tests run at the same time; each one's output is kept apart and shown when it failed. The results are printed in the order
     // of the project, each as soon as every result before it has been printed, so a run reads the same every time.
@@ -1902,7 +1935,15 @@ int command_run(const std::vector<std::string>& args) {
   const fs::path prefix = sdk_prefix();  // empty outside a download: projects that do not use PlussII still run
   // Only what comes before "--" is pluss's to read.
   const auto own = std::find(args.begin(), args.end(), "--");
-  const bool has_source = std::any_of(args.begin(), own, [](const std::string& arg) { return is_source(arg); });
+  // A name after --target is a target of the project, even when it is written as its file (--target a.cpp b.cpp).
+  bool has_source = false;
+  for (auto it = args.begin(); it != own; ++it) {
+    if (*it == "--target") {
+      while (it + 1 != own && (it + 1)->rfind("-", 0) != 0) ++it;
+    } else if (is_source(*it)) {
+      has_source = true;
+    }
+  }
   if (const auto named = std::find(args.begin(), own, "--project"); named != own) {
     if (named + 1 == own) { std::cerr << "pluss run: --project needs a folder\n"; return 2; }
     std::error_code ec;

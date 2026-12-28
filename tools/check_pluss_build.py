@@ -703,6 +703,19 @@ write(found, "t/main.cpp", '#include <iostream>\n#include <torch/torch.h>\nint m
 write(found, "t/plussmap.toml", '[project]\nname = "t"\ndeps = ["pluss", "torch"]\n[dependency.torch]\nprefix = "%s"\n[programs.apps]\nmains = true\npch = "none"\n' % (found / "t").as_posix())
 r = run("run", cwd=found / "t")
 check("PlussII together with Torch switches Torch support on", r.returncode == 0 and "switched on" in r.stdout, r)
+# ---- several programs of a project in one run -------------------------------------------------------------------------
+many = found / "many"
+write(many, "plussmap.toml", '[project]\nname = "many"\n[programs.apps]\nmains = true\n')
+write(many, "src/one.cpp", '#include <cstdio>\nint main() { std::puts("one"); }\n')
+write(many, "src/two.cpp", '#include <cstdio>\nint main() { std::puts("two"); }\n')
+r = run("run", "--target", "one", "two", cwd=many)
+check("run --target takes several names, one after the other", r.returncode == 0 and r.stdout.split() == ["one", "two"], r)
+r = run("run", "--target", "src/two.cpp", "one.cpp", cwd=many)
+check("run --target takes the files of the targets, in the order written", r.returncode == 0 and r.stdout.split() == ["two", "one"], r)
+r = run("run", "--target", "one", "two", "--parallel", cwd=many)
+check("run --parallel keeps each program's output whole, in the order written", r.returncode == 0 and r.stdout.index("== one") < r.stdout.index("== two") and "two (exit code 0)" in r.stdout, r)
+r = run("build", "one", "two.cpp", cwd=many)
+check("build takes names or files the same way", r.returncode == 0, r)
 r = run("find", "widget", "--prefix", str(found / "cm"), cwd=found)
 check("pluss find shows what a prefix gives", r.returncode == 0 and 'define = ["WIDGET_LEVEL=3"]' in r.stdout, r)
 

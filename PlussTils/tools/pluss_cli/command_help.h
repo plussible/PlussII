@@ -25,7 +25,7 @@ inline constexpr Topic kTopics[] = {
 
 USAGE
   pluss run program.cpp [more.cpp ...] [options] [-- arguments]     source files
-  pluss run [folder] [--target name] [options] [-- arguments]       a project
+  pluss run [folder] [--target name ...] [options] [-- arguments]   a project
 
 SOURCE FILES
   Each file you name is a program of its own and needs its own int main(). Files end in .cpp, .cc, .cxx or .pls.
@@ -59,7 +59,8 @@ A PROJECT
   built with CMake.
 
   folder                the project's folder, when it is not the current one
-  --target name         which program to run; needed when the project has more than one
+  --target name ...     which programs of the project to run, by target name or by file (a.cpp); several are run in turn, or
+                        together with --parallel; needed when the project has more than one program
   --release, --debug    as above
   --profile name        relwithdebinfo (the default), release, debug, or a [profile.name] of plussmap.toml
   --with name           turn an [option.name] of plussmap.toml on

@@ -10,15 +10,15 @@ nothing, in a project folder, and it builds the project's program with everythin
 ```text
 pluss run program.cpp [more.cpp ...] [options] [-- arguments]
 pluss run program.cpp --project folder [--target library ...] [options] [-- arguments]
-pluss run [folder] [--target name] [options] [-- arguments]
+pluss run [folder] [--target name ...] [options] [-- arguments]
 ```
 
 Files end in `.cpp`, `.cc`, `.cxx` or `.pls`. Each file named is a program of its own and needs its own `main()`. The first
 argument that is neither an option nor a source file starts your program's arguments, and so does `--`; write `--`
 whenever an argument looks like an option or a source file. With no source file, the project of this folder is run.
 
-Several programs are built and run one after another, stopping at the first that fails; `--parallel` runs them at the same
-time instead. A file ending in `.pls`, or a `.cpp` that includes `<pluss/tils/niche.h>`, may use the `let` forms: typed
+Several programs, whether files or the project's targets (`--target a b c`), are built and run one after another, stopping at
+the first that fails; `--parallel` runs them at the same time instead. A file ending in `.pls`, or a `.cpp` that includes `<pluss/tils/niche.h>`, may use the `let` forms: typed
 declarations, several results bound at once (`let x, y = compute();`, with `let _, y = compute();` to discard one) and
 `out.format("{name} is {age + 1:>3}")`, where each `{expression:spec}` reads its value from your code (`{x=}` prints
 `x=3`, and `{x:{width}.{prec}f}` takes a computed width). `pluss` translates them to C++20 in the build cache; a project
@@ -39,7 +39,7 @@ as `pluss run --target name`. To build one file alone, without the project's set
 | `--jobs N` | how many files to compile at once, 1 to 256 (default: the number of cores, up to 8) |
 | `--clean` | discard the cached build and compile everything again |
 | `--verbose` | show the build as it happens |
-| `--parallel` | with several programs, run them at the same time; each one's output is printed whole, in order |
+| `--parallel` | with several programs (files, or `--target` names), run them at the same time; each one's output is printed whole, in order |
 | `--report` | also write `<program>-report.html` here: everything printed, with its tables and plots |
 | `--report=page.html` | the same, under a name you choose (one program only). Tables and plots go into the page instead of opening windows |
 | `--project folder` | build the file against the libraries of the project in that folder, without adding it to `plussmap.toml` |
@@ -52,7 +52,7 @@ as `pluss run --target name`. To build one file alone, without the project's set
 |---|---|
 | `folder` | the project's folder, when it is not the current one. Without it `pluss` looks for a `plussmap.toml` in this folder and above, and otherwise for a folder laid out as `src/`, `lib/`, `include/` and `tests/` |
 | `--project folder` | the project to use when you are not inside it; with `pluss run file.cpp` it names the project whose libraries the file is built against |
-| `--target name` | which target to use. `pluss build` also takes target names as plain words |
+| `--target name ...` | which targets to use. Every word after it is a target, written as its name or as its file (`--target a b`, `--target a.cpp b.cpp`). `pluss build` also takes target names and files as plain words; whatever `pluss run` takes, `pluss build` takes, and `run` goes on to run each program in the order named |
 | `--release` | optimise fully, with no debug information |
 | `--debug` | no optimisation, with debug information |
 | `--profile name` | `relwithdebinfo` (the default: optimised, keeping readable stack traces), `release`, `debug`, `asan`, `tsan`, `ubsan`, or a `[profile.name]` of `plussmap.toml`. `--release` and `--debug` are short for the first two |

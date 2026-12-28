@@ -108,6 +108,56 @@ pluss run: several programs exist; choose one with --target:
 The command ends with exit code 2.
 <!-- /run -->
 
+## Run several programs
+
+`--target` takes every name that follows it, and a name may be written as the file of the program. These two mean the same:
+
+<!-- run: c4_tools | pluss run --target average spread -->
+```bash
+pluss run --target average spread
+```
+
+```text
+average 18
+spread 38
+```
+<!-- /run -->
+
+<!-- run: c4_tools | pluss run --target tools/average.cpp tools/spread.cpp -->
+```bash
+pluss run --target tools/average.cpp tools/spread.cpp
+```
+
+```text
+average 18
+spread 38
+```
+<!-- /run -->
+
+The programs run one after the other, in the order you wrote them, and the run stops at the first that fails. `--parallel` runs
+them at the same time; each program's output is kept whole and printed in the order you wrote them, under a line that says
+which program it is and how it ended:
+
+<!-- run: c4_tools | pluss run --target total average spread --parallel -->
+```bash
+pluss run --target total average spread --parallel
+```
+
+```text
+== total (exit code 0)
+total 108
+== average (exit code 0)
+average 18
+== spread (exit code 0)
+spread 38
+```
+<!-- /run -->
+
+`pluss build` takes the same names, as plain words or after `--target`, and does everything `pluss run` does except run:
+`pluss build average spread` compiles those two programs and what they need and stops.
+
+Only programs can run. A library named in `--target` is refused, and in `pluss build` it is built.
+
 ## Run the tests
 
 `pluss test` builds every test and runs them, several at once. The results are printed in the order of the project, each as soon as the ones before it are, so a run reads the same every time. (A `pluss` older than the release after 0.0.7 prints them as they finish, so the order can differ; `--jobs 1` fixes it.) A test passes when it exits with 0.
