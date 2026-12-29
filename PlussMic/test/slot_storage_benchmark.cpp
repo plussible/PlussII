@@ -47,7 +47,14 @@ std::int64_t live_bytes() {
   malloc_zone_statistics(malloc_default_zone(), &stats);
   return static_cast<std::int64_t>(stats.size_in_use);
 #elif defined(__linux__)
-  return static_cast<std::int64_t>(mallinfo2().uordblks);
+#if defined(__GLIBC__) && __GLIBC_PREREQ(2, 33)
+  const auto info = mallinfo2();
+  // uordblks counts the heap; hblkhd counts the large blocks that glibc maps on their own, which hold the big columns
+  return static_cast<std::int64_t>(info.uordblks) + static_cast<std::int64_t>(info.hblkhd);
+#else
+  const auto info = mallinfo();  // older glibc has no mallinfo2; the cells here stay far below the 2 GB the int counters hold
+  return static_cast<std::int64_t>(info.uordblks) + static_cast<std::int64_t>(info.hblkhd);
+#endif
 #elif defined(_WIN32)
   PROCESS_MEMORY_COUNTERS_EX counters{};
   if (GetProcessMemoryInfo(GetCurrentProcess(),

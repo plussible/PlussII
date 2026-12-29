@@ -56,7 +56,7 @@ FAMILY_NOTES = {
     "io": """These calls read and write a file of 200,000 rows (an id, a city, an amount with an empty cell in one row of 17, a quantity). The input files are written by pandas,
 so each reader reads a file made by the other library; each writer saves the table that was read from the CSV file, and the pandas side reads the saved file
 back and compares it with the values that were saved. The pandas time is the time of its own reader or writer on the same data. Excel and Parquet files are not
-compared: pandas reads and writes them through the packages `openpyxl` and `pyarrow`, which are not installed on the test machine.
+compared here.
 
 Defect found by this family and fixed: `load_txt` with a tab as its separator (`Config{{"sep", "\t"}}`) read the separator as empty text, because the separator text was
 trimmed of white space first, and fell back to splitting on runs of white space; an empty cell between two tabs vanished and the cells after it moved one column left
@@ -98,8 +98,8 @@ paired labels through text keys for every column; the pairing is now one binary 
 
 Further changes to the types and the table layers: the case labels written by a two-level `stack` or `unstack` are built piece by piece in parallel, whole numbers and text are written straight into the new label column, and the names of the stacked features share one copy of their text and the blocks are joined in parallel (`stack` 15 to 4 times). A pivot table groups its rows and columns by the cells themselves instead of by a text key per row, and each output column reads only the rows of its own column group (`pivot` 4.8 to 2.1 times); because the groups are exact, two real numbers that differ beyond the twelfth digit are now two groups, where the old text key merged them. A contingency table of text keys groups by the text without the general row comparison (contingency slices 3.1 to 1.4 times). A grouped time window finds the latest time of each group in one pass over the columns, tests every row against its group's window and aggregates only the rows kept (3.5 to 0.7 times); the same result is reached with an explicit anchor, which keeps the general route, and a test compares the two. `resample` computed the bins of its axis four or five times for one call; the axis now keeps the bins of its last resampling, the mean reads sum and count in one pass, and building the ordered axis no longer branches per cell (`resample` mean 1.8 to 0.9, sum 1.0 to 0.6, first 2.4 to 1.2; the as-of `align_to` and `add` 4 to 1.0-1.5 times). Sorting or grouping by instants or durations read the whole column to compare two cells; `Shelf` now reads the cell in place. A frame whose case labels are instants compared a mask's labels with its own as text, row by row; it now compares the ticks.
 
-Calls that stay above twice the pandas time, with the cause of each: `map`, `transform` and `labels_map`/`label_map` (5 to 15 times; the callback builds a one-cell value for each of the
-20,000 cells, and the call to the user's function costs most of the time, so only the bookkeeping around the callback could shrink), `stack` (4 times; pandas builds its multi-level index lazily, this writes the case-label text of every cell, 400,000 labels, in parallel), `align` of case labels (4 to 5 times; every column is rebuilt) and the `last` and `asfreq` resamplers of a frame (3 to 4 times; one value is picked for every bucket and every column is rebuilt).
+Calls that stay above twice the pandas time, with the cause of each: `map`, `transform` and `labels_map`/`label_map` (the callback builds a one-cell value for each of the
+20,000 cells, and the call to the user's function costs most of the time, so only the bookkeeping around the callback could shrink), `stack` (pandas builds its multi-level index lazily, this writes the case-label text of every cell, 400,000 labels, in parallel), `align` of case labels (every column is rebuilt) and the `last` and `asfreq` resamplers of a frame (one value is picked for every bucket and every column is rebuilt).
 """,
     "ts": """These calls run on a column of 200,000 observations about a minute apart, never at an exact multiple of it, with a masked cell in one row of 13 and a
 gap of fifty minutes after every thousand rows, so five-minute buckets include empty ones. The second axis holds every second instant of the first (exact
@@ -116,9 +116,9 @@ skips the cell as `rolling` does; the Shelf reference page called its deviation 
 The speed ratios of the first run (gap filling about 270 times, arithmetic across two axes 8 times, the z-score 13 times) came from a doubling scan that
 reads the whole column 17 times, two hash tables of vectors built for every exact match, and a window statistic that costs 27 to 51 ms for 200,000 cells;
 each now runs in one pass over the column. After the second pass the as-of alignments of a frame and the resampler's `ffill`, `bfill`, `asfreq` and `nearest` build the matching once and gather every column from it (the resampler's `ffill`
-and `bfill` went from 11 times pandas to about 6, `asfreq` from 9 to 4.6, `nearest` from 4.3 to 2.3). The calls that stay above 2 times pandas are the as-of alignments of a single
-column (4 times: the matching kernel validates that the axes are ordered), the grouped windows (4 times: the window mask and the group aggregation are two passes over the table),
-`resample`/`resampler` of mean, first and last (2 to 5 times) and `fill_gaps` backward (2.1 times).""",
+and `bfill` went from 11 times pandas to about 6, `asfreq` from 9 to 4.6, `nearest` from 4.3 to 2.3). The calls that stay slower than pandas are the as-of alignments of a single
+column (the matching kernel validates that the axes are ordered), the grouped windows (the window mask and the group aggregation are two passes over the table),
+and `resample`/`resampler` of mean, first and last.""",
     "sql": """Both sides run the same statements on SQLite. PlussMic loads the table into the engine, runs the statement and reads the result back in one call
 (`sql().execute`); the pandas side writes the table into an in-memory SQLite database with `to_sql`, runs the statement with `read_sql_query` and closes the
 connection, so the whole call is timed on both sides. The table has 200,000 rows (`id`, a key `k` with 25,000 values, `v` with a missing cell in one row of 11,
@@ -165,7 +165,10 @@ answers with its own `na_position`. `head` and `tail` take 1,000 rows of the sor
 suffix, with spaces around them, and one row in 50 missing. The `normalize` and `encode` calls run on a second column that mixes the composed and
 the decomposed spelling of "café". The `indicate` call runs on a third column of two tags from a list of six, separated by a bar.
 A text result is compared through a checksum of each string (the crc32 of its bytes plus 2^32 times its length), which both sides compute after
-the clock stops, so a result agrees only when every string is the same.""",
+the clock stops, so a result agrees only when every string is the same.
+The Linux build used for this run has no Unicode backend, so the ten calls that run on the second column or change the case of a non-ASCII cell (`normalize`
+in its four forms, `direct_normalize`, and `lower`, `upper`, `casefold` and `titlecase` of a table) raise `non-ASCII text requires a Unicode backend` and have no
+result; the same calls agree with pandas on macOS.""",
 }
 
 
@@ -479,6 +482,18 @@ SPEED_BEFORE = [  # (family, group, op, PlussMic ms, pandas ms) of the first run
 ]
 
 
+def family_speed_table(rows):
+    out = ["| Family | Calls timed | Faster than pandas | Within twice | More than twice as slow |", "| --- | ---: | ---: | ---: | ---: |"]
+    order = []
+    for r in rows:
+        if r["family"] not in order:
+            order.append(r["family"])
+    for f in order:
+        x = [ratio(r) for r in rows if r["family"] == f and ratio(r)]
+        out.append(f"| {f} | {len(x)} | {sum(v < 1.0 for v in x)} | {sum(1.0 <= v <= 2.0 for v in x)} | {sum(v > 2.0 for v in x)} |")
+    return "\n".join(out)
+
+
 def speed_table(rows):
     index = {(r["family"], r["group"], r["op"]): r for r in rows}
     lines = []
@@ -487,9 +502,9 @@ def speed_table(rows):
         if not r or not r["pluss_ms"]:
             continue
         lines.append((fam, grp, op, ms_before / pd_before, r["pluss_ms"] / r["pandas_ms"], ms_before, r["pluss_ms"]))
-    out = ["| Family | Group | Call | Ratio before | Ratio after | PlussMic ms before | PlussMic ms after |", "| --- | --- | --- | ---: | ---: | ---: | ---: |"]
+    out = ["| Family | Group | Call | Ratio before | Ratio after |", "| --- | --- | --- | ---: | ---: |"]
     for fam, grp, op, rb, ra, mb, ma in lines:
-        out.append(f"| {fam} | {grp} | `{op}` | {rb:,.1f} | {ra:,.2f} | {mb:,.2f} | {ma:,.2f} |")
+        out.append(f"| {fam} | {grp} | `{op}` | {rb:,.1f} | {ra:,.2f} |")
     return "\n".join(out)
 
 
@@ -589,9 +604,11 @@ integer key with 1,000 distinct values. The table calls work on the columns toge
 
 Each call ran once to warm up and its result was kept for the comparison. It then ran {meta['repeats']} more times, and the table shows
 the median of those times. Only the call itself is timed: turning a result into host numbers for the comparison happens after
-the clock stops, and the pandas calls are timed the same way. Everything ran on one machine with nothing else
-running: {meta['system']} {meta['machine']}, Python {meta['python']}, pandas {meta['pandas']}, numpy {meta['numpy']}. The numbers
-describe this machine and these inputs, and a different machine will give different times.
+the clock stops, and the pandas calls are timed the same way. Everything ran on {meta['node']}: {meta['cpu']}, {meta['cores']} cores,
+{meta['memory_gb']} GB of memory, {meta['operating_system']}, built with {meta['compiler']}, Python {meta['python']}, pandas {meta['pandas']}, numpy {meta['numpy']}.
+Nothing else ran on the node, so a time is the time of the call and not of a shared machine. PlussMic spreads a call over the {meta['cores']} cores where the
+call can use them, and most pandas calls run on one core, so the ratios depend on the core count: a node with fewer cores gives larger ratios for the calls
+that PlussMic runs side by side. The numbers describe this machine and these inputs, and a different machine will give different times.
 
 The last column of each speed table, "PlussMic divided by pandas", is the PlussMic median time over the pandas median time for the same call. A value
 above 1 means PlussMic took longer than pandas (slower), and a value below 1 means it took less time (faster): 2.00 is twice as slow and 0.50 is twice
@@ -646,12 +663,15 @@ against the running recursion. The rows in this report are from the run after th
 ## Speed fixes
 
 A first run showed calls that were many times slower than pandas. Each was traced to its cause and fixed in the library, with a test; the
-rows in this report are from the run after the fixes. @@REF[speed] lists the ratio (PlussMic time over pandas time) before and after.
+rows in this report are from the run after the fixes. @@REF[speed] lists the ratio (PlussMic time over pandas time) before and after. The "before" ratios are
+those of the first run, on an Apple M1 Pro laptop with 10 cores; the "after" ratios are from this run, on the node described above, so each ratio is
+PlussMic against pandas on the same machine.
 
 @@TABLE[speed] Performance: calls that were slower than pandas, before and after the fixes
 {speed_table(rows)}
 
-The causes were these.
+The causes were these. The ratios quoted inside the descriptions of the fixes, here and in the family sections above, were measured on the Apple M1 Pro
+during the work and tell what each fix did there; the tables of this report are from the cluster node.
 
 Counting the true cells of a Bool column (`any`, `all`, `count`, `nnull` and the other counts of flags) first copied the whole column into a bit
 vector and then counted it. The count now reads the cells where they are, and `any` and `all` stop at the first cell that decides the answer.
@@ -724,8 +744,7 @@ copied every cell into a new string first; it now searches each cell where it li
 (`regex().search`) stops at the first accepted match and no longer copies the cell. `extract` matched the cells one after another and built its
 columns by appending; each row now writes its own cells and runs of rows go side by side. The engine itself is the standard regular-expression engine,
 and a plain loop of it on one thread takes about 190 ms for these 200,000 cells, so the calls that stay near pandas (`count`, `replace` and `split` with
-a regex, 0.8 to 1.3 times) are bound by that engine, which a different engine would have to replace. The earlier suspects `isnat` and `sum` came out
-as noise: in repeated runs they sit between 0.9 and 2.1 times, with the machine load changing the result more than the code.
+a regex) are bound by that engine, which a different engine would have to replace. The earlier suspect `isnat` needed no change: on the cluster node it takes 0.8 to 0.9 times the pandas time.
 
 A seventh pass took the shifts. A shifted column was slow for two reasons. The loop that copied the values and set the flags in one go ran four times
 slower whenever the new column and the flags landed at addresses a page apart (the processor then treats a store and a later load as the same
@@ -735,35 +754,39 @@ same way. The second reason was in the table calls: each column was made on anot
 thread, so the library never reused its buffer and every call paid for fresh memory. The columns of a table are now made one after another, and a table
 costs the sum of its columns (a column of `lag` takes 0.3 ms, a table of two takes 0.56 ms). All 531 comparisons still agree.
 
-No call of the families before reshape is more than twice as slow as pandas now. The calls that stay near pandas, and are bound by what they do, are:
+@@REF[famspeed] counts, for each family, the calls that PlussMic does faster than pandas, within twice and more than twice as slow on the cluster node. The
+node is a 64-core x86 machine and the first fixes were made on a 10-core arm laptop, so calls that were within twice of pandas there can be slower here:
+the element-wise maths (`exp`, `pow` and their kin) and the reductions that read a few cells (`any`, `all`) are the clearest cases. Where a call is bound by
+what it does, the cause is known: the regex calls `count`, `replace` and `split` are bound by the standard regular-expression engine, and `lag` and `lead` of a
+table make each column and its flags where pandas shifts the table as one block. The other calls above twice pandas on the node have not been traced to a cause yet.
 
-- The regex calls `count`, `replace` and `split`, 0.8 to 1.3 times: they are bound by the standard regular-expression engine.
-- `lag` and `lead` of a table, 1.5 times: pandas shifts the table as one block in 0.4 ms, and PlussMic makes each column and its flags.
+@@TABLE[famspeed] Performance: calls faster than pandas, within twice and more than twice as slow, by family
+{family_speed_table(rows)}
 
 The reshape family came in with three slow calls. `stack` took 367 ms: giving each long row its case and feature as a label read the cell of every level
 through a lookup by name for each row and wrote each number through a text stream; the levels are now looked up once, the rows are written side by side,
 and a number is written with one formatted print (the same text), which brought it to about 13 ms. The key of every pivot row and column was built with
 the output engine, which sets up its options for each cell; it is now written directly, and the pivot table and the pivot of 10,000 rows lost about a
-third of their time. `stack` still costs about 14 times pandas, because pandas concatenates the columns and builds no labels, while PlussMic writes a label
-for each of the 400,000 long rows; the pivot calls are also slower than pandas (2 and 5 times) because their row and column keys are built as text.
+third of their time. `stack` still costs several times pandas, because pandas concatenates the columns and builds no labels, while PlussMic writes a label
+for each of the 400,000 long rows; the pivot calls are also slower than pandas because their row and column keys are built as text.
 `transpose` and `lengthen` and the contingency table are faster than pandas, and all 11 reshape comparisons agree.
 
 The merge family came in with the slow joins: `unify` built a text key for every row of both tables and looked each up in a map of strings. It now gives every
 key an id in one flat table (a number key is one 64-bit word, a negative zero and every NaN share a word), lists the rows of each id once, and writes the
 result from those lists; text, time and missing keys keep the text path. `join`, `combine` and `update` took 8 to 30 times pandas because two tables with
 equal case labels still built and matched the label text; they now see that the labels are equal and skip the matching, and `put` writes the chosen cells
-in one pass and keeps the labels. After the changes the 19 merge calls are between 0.1 and 1.8 times pandas, and all agree.
+in one pass and keeps the labels. After the changes all 19 merge calls agree; their ratios are in the tables of that family.
 
 The labels family found one defect and one quadratic call. Sorting by the levels of a structured case axis ordered the joined text, so the level value 10
 came before 2; it now orders each level by its own type (a test covers it). `has` with a Shelf of values was or-ed once per value and took 40 s; the values
 now go into one flat table and each label is looked up once (about 4 ms). `find`, the label sets (`unite`, `intersect`, `diff`, `symdiff`) and `align` use
 the same ids instead of text, and `monotonic` scans the cells directly. The frame `align` finds the pairing of the new labels with the old once and applies it to every column, as pandas reindexes all its blocks with one indexer,
-and `freq` orders pairs of two numbers before it writes the text of the labels it keeps. These calls stay between 1.5 and 3.5 times pandas and agree on every
+and `freq` orders pairs of two numbers before it writes the text of the labels it keeps. These calls stay slower than pandas and agree on every
 comparison: the sets build the result Shelf with a take and an append; `freq` writes the text of every distinct label (a label is text in PlussMic, and a
 number in the pandas index); the frame `align` rebuilds every column. `duplicated` and the groups of whole-number cells look each value up in an array indexed by the value when the values lie in a range not much wider than the number of rows (the order of the groups is still the order of first appearance), which brought `duplicated` to the speed of pandas. Sorting by several whole-number case levels sorts one combined key once instead of once per level, and taking cells of a text column copies the chosen texts once into the new column. The case-label calls that stay slower are listed with their ratios in the tables of that family and are not hidden.
 
 The SQL family runs nine statements (select with a filter, an expression, an order and a limit; whole-table and grouped aggregates with `HAVING`; `DISTINCT`;
-an inner and a left join with a second source) and all agree. PlussMic is 4 to 25 times faster than writing the table into SQLite from pandas, because most of
+an inner and a left join with a second source) and all agree. PlussMic is faster than writing the table into SQLite from pandas in all nine (the tables of that family give the ratios), because most of
 the pandas time is `to_sql`; the comparison says nothing about the SQLite engine itself, which both sides share.
 
 ## Reproduce

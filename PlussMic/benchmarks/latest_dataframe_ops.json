@@ -3,34 +3,34 @@
   "pandas_version": "2.2.3",
   "comparisons": {
     "alignment": {
-      "pluss_ms": 1191.35,
-      "pandas_ms": 30.311375041492283,
-      "pluss_over_pandas": 39.30372668244837
+      "pluss_ms": 42.928,
+      "pandas_ms": 59.00375102646649,
+      "pluss_over_pandas": 0.7275469652894505
     },
     "grouping": {
-      "pluss_ms": 95.7956,
-      "pandas_ms": 10.682165971957147,
-      "pluss_over_pandas": 8.967806739895531
+      "pluss_ms": 23.5229,
+      "pandas_ms": 15.98476100480184,
+      "pluss_over_pandas": 1.4715828402397568
     },
     "unification": {
-      "pluss_ms": 1055.48,
-      "pandas_ms": 290.34454096108675,
-      "pluss_over_pandas": 3.6352672466518325
+      "pluss_ms": 835.998,
+      "pandas_ms": 448.9446689840406,
+      "pluss_over_pandas": 1.8621403877940215
     },
     "reshaping": {
-      "pluss_ms": 132.067,
-      "pandas_ms": 42.12245892267674,
-      "pluss_over_pandas": 3.135310790911624
+      "pluss_ms": 56.6626,
+      "pandas_ms": 79.41532699624076,
+      "pluss_over_pandas": 0.7134970306510505
     },
     "windows": {
-      "pluss_ms": 88.5137,
-      "pandas_ms": 33.92316703684628,
-      "pluss_over_pandas": 2.609240461064829
+      "pluss_ms": 24.9847,
+      "pandas_ms": 39.74437899887562,
+      "pluss_over_pandas": 0.6286348064642506
     },
     "statistics": {
-      "pluss_ms": 134.176,
-      "pandas_ms": 17.23087497521192,
-      "pluss_over_pandas": 7.786952211830426
+      "pluss_ms": 16.8301,
+      "pandas_ms": 71.97206502314657,
+      "pluss_over_pandas": 0.23384211630703328
     }
   }
 }

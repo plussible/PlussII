@@ -9,8 +9,9 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 
 | Family | Method | pandas call | Status | Verdict | Calls that cover it |
 | --- | --- | --- | --- | --- | --- |
-| Shelf | `abs` | `s.abs()` | compared, agrees | agrees | `abs plain`, `abs` |
-| Shelf | `add` | `s.add(x)` | compared, agrees | agrees | `add scalar`, `add shelf`, `add` |
+| Shelf | `abs` | `s.abs()` | compared, agrees | agrees | `abs`, `abs plain` |
+| Shelf | `acos` | UNMAPPED | no pandas equivalent | by design: no counterpart |  |
+| Shelf | `add` | `s.add(x)` | compared, agrees | agrees | `add`, `add scalar`, `add shelf` |
 | Shelf | `align` | `s.align(other)` | compared, agrees | agrees | `align labels` |
 | Shelf | `all` | `s.all()` | compared, agrees | agrees | `all mixed`, `all true` |
 | Shelf | `any` | `s.any()` | compared, agrees | agrees | `any mixed`, `any false` |
@@ -20,7 +21,9 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf | `as_note` | exposes the stored payload, no counterpart | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `as_series` | exposes the stored payload, no counterpart | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `as_timeline` | exposes the stored payload, no counterpart | no pandas equivalent | by design: no counterpart |  |
+| Shelf | `asin` | UNMAPPED | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `astype` | `s.astype(t)` | compared, agrees | agrees | `astype float32`, `astype float64` |
+| Shelf | `atan` | UNMAPPED | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `between` | `s.between(a, b)` | compared, agrees | agrees | `between open`, `between closed` |
 | Shelf | `bfill` | `s.bfill()` | compared, agrees | agrees | `bfill plain`, `bfill limit`, `bfill run`, `bfill run_limit` |
 | Shelf | `bottom` | `s.nsmallest(n)` | compared, agrees | agrees | `bottom plain` |
@@ -28,11 +31,14 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf | `bucketize` | `pd.cut(s, bins)` | compared, agrees | agrees | `bucketize bins` |
 | Shelf | `casefold` | `s.str.casefold()` | compared, agrees | agrees | `direct_casefold plain` |
 | Shelf | `cast` | entry to the cast accessor, compared under its own methods | no pandas equivalent | by design: no counterpart |  |
+| Shelf | `ceil` | UNMAPPED | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `chars` | `s.str.slice(a, b, c)` | compared, agrees | agrees | `direct_chars window` |
-| Shelf | `clip` | `s.clip(lo, hi)` | compared, agrees | agrees | `clip plain`, `clip` |
+| Shelf | `clip` | `s.clip(lo, hi)` | compared, agrees | agrees | `clip`, `clip plain` |
 | Shelf | `compare` | `s.ne(x)` | compared, agrees | agrees | `compare scalar` |
-| Shelf | `corr` | `s.corr()` | compared, agrees | agrees | `corr spearman`, `corr kendall`, `corr` |
+| Shelf | `corr` | `s.corr()` | compared, agrees | agrees | `corr`, `corr spearman`, `corr kendall` |
 | Shelf | `corr_with` | `s.corrwith(other)` | compared, agrees | agrees | `corr_with pearson` |
+| Shelf | `cos` | UNMAPPED | no pandas equivalent | by design: no counterpart |  |
+| Shelf | `cosh` | UNMAPPED | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `count` | `s.count()` | compared, agrees | agrees | `count values`, `count bool` |
 | Shelf | `covar` | `s.cov()` | compared, agrees | agrees | `covar ddof1`, `covar ddof0` |
 | Shelf | `csmax` | `s.idxmax()` | compared, agrees | agrees | `csmax plain` |
@@ -40,7 +46,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf | `cummax` | `s.cummax()` | compared, agrees | agrees | `cummax plain`, `cummax keepnull` |
 | Shelf | `cummin` | `s.cummin()` | compared, agrees | agrees | `cummin plain` |
 | Shelf | `cumprod` | `s.cumprod()` | compared, agrees | agrees | `cumprod plain` |
-| Shelf | `cumsum` | `s.cumsum()` | compared, agrees | agrees | `cumsum keepnull`, `cumsum` |
+| Shelf | `cumsum` | `s.cumsum()` | compared, agrees | agrees | `cumsum`, `cumsum keepnull` |
 | Shelf | `defined` | whether the handle owns data; pandas objects always do | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `describe` | `s.describe()` | compared, agrees | agrees | `describe plain` |
 | Shelf | `distinct` | `s.drop_duplicates()` | compared, agrees | agrees | `distinct plain` |
@@ -57,6 +63,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf | `ends` | `s.str.endswith(x)` | compared, agrees | agrees | `direct_ends plain` |
 | Shelf | `eq` | `s.eq(x)` | compared, agrees | agrees; by design, a missing input stays missing where pandas answers false | `eq scalar`, `eq shelf`, `eq missing` |
 | Shelf | `exp` | `np.exp(s)` | compared, agrees | agrees | `exp plain` |
+| Shelf | `expm1` | UNMAPPED | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `extract` | `s.str.extract(p)` | compared, agrees | agrees | `direct_extract plain` |
 | Shelf | `ffill` | `s.ffill()` | compared, agrees | agrees | `ffill plain`, `ffill limit`, `ffill run`, `ffill run_limit` |
 | Shelf | `fillinf` | `s.where(~np.isinf(s), v)` | compared, agrees | agrees | `fillinf plain` |
@@ -67,6 +74,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf | `fillnull_` | `s.fillna(0.0) assigned back, the in-place form` | compared, agrees | agrees | `fillnull _zero` |
 | Shelf | `fillposinf` | `s.where(~np.isposinf(s), v)` | compared, agrees | agrees | `fillposinf plain` |
 | Shelf | `filter` | `s[mask]` | compared, agrees | agrees | `filter` |
+| Shelf | `floor` | UNMAPPED | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `floordiv` | `s.floordiv(x)` | compared, agrees | agrees | `floordiv scalar`, `floordiv shelf` |
 | Shelf | `flow` | applies a user function once to the whole object; pandas pipe is the same idea but there is no value to compare | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `fold` | applies a user function once to the whole object, like flow | no pandas equivalent | by design: no counterpart |  |
@@ -97,6 +105,9 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf | `le` | `s.le(x)` | compared, agrees | agrees | `le scalar`, `le shelf` |
 | Shelf | `length` | `s.str.len()` | compared, agrees | agrees | `length text` |
 | Shelf | `log` | `np.log(s)` | compared, agrees | agrees | `log plain` |
+| Shelf | `log10` | UNMAPPED | no pandas equivalent | by design: no counterpart |  |
+| Shelf | `log1p` | UNMAPPED | no pandas equivalent | by design: no counterpart |  |
+| Shelf | `log2` | UNMAPPED | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `lor` | `s | other` | compared, agrees | agrees | `lor shelf` |
 | Shelf | `lower` | `s.str.lower()` | compared, agrees | agrees | `direct_lower plain` |
 | Shelf | `lstrip` | `s.str.lstrip()` | compared, agrees | agrees | `direct_lstrip plain` |
@@ -111,16 +122,16 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf | `min` | `s.min()` | compared, agrees | agrees | `min` |
 | Shelf | `mod` | `s.mod(x)` | compared, agrees | agrees | `mod scalar`, `mod shelf` |
 | Shelf | `mode` | `s.mode()` | compared, agrees | agrees | `mode tied`, `mode single` |
-| Shelf | `mul` | `s.mul(x)` | compared, agrees | agrees | `mul scalar`, `mul shelf`, `mul_scalar` |
+| Shelf | `mul` | `s.mul(x)` | compared, agrees | agrees | `mul_scalar`, `mul scalar`, `mul shelf` |
 | Shelf | `name` | `s.name` | stored value, not timed | agrees by definition: both return the value the object already holds; not timed |  |
 | Shelf | `named` | whether a name is attached; pandas keeps None for no name | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `ncases` | `len(s)` | stored value, not timed | agrees by definition: both return the value the object already holds; not timed |  |
-| Shelf | `ndistinct` | `s.nunique()` | compared, agrees | agrees | `ndistinct dropnull`, `ndistinct keepnull`, `nunique` |
+| Shelf | `ndistinct` | `s.nunique()` | compared, agrees | agrees | `nunique`, `ndistinct dropnull`, `ndistinct keepnull` |
 | Shelf | `ne` | `s.ne(x)` | compared, agrees | agrees; by design, a missing input stays missing where pandas answers false | `ne scalar`, `ne shelf`, `ne missing` |
 | Shelf | `nnan` | `np.isnan(s).sum()` | compared, agrees | agrees | `nnan plain` |
 | Shelf | `nneginf` | `np.isneginf(s).sum()` | compared, agrees | agrees | `nneginf plain` |
 | Shelf | `nnull` | `s.isna().sum()` | compared, agrees | agrees | `nnull plain` |
-| Shelf | `normalize` | `s.str.normalize("NFC")` | compared, agrees | agrees | `direct_normalize nfd` |
+| Shelf | `normalize` | `s.str.normalize("NFC")` | compared, differs | unresolved: a difference with no verdict yet | `direct_normalize nfd` |
 | Shelf | `notinf` | `~np.isinf(s)` | compared, agrees | agrees | `notinf plain` |
 | Shelf | `notnan` | `~np.isnan(s)` | compared, agrees | agrees | `notnan plain` |
 | Shelf | `notnull` | `s.notna()` | compared, agrees | agrees | `notnull plain` |
@@ -128,7 +139,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf | `nt` | entry to the text accessor, compared under its own methods | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `pad` | `s.str.pad(w)` | compared, agrees | agrees | `direct_pad left` |
 | Shelf | `partition` | `s.str.partition(sep)` | compared, agrees | agrees | `direct_partition plain` |
-| Shelf | `percentiles` | `s.quantile([0.25, 0.5, 0.75])` | compared, agrees | agrees | `percentiles five`, `quantile` |
+| Shelf | `percentiles` | `s.quantile([0.25, 0.5, 0.75])` | compared, agrees | agrees | `quantile`, `percentiles five` |
 | Shelf | `plot` | drawing, not a value | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `pow` | `s.pow(x)` | compared, agrees | agrees | `pow scalar`, `pow shelf` |
 | Shelf | `prod` | `s.prod()` | compared, agrees | agrees | `prod plain` |
@@ -136,7 +147,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf | `put` | `s.mask(m, value)` | compared, agrees | agrees | `put shelf`, `put scalar`, `put null` |
 | Shelf | `radd` | `s.radd(x)` | compared, agrees | agrees | `radd scalar` |
 | Shelf | `rand` | `other & s` | compared, agrees | agrees | `rand shelf` |
-| Shelf | `rank` | `s.rank()` | compared, agrees | agrees | `rank lowest`, `rank highest`, `rank first`, `rank dense`, `rank descending`, `rank percentage`, `rank nulls_top`, `rank nulls_bottom`, `rank` |
+| Shelf | `rank` | `s.rank()` | compared, agrees | agrees | `rank`, `rank lowest`, `rank highest`, `rank first`, `rank dense`, `rank descending`, `rank percentage`, `rank nulls_top`, `rank nulls_bottom` |
 | Shelf | `rdiv` | `s.rdiv(x)` | compared, agrees | agrees | `rdiv scalar` |
 | Shelf | `repeated` | `s.duplicated(keep=False)` | compared, agrees | agrees | `repeated plain` |
 | Shelf | `replace` | `s.replace(a, b)` | compared, agrees | agrees | `replace number` |
@@ -158,29 +169,36 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf | `shape` | `s.shape` | stored value, not timed | agrees by definition: both return the value the object already holds; not timed |  |
 | Shelf | `shift` | `s.shift(1)` | compared, agrees | agrees | `shift` |
 | Shelf | `shuffle` | random permutation, same reason as sample | no pandas equivalent | by design: no counterpart |  |
+| Shelf | `sign` | UNMAPPED | no pandas equivalent | by design: no counterpart |  |
+| Shelf | `sin` | UNMAPPED | no pandas equivalent | by design: no counterpart |  |
+| Shelf | `sinh` | UNMAPPED | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `size` | `s.size` | stored value, not timed | agrees by definition: both return the value the object already holds; not timed |  |
 | Shelf | `skew` | `s.skew()` | compared, agrees | agrees | `skew plain` |
 | Shelf | `slice` | `s.iloc[a:b]` | compared, agrees | agrees | `slice plain` |
 | Shelf | `sort` | entry to the sort accessor, compared under its own methods | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `split` | `s.str.split(sep, expand=True)` | compared, agrees | agrees | `direct_split delimiter` |
+| Shelf | `sqrt` | UNMAPPED | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `starts` | `s.str.startswith(x)` | compared, agrees | agrees | `direct_starts plain` |
-| Shelf | `std` | `s.std()` | compared, agrees | agrees | `std population`, `std ddof2`, `std` |
+| Shelf | `std` | `s.std()` | compared, agrees | agrees | `std`, `std population`, `std ddof2` |
 | Shelf | `strip` | `s.str.strip()` | compared, agrees | agrees | `direct_strip plain` |
 | Shelf | `sub` | `s.sub(x)` | compared, agrees | agrees | `sub scalar`, `sub shelf` |
 | Shelf | `sum` | `s.sum()` | compared, agrees | agrees | `sum` |
 | Shelf | `tail` | `s.tail(n)` | compared, agrees | agrees | `tail plain` |
 | Shelf | `take` | `s.take(idx)` | compared, agrees | agrees | `take plain` |
+| Shelf | `tan` | UNMAPPED | no pandas equivalent | by design: no counterpart |  |
+| Shelf | `tanh` | UNMAPPED | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `titlecase` | `s.str.title()` | compared, agrees | agrees | `direct_titlecase plain` |
 | Shelf | `tl` | entry to the calendar accessor, compared under its own methods | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `to_string` | the text layout of a column differs by design; pandas prints its own format | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `top` | `s.nlargest(n)` | compared, agrees | agrees | `top plain` |
 | Shelf | `transform` | `s.transform(fn)` | compared, agrees | agrees | `transform column`, `transform cells` |
 | Shelf | `truediv` | `s.truediv(x)` | compared, agrees | agrees | `truediv scalar`, `truediv shelf` |
+| Shelf | `trunc` | UNMAPPED | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `ts` | entry to the time-series accessor, compared under its own methods | no pandas equivalent | by design: no counterpart |  |
 | Shelf | `unname` | `s.rename(None)` | stored value, not timed | agrees by definition: both return the value the object already holds; not timed |  |
 | Shelf | `upper` | `s.str.upper()` | compared, agrees | agrees | `direct_upper plain` |
 | Shelf | `value` | wraps the shelf as a scalar holder; no counterpart | no pandas equivalent | by design: no counterpart |  |
-| Shelf | `var` | `s.var()` | compared, agrees | agrees | `var population`, `var ddof2`, `var` |
+| Shelf | `var` | `s.var()` | compared, agrees | agrees | `var`, `var population`, `var ddof2` |
 | Shelf | `view` | `s.iloc[a:b]` | compared, agrees | agrees | `view plain` |
 | Shelf | `weigh` | `s.rolling(n).apply(weighted mean)` | compared, agrees | agrees | `weigh trailing` |
 | Shelf | `window` | `s.rolling(n).agg(op)` | compared, agrees | agrees | `window sum`, `window mean`, `window min`, `window max` |
@@ -190,6 +208,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | DataFrame | `align` | `df.align(other)` | compared, agrees | agrees | `align labels` |
 | DataFrame | `all` | `df.all()` | compared, agrees | agrees | `all true` |
 | DataFrame | `any` | `df.any()` | compared, agrees | agrees | `any mixed` |
+| DataFrame | `append` | UNMAPPED | no pandas equivalent | by design: no counterpart |  |
 | DataFrame | `arrange` | `df.sort_values(by)` | compared, agrees | agrees | `arrange frame`, `arrange frame_two`, `arrange frame_specs`, `arrange frame_nulls_first` |
 | DataFrame | `assign` | `df.assign(...)` | compared, agrees | agrees | `assign column` |
 | DataFrame | `astype` | `df.astype(t)` | compared, agrees | agrees | `astype float32` |
@@ -214,17 +233,17 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | DataFrame | `cummax` | `df.cummax()` | compared, agrees | agrees | `cummax plain` |
 | DataFrame | `cummin` | `df.cummin()` | compared, agrees | agrees | `cummin plain` |
 | DataFrame | `cumprod` | `df.cumprod()` | compared, agrees | agrees | `cumprod plain` |
-| DataFrame | `cumsum` | `df.cumsum()` | compared, agrees | agrees | `cumsum keepnull`, `cumsum` |
+| DataFrame | `cumsum` | `df.cumsum()` | compared, agrees | agrees | `cumsum`, `cumsum keepnull` |
 | DataFrame | `defined` | whether the handle owns data; pandas objects always do | no pandas equivalent | by design: no counterpart |  |
 | DataFrame | `describe` | `df.describe()` | compared, agrees | agrees | `describe plain` |
 | DataFrame | `div` | `df.div(x)` | compared, agrees | agrees | `div scalar`, `div frame` |
 | DataFrame | `drop` | `df.drop(columns=names)` | compared, agrees | agrees | `drop two` |
-| DataFrame | `drop_duplicates` | `df.drop_duplicates()` | compared, agrees | agrees | `drop_duplicates first`, `drop_duplicates last`, `drop_duplicates` |
+| DataFrame | `drop_duplicates` | `df.drop_duplicates()` | compared, agrees | agrees | `drop_duplicates`, `drop_duplicates first`, `drop_duplicates last` |
 | DataFrame | `dropinf` | `rows kept where ~np.isinf(df)` | compared, agrees | agrees | `dropinf any` |
 | DataFrame | `dropinvalid` | `rows kept where neither missing nor infinite` | compared, agrees | agrees | `dropinvalid any` |
 | DataFrame | `dropnan` | `rows kept where ~np.isnan(df)` | compared, agrees | agrees | `dropnan any`, `dropnan all` |
 | DataFrame | `dropneginf` | `rows kept where ~np.isneginf(df)` | compared, agrees | agrees | `dropneginf any` |
-| DataFrame | `dropnull` | `df.dropna()` | compared, agrees | agrees | `dropnull all`, `dropnull threshold`, `dropnull subset`, `dropna` |
+| DataFrame | `dropnull` | `df.dropna()` | compared, agrees | agrees | `dropna`, `dropnull all`, `dropnull threshold`, `dropnull subset` |
 | DataFrame | `dropposinf` | `rows kept where ~np.isposinf(df)` | compared, agrees | agrees | `dropposinf any` |
 | DataFrame | `dtypes` | `df.dtypes` | stored value, not timed | agrees by definition: both return the value the object already holds; not timed |  |
 | DataFrame | `duplicated` | `df.duplicated()` | compared, agrees | agrees | `duplicated first`, `duplicated last` |
@@ -241,7 +260,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | DataFrame | `fillinvalid` | `df.where(~(df.isna() | np.isinf(df)), v)` | compared, agrees | agrees | `fillinvalid plain` |
 | DataFrame | `fillnan` | `df.where(~np.isnan(df), v)` | compared, agrees | agrees | `fillnan plain` |
 | DataFrame | `fillneginf` | `df.where(~np.isneginf(df), v)` | compared, agrees | agrees | `fillneginf plain` |
-| DataFrame | `fillnull` | `df.fillna(0.0)` | compared, agrees | agrees | `fillnull features`, `fillna` |
+| DataFrame | `fillnull` | `df.fillna(0.0)` | compared, agrees | agrees | `fillna`, `fillnull features` |
 | DataFrame | `fillnull_` | `df.fillna(0.0) assigned back, the in-place form` | compared, agrees | agrees | `fillnull _zero` |
 | DataFrame | `fillposinf` | `df.where(~np.isposinf(df), v)` | compared, agrees | agrees | `fillposinf plain` |
 | DataFrame | `filter` | `df[mask]` | compared, agrees | agrees | `filter` |
@@ -290,7 +309,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | DataFrame | `matmul` | `df.dot(other)` | compared, agrees | agrees | `matmul plain` |
 | DataFrame | `matrix` | `df.to_numpy()` | compared, agrees | agrees | `matrix floats` |
 | DataFrame | `max` | `df.max()` | compared, agrees | agrees | `max cases`, `max features` |
-| DataFrame | `mean` | `df.mean()` | compared, agrees | agrees | `mean cases`, `mean features`, `mean keepnull`, `mean` |
+| DataFrame | `mean` | `df.mean()` | compared, agrees | agrees | `mean`, `mean cases`, `mean features`, `mean keepnull` |
 | DataFrame | `median` | `df.median()` | compared, agrees | agrees | `median cases`, `median features` |
 | DataFrame | `min` | `df.min()` | compared, agrees | agrees | `min cases`, `min features` |
 | DataFrame | `mod` | `df.mod(x)` | compared, agrees | agrees | `mod scalar` |
@@ -319,7 +338,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | DataFrame | `query` | `df.query(expr)` | compared, agrees | agrees | `query expression` |
 | DataFrame | `radd` | `df.radd(x)` | compared, agrees | agrees | `radd scalar` |
 | DataFrame | `rand` | `other & df` | compared, agrees | agrees; by design, a missing input stays missing where pandas answers false | `rand frame` |
-| DataFrame | `rank` | `df.rank()` | compared, agrees | agrees | `rank lowest`, `rank dense`, `rank descending`, `rank percentage`, `rank nulls_top`, `rank` |
+| DataFrame | `rank` | `df.rank()` | compared, agrees | agrees | `rank`, `rank lowest`, `rank dense`, `rank descending`, `rank percentage`, `rank nulls_top` |
 | DataFrame | `rdiv` | `df.rdiv(x)` | compared, agrees | agrees | `rdiv scalar` |
 | DataFrame | `rename` | `df.rename(...)` | compared, agrees | agrees | `rename one` |
 | DataFrame | `rename_` | `df.rename(...) assigned back, the in-place form` | compared, agrees | agrees | `rename _one` |
@@ -360,9 +379,9 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | DataFrame | `split` | random train and test split; the draw differs between generators | no pandas equivalent | by design: no counterpart |  |
 | DataFrame | `sql` | runs SQL on the frame; pandas needs a separate SQL engine | no pandas equivalent | by design: no counterpart |  |
 | DataFrame | `stack` | `df.stack()` | compared, agrees | agrees | `stack plain` |
-| DataFrame | `std` | `df.std()` | compared, agrees | agrees | `std cases`, `std features`, `std ddof0`, `std` |
+| DataFrame | `std` | `df.std()` | compared, agrees | agrees | `std`, `std cases`, `std features`, `std ddof0` |
 | DataFrame | `sub` | `df.sub(x)` | compared, agrees | agrees | `sub scalar`, `sub frame` |
-| DataFrame | `sum` | `df.sum()` | compared, agrees | agrees | `sum cases`, `sum features`, `sum keepnull`, `sum` |
+| DataFrame | `sum` | `df.sum()` | compared, agrees | agrees | `sum`, `sum cases`, `sum features`, `sum keepnull` |
 | DataFrame | `tail` | `df.tail(n)` | compared, agrees | agrees | `tail plain` |
 | DataFrame | `take` | `df.take(idx)` | compared, agrees | agrees | `take plain` |
 | DataFrame | `tally` | `df.value_counts()` | compared, agrees | agrees | `tally grp` |
@@ -375,7 +394,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | DataFrame | `transpose` | `df.T` | compared, agrees | agrees | `transpose plain` |
 | DataFrame | `truediv` | `df.truediv(x)` | compared, agrees | agrees | `truediv scalar` |
 | DataFrame | `ts` | entry to the time-series accessor, compared under its own methods | no pandas equivalent | by design: no counterpart |  |
-| DataFrame | `unify` | `df.merge(other, left_on=a, right_on=b, how=h)` | compared, agrees | agrees | `unify inner`, `unify left`, `unify right`, `unify outer`, `unify left_only`, `unify right_only`, `unify cross`, `unify two_keys`, `unify renamed_keys`, `unify repeated_keys`, `merge` |
+| DataFrame | `unify` | `df.merge(other, left_on=a, right_on=b, how=h)` | compared, agrees | agrees | `merge`, `unify inner`, `unify left`, `unify right`, `unify outer`, `unify left_only`, `unify right_only`, `unify cross`, `unify two_keys`, `unify renamed_keys`, `unify repeated_keys` |
 | DataFrame | `unsqueeze` | wraps the frame in an Atlas, a PlussMic type | no pandas equivalent | by design: no counterpart |  |
 | DataFrame | `unstack` | `df.unstack(level)` | compared, agrees | agrees | `unstack term` |
 | DataFrame | `update` | `df.update(other)` | compared, agrees | agrees | `update other` |
@@ -398,7 +417,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf text | `lower` | `s.str.lower()` | compared, agrees | agrees | `lower plain` |
 | Shelf text | `lstrip` | `s.str.lstrip()` | compared, agrees | agrees | `lstrip plain`, `lstrip chars` |
 | Shelf text | `matches` | `s.str.match(p)` | compared, agrees | agrees | `matches search`, `matches full` |
-| Shelf text | `normalize` | `s.str.normalize(form)` | compared, agrees | agrees | `normalize nfc`, `normalize nfd`, `normalize nfkc`, `normalize nfkd` |
+| Shelf text | `normalize` | `s.str.normalize(form)` | compared, differs | unresolved: a difference with no verdict yet | `normalize nfc`, `normalize nfd`, `normalize nfkc`, `normalize nfkd` |
 | Shelf text | `pad` | `s.str.pad(w)` | compared, agrees | agrees | `pad left`, `pad right`, `pad center` |
 | Shelf text | `partition` | `s.str.partition(sep)` | compared, agrees | agrees | `partition plain` |
 | Shelf text | `replace` | `s.str.replace(a, b)` | compared, agrees | agrees | `replace literal`, `replace regex` |
@@ -408,7 +427,7 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf text | `strip` | `s.str.strip()` | compared, agrees | agrees | `strip plain`, `strip chars` |
 | Shelf text | `titlecase` | `s.str.title()` | compared, agrees | agrees | `titlecase plain` |
 | Shelf text | `upper` | `s.str.upper()` | compared, agrees | agrees | `upper plain` |
-| DataFrame text | `casefold` | `df.str.casefold()` | compared, agrees | agrees | `casefold plain` |
+| DataFrame text | `casefold` | `df.str.casefold()` | compared, differs | unresolved: a difference with no verdict yet | `casefold plain` |
 | DataFrame text | `chars` | `df.str.slice(a, b, c)` | compared, agrees | agrees | `chars window` |
 | DataFrame text | `count` | `df.str.count(p)` | compared, agrees | agrees | `count literal` |
 | DataFrame text | `encode` | base64 and hex text encodings; pandas str.encode gives bytes, not the same text | no pandas equivalent | by design: no counterpart | `encode base64` |
@@ -419,10 +438,10 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | DataFrame text | `has` | `df.str.contains(p)` | compared, agrees | agrees | `has literal` |
 | DataFrame text | `indicate` | `df.str.get_dummies(sep)` | compared, agrees | agrees | `indicate plain` |
 | DataFrame text | `length` | `df.str.len()` | compared, agrees | agrees | `length plain` |
-| DataFrame text | `lower` | `df.str.lower()` | compared, agrees | agrees | `lower plain` |
+| DataFrame text | `lower` | `df.str.lower()` | compared, differs | unresolved: a difference with no verdict yet | `lower plain` |
 | DataFrame text | `lstrip` | `df.str.lstrip()` | compared, agrees | agrees | `lstrip plain` |
 | DataFrame text | `matches` | `df.str.match(p)` | compared, agrees | agrees | `matches search` |
-| DataFrame text | `normalize` | `df.str.normalize(form)` | compared, agrees | agrees | `normalize nfd` |
+| DataFrame text | `normalize` | `df.str.normalize(form)` | compared, differs | unresolved: a difference with no verdict yet | `normalize nfd` |
 | DataFrame text | `pad` | `df.str.pad(w)` | compared, agrees | agrees | `pad left` |
 | DataFrame text | `partition` | `df.str.partition(sep)` | compared, agrees | agrees | `partition plain` |
 | DataFrame text | `replace` | `df.str.replace(a, b)` | compared, agrees | agrees | `replace literal` |
@@ -430,8 +449,8 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | DataFrame text | `split` | `df.str.split(sep, expand=True)` | compared, agrees | agrees | `split delimiter`, `split limit`, `split regex` |
 | DataFrame text | `starts` | `df.str.startswith(x)` | compared, agrees | agrees | `starts plain` |
 | DataFrame text | `strip` | `df.str.strip()` | compared, agrees | agrees | `strip plain` |
-| DataFrame text | `titlecase` | `df.str.title()` | compared, agrees | agrees | `titlecase plain` |
-| DataFrame text | `upper` | `df.str.upper()` | compared, agrees | agrees | `upper plain` |
+| DataFrame text | `titlecase` | `df.str.title()` | compared, differs | unresolved: a difference with no verdict yet | `titlecase plain` |
+| DataFrame text | `upper` | `df.str.upper()` | compared, differs | unresolved: a difference with no verdict yet | `upper plain` |
 | Shelf calendar | `ceil` | `s.dt.ceil(f)` | compared, agrees | agrees | `ceil hour`, `ceil day` |
 | Shelf calendar | `date` | `s.dt.normalize()` | compared, agrees | agrees | `date plain` |
 | Shelf calendar | `day` | `s.dt.day` | compared, agrees | agrees | `day plain` |
@@ -588,18 +607,18 @@ or *unresolved* (not yet compared, or a difference nobody has judged).
 | Shelf group | `transform` | `s.groupby(k).transform(fn)` | compared, agrees | agrees | `transform op`, `transform specs` |
 | Shelf group | `var` | `s.groupby(k).var()` | compared, agrees | agrees | `var plain` |
 | DataFrame group | `agg` | `df.groupby(k).agg(spec)` | compared, agrees | agrees | `agg specs` |
-| DataFrame group | `by` | `df.groupby(k)` | compared, agrees | agrees | `count plain`, `ndistinct plain`, `sum plain`, `mean plain`, `median plain`, `min plain`, `max plain`, `std plain`, `var plain`, `mode plain`, `mode_ties plain`, `sum two_keys`, `mean sorted`, `sum keepnull`, `sum dropnull`, `agg specs`, `transform specs`, `filter groups`, `group_sum` |
-| DataFrame group | `count` | `df.groupby(k).count()` | compared, agrees | agrees | `count plain`, `group_count` |
+| DataFrame group | `by` | `df.groupby(k)` | compared, agrees | agrees | `group_sum`, `count plain`, `ndistinct plain`, `sum plain`, `mean plain`, `median plain`, `min plain`, `max plain`, `std plain`, `var plain`, `mode plain`, `mode_ties plain`, `sum two_keys`, `mean sorted`, `sum keepnull`, `sum dropnull`, `agg specs`, `transform specs`, `filter groups` |
+| DataFrame group | `count` | `df.groupby(k).count()` | compared, agrees | agrees | `group_count`, `count plain` |
 | DataFrame group | `filter` | `df.groupby(k).filter(fn)` | compared, agrees | agrees | `filter groups` |
 | DataFrame group | `max` | `df.groupby(k).max()` | compared, agrees | agrees | `max plain` |
-| DataFrame group | `mean` | `df.groupby(k).mean()` | compared, agrees | agrees | `mean plain`, `mean sorted`, `group_mean` |
+| DataFrame group | `mean` | `df.groupby(k).mean()` | compared, agrees | agrees | `group_mean`, `mean plain`, `mean sorted` |
 | DataFrame group | `median` | `df.groupby(k).median()` | compared, agrees | agrees | `median plain` |
 | DataFrame group | `min` | `df.groupby(k).min()` | compared, agrees | agrees | `min plain` |
 | DataFrame group | `mode` | `df.groupby(k).agg(lambda x: x.mode())` | compared, agrees | agrees | `mode plain` |
 | DataFrame group | `mode_ties` | `df.groupby(k).agg(lambda x: x.mode())` | compared, agrees | agrees | `mode_ties plain` |
 | DataFrame group | `ndistinct` | `df.groupby(k).nunique()` | compared, agrees | agrees | `ndistinct plain` |
 | DataFrame group | `std` | `df.groupby(k).std()` | compared, agrees | agrees | `std plain` |
-| DataFrame group | `sum` | `df.groupby(k).sum()` | compared, agrees | agrees | `sum plain`, `sum two_keys`, `sum keepnull`, `sum dropnull`, `group_sum` |
+| DataFrame group | `sum` | `df.groupby(k).sum()` | compared, agrees | agrees | `group_sum`, `sum plain`, `sum two_keys`, `sum keepnull`, `sum dropnull` |
 | DataFrame group | `transform` | `df.groupby(k).transform(fn)` | compared, agrees | agrees | `transform specs` |
 | DataFrame group | `var` | `df.groupby(k).var()` | compared, agrees | agrees | `var plain` |
 | DataFrame group | `yield` | returns the grouped result as a frame; pandas returns it from each aggregation | no pandas equivalent | by design: no counterpart |  |
