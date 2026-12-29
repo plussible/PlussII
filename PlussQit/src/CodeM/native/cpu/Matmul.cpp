@@ -148,7 +148,9 @@ Series matmul_2d_core_(const Series& a, const Series& b) {
     const auto* A = reinterpret_cast<const Complex64*>(a.raw_data());
     const auto* B = reinterpret_cast<const Complex64*>(b.raw_data());
     auto* C = reinterpret_cast<Complex64*>(out.raw_data());
-    naive_matmul_complex(A, B, C, M, N, K);
+    if (!blas::gemm_c64(A, B, C, M, N, K)) {
+      naive_matmul_complex(A, B, C, M, N, K);
+    }
     return out;
   }
 
@@ -156,7 +158,9 @@ Series matmul_2d_core_(const Series& a, const Series& b) {
     const auto* A = reinterpret_cast<const Complex128*>(a.raw_data());
     const auto* B = reinterpret_cast<const Complex128*>(b.raw_data());
     auto* C = reinterpret_cast<Complex128*>(out.raw_data());
-    naive_matmul_complex(A, B, C, M, N, K);
+    if (!blas::gemm_c128(A, B, C, M, N, K)) {
+      naive_matmul_complex(A, B, C, M, N, K);
+    }
     return out;
   }
 

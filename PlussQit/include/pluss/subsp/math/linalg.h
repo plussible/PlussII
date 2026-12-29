@@ -13,6 +13,7 @@
 #include "pluss/subsp/math/linalg_portable.h"
 
 #include "pluss/subsp/math/linalg_lapack.h"
+#include "pluss/subsp/math/linalg_blocked.h"
 
 namespace pluss::subsp::math::linalg {
 
@@ -62,6 +63,13 @@ inline std::vector<double> to_row_major_f64_(const Series& a) {
   auto cpu = a.to(pluss::pCPU, ScalarType::Float64).contiguous();
   return cpu.reshape({cpu.numel()}).items<double>();
 }
+
+// The values of a real matrix as contiguous float64 on the CPU, without a copy when it already is.
+inline Series cpu_f64_contiguous_(const Series& a) {
+  return a.to(pluss::pCPU, ScalarType::Float64).contiguous();
+}
+
+inline const double* f64_data_(const Series& cpu) { return reinterpret_cast<const double*>(cpu.raw_data()); }
 
 inline bool is_complex_(const Series& a) {
   return a.scalar_type() == ScalarType::Complex64 ||
@@ -118,7 +126,7 @@ inline Series complex_vector_from_values_(
 // dst[c * rows + r] = src[r * cols + c], in square tiles so that both sides are read and written along
 // cache lines (the plain double loop strides one of them by a whole row for every element).
 template <typename T>
-inline std::vector<T> transpose_tiled_(const std::vector<T>& src, std::int64_t rows, std::int64_t cols) {
+inline std::vector<T> transpose_tiled_(const T* src, std::int64_t rows, std::int64_t cols) {
   std::vector<T> dst(static_cast<std::size_t>(rows * cols));
   constexpr std::int64_t tile = 32;
   for (std::int64_t r0 = 0; r0 < rows; r0 += tile) {
@@ -133,6 +141,11 @@ inline std::vector<T> transpose_tiled_(const std::vector<T>& src, std::int64_t r
     }
   }
   return dst;
+}
+
+template <typename T>
+inline std::vector<T> transpose_tiled_(const std::vector<T>& src, std::int64_t rows, std::int64_t cols) {
+  return transpose_tiled_(src.data(), rows, cols);
 }
 
 inline std::vector<double> row_to_col_major_(const std::vector<double>& row, std::int64_t m, std::int64_t n) {
@@ -570,6 +583,9 @@ inline std::vector<double> matrix_exp_frechet_adjoint_(
 inline Series det(const Series& a) {
   detail::require_square_(a, "subsp::math::linalg::det");
   const auto n64 = a.sizes()[0];
+#if PLUSS_LINALG_LAPACK
+  const detail::BlasThreads blas_threads(detail::blas_threads_for_(detail::Solver::Lu, n64));
+#endif
   if (detail::is_complex_(a)) {
 #if PLUSS_LINALG_LAPACK
     int n = static_cast<int>(n64);
@@ -593,11 +609,12 @@ inline Series det(const Series& a) {
   }
 #if PLUSS_LINALG_LAPACK
   int n = static_cast<int>(n64);
-  auto row = detail::to_row_major_f64_(a);
-  auto col = detail::row_to_col_major_(row, n, n);
+  // A row-major matrix read as column-major is its transpose, which has the same determinant: no transposition.
+  const auto src = detail::cpu_f64_contiguous_(a);
+  const double* values = detail::f64_data_(src);
+  std::vector<double> col(values, values + static_cast<std::size_t>(n) * n);
   std::vector<int> ipiv(static_cast<std::size_t>(n));
-  int info = 0;
-  dgetrf_(&n, &n, col.data(), &n, ipiv.data(), &info);
+  const int info = detail::lu_factor_(n, col.data(), n, ipiv.data());
   if (info < 0) ::pluss::throw_error("subsp::math::linalg::det: invalid LAPACK arg");
   if (info > 0) return detail::scalar_from_value_(0.0);
   double d = 1.0;
@@ -616,6 +633,9 @@ inline Series det(const Series& a) {
 inline Series inverse(const Series& a) {
   detail::require_square_(a, "subsp::math::linalg::inverse");
   const auto n64 = a.sizes()[0];
+#if PLUSS_LINALG_LAPACK
+  const detail::BlasThreads blas_threads(detail::blas_threads_for_(detail::Solver::Inverse, n64));
+#endif
   if (detail::is_complex_(a)) {
 #if PLUSS_LINALG_LAPACK
     int n = static_cast<int>(n64);
@@ -642,21 +662,21 @@ inline Series inverse(const Series& a) {
   }
 #if PLUSS_LINALG_LAPACK
   int n = static_cast<int>(n64);
-  auto row = detail::to_row_major_f64_(a);
-  auto col = detail::row_to_col_major_(row, n, n);
+  // The row-major buffer read as column-major is A^T. Its inverse, written column-major, is the row-major inverse of A,
+  // so the factors are solved against the identity straight into the result and nothing is transposed.
+  const auto src = detail::cpu_f64_contiguous_(a);
+  const double* values = detail::f64_data_(src);
+  std::vector<double> lu(values, values + static_cast<std::size_t>(n) * n);
   std::vector<int> ipiv(static_cast<std::size_t>(n));
-  int info = 0;
-  dgetrf_(&n, &n, col.data(), &n, ipiv.data(), &info);
-  if (info != 0) ::pluss::throw_error("subsp::math::linalg::inverse: LU factorization failed");
-  int lwork = -1;
-  double wkopt = 0.0;
-  dgetri_(&n, col.data(), &n, ipiv.data(), &wkopt, &lwork, &info);
-  if (info != 0) ::pluss::throw_error("subsp::math::linalg::inverse: LAPACK workspace query failed");
-  lwork = std::max(1, static_cast<int>(wkopt));
-  std::vector<double> work(static_cast<std::size_t>(lwork), 0.0);
-  dgetri_(&n, col.data(), &n, ipiv.data(), work.data(), &lwork, &info);
-  if (info != 0) ::pluss::throw_error("subsp::math::linalg::inverse: singular matrix");
-  return detail::matrix_from_row_major_(detail::col_to_row_major_(col, n, n), n, n);
+  if (detail::lu_factor_(n, lu.data(), n, ipiv.data()) != 0) {
+    ::pluss::throw_error("subsp::math::linalg::inverse: LU factorization failed");
+  }
+  Series out = pluss::series::empty({n64, n64}, detail::cpu_f64_cfg_());
+  auto* x = reinterpret_cast<double*>(out.raw_data());
+  std::fill_n(x, static_cast<std::size_t>(n) * n, 0.0);
+  for (int i = 0; i < n; ++i) x[static_cast<std::size_t>(i) * n + i] = 1.0;
+  detail::lu_solve_(n, n, lu.data(), n, ipiv.data(), x, n);
+  return out;
 #else
   const auto row = detail::to_row_major_f64_(a);
   return detail::matrix_from_row_major_(detail::inverse_gauss_(row, n64), n64, n64);
@@ -666,6 +686,9 @@ inline Series inverse(const Series& a) {
 inline Series cholesky(const Series& a, bool upper = false) {
   detail::require_square_(a, "subsp::math::linalg::cholesky");
   const auto n64 = a.sizes()[0];
+#if PLUSS_LINALG_LAPACK
+  const detail::BlasThreads blas_threads(detail::blas_threads_for_(detail::Solver::Cholesky, n64));
+#endif
 #if PLUSS_LINALG_LAPACK
   int n = static_cast<int>(n64);
   if (detail::is_complex_(a)) {
@@ -687,19 +710,21 @@ inline Series cholesky(const Series& a, bool upper = false) {
     return detail::complex_matrix_from_row_major_(
         detail::col_to_row_major_t_(col, n, n), n, n, a.scalar_type());
   }
-  auto row = detail::to_row_major_f64_(a);
-  auto col = detail::row_to_col_major_(row, n, n);
-  char uplo = upper ? 'U' : 'L';
-  int info = 0;
-  dpotrf_(&uplo, &n, col.data(), &n, &info);
-  if (info != 0) ::pluss::throw_error("subsp::math::linalg::cholesky: matrix is not SPD");
-  for (int c = 0; c < n; ++c) {
-    for (int r = 0; r < n; ++r) {
-      const bool keep = upper ? (r <= c) : (r >= c);
-      if (!keep) col[static_cast<std::size_t>(c * n + r)] = 0.0;
-    }
+  // The row-major buffer read as column-major is A^T, and the factor wanted row-major is the transpose of the factor of
+  // the other triangle read column-major. So the factor is made in place in the result, with the opposite triangle.
+  const auto src = detail::cpu_f64_contiguous_(a);
+  Series out = pluss::series::empty({n64, n64}, detail::cpu_f64_cfg_());
+  auto* w = reinterpret_cast<double*>(out.raw_data());
+  std::copy_n(detail::f64_data_(src), static_cast<std::size_t>(n) * n, w);
+  if (detail::cholesky_factor_(!upper, n, w, n) != 0) {
+    ::pluss::throw_error("subsp::math::linalg::cholesky: matrix is not SPD");
   }
-  return detail::matrix_from_row_major_(detail::col_to_row_major_(col, n, n), n, n);
+  for (int r = 0; r < n; ++r) {
+    double* line = w + static_cast<std::size_t>(r) * n;
+    if (upper) std::fill(line, line + r, 0.0);
+    else std::fill(line + r + 1, line + n, 0.0);
+  }
+  return out;
 #else
   auto lower = detail::cholesky_lower_(detail::to_row_major_f64_(a), n64);
   if (upper) lower = detail::transpose_(lower, n64, n64);
@@ -904,6 +929,7 @@ inline Series lu_solve(const Series& b, const Series& lu) {
   const auto nrhs = rhs.sizes()[1];
   int ni = static_cast<int>(n);
   int nrhsi = static_cast<int>(nrhs);
+  const detail::BlasThreads blas_threads(detail::blas_threads_for_(detail::Solver::Solve, std::max<std::int64_t>(n, nrhs)));
   if (complex) {
     auto a_col =
         detail::row_to_col_major_t_(a.host<std::complex<double>>().array().data, n,
@@ -921,14 +947,27 @@ inline Series lu_solve(const Series& b, const Series& lu) {
     return detail::complex_matrix_from_row_major_(
         detail::col_to_row_major_t_(b_col, n, nrhs), n, nrhs, complex_dtype);
   }
+#if PLUSS_LINALG_BLOCKED
+  // No transposition: the solve works on the row-major buffers read as their transposes.
+  const double* a_values = detail::f64_data_(a);
+  std::vector<double> factors(a_values, a_values + static_cast<std::size_t>(n) * n);
+  Series solution = pluss::series::empty({n, nrhs}, detail::cpu_f64_cfg_());
+  auto* x = reinterpret_cast<double*>(solution.raw_data());
+  std::copy_n(detail::f64_data_(rhs), static_cast<std::size_t>(n) * nrhs, x);
+  const int info = detail::solve_row_major_(ni, nrhsi, factors.data(), x);
+  if (info < 0) ::pluss::throw_error("subsp::math::linalg::lu_solve: invalid LAPACK arg");
+  if (info > 0) ::pluss::throw_error("subsp::math::linalg::lu_solve: singular matrix");
+  return solution;
+#else
   auto a_col = detail::row_to_col_major_(detail::flat_f64_(a), n, n);
   auto b_col = detail::row_to_col_major_(detail::flat_f64_(rhs), n, nrhs);
   std::vector<int> ipiv(static_cast<std::size_t>(n), 0);
-  int info = 0;
-  dgesv_(&ni, &nrhsi, a_col.data(), &ni, ipiv.data(), b_col.data(), &ni, &info);
+  const int info = detail::lu_factor_(ni, a_col.data(), ni, ipiv.data());
   if (info < 0) ::pluss::throw_error("subsp::math::linalg::lu_solve: invalid LAPACK arg");
   if (info > 0) ::pluss::throw_error("subsp::math::linalg::lu_solve: singular matrix");
+  detail::lu_solve_(ni, nrhsi, a_col.data(), ni, ipiv.data(), b_col.data(), ni);
   return detail::matrix_from_row_major_(detail::col_to_row_major_(b_col, n, nrhs), n, nrhs);
+#endif
 #else
   if (complex) {
     const auto rr = rhs.host<std::complex<double>>().array().data;
@@ -1032,6 +1071,7 @@ inline QRResult qr(const Series& a, bool reduced = true, bool want_q = true) {
   int m = static_cast<int>(a.sizes()[0]);
   int n = static_cast<int>(a.sizes()[1]);
   int k = std::min(m, n);
+  const detail::BlasThreads blas_threads(detail::blas_threads_for_(detail::Solver::Qr, std::max(m, n)));
 
   if (detail::is_complex_(a)) {
     auto col = detail::row_to_col_major_t_(
@@ -1099,28 +1139,31 @@ inline QRResult qr(const Series& a, bool reduced = true, bool want_q = true) {
             rrow, r_rows, n, a.scalar_type())};
   }
 
-  auto row = detail::to_row_major_f64_(a);
-  auto col = detail::row_to_col_major_(row, m, n);
+  const auto src = detail::cpu_f64_contiguous_(a);
+  auto col = detail::transpose_tiled_(detail::f64_data_(src), m, n);  // column-major copy, one pass
   std::vector<double> tau(static_cast<std::size_t>(k));
-  int info = 0;
-
-  int lwork = -1;
-  double wkopt = 0.0;
-  dgeqrf_(&m, &n, col.data(), &m, tau.data(), &wkopt, &lwork, &info);
-  if (info != 0) ::pluss::throw_error("subsp::math::linalg::qr: geqrf workspace query failed");
-  lwork = std::max(1, static_cast<int>(wkopt));
-  std::vector<double> work(static_cast<std::size_t>(lwork), 0.0);
-  dgeqrf_(&m, &n, col.data(), &m, tau.data(), work.data(), &lwork, &info);
+  int info = detail::qr_factor_(m, n, col.data(), m, tau.data());
   if (info != 0) ::pluss::throw_error("subsp::math::linalg::qr: geqrf failed");
   if (!want_q) {
+    // R straight into the result, in tiles so that the column-major source is read along its columns.
     const int r_rows_only = reduced ? k : m;
-    std::vector<double> r_only(static_cast<std::size_t>(r_rows_only * n), 0.0);
-    for (int r = 0; r < r_rows_only; ++r) {
-      for (int c = r; c < n; ++c) {
-        r_only[static_cast<std::size_t>(r * n + c)] = col[static_cast<std::size_t>(c * m + r)];
+    Series r_series = pluss::series::empty({static_cast<std::int64_t>(r_rows_only), static_cast<std::int64_t>(n)},
+                                           detail::cpu_f64_cfg_());
+    auto* r_out = reinterpret_cast<double*>(r_series.raw_data());
+    std::fill_n(r_out, static_cast<std::size_t>(r_rows_only) * n, 0.0);
+    constexpr int tile = 32;
+    for (int r0 = 0; r0 < r_rows_only; r0 += tile) {
+      const int r1 = std::min(r_rows_only, r0 + tile);
+      for (int c0 = r0; c0 < n; c0 += tile) {
+        const int c1 = std::min(n, c0 + tile);
+        for (int r = r0; r < r1; ++r) {
+          for (int c = std::max(c0, r); c < c1; ++c) {
+            r_out[static_cast<std::size_t>(r) * n + c] = col[static_cast<std::size_t>(c) * m + r];
+          }
+        }
       }
     }
-    return QRResult{pluss::series::undefined(), detail::matrix_from_row_major_(r_only, r_rows_only, n)};
+    return QRResult{pluss::series::undefined(), r_series};
   }
 
   int q_cols = reduced ? k : m;
@@ -1131,12 +1174,12 @@ inline QRResult qr(const Series& a, bool reduced = true, bool want_q = true) {
       else qcol[static_cast<std::size_t>(c * m + r)] = (r == c) ? 1.0 : 0.0;
     }
   }
-  lwork = -1;
-  wkopt = 0.0;
+  int lwork = -1;
+  double wkopt = 0.0;
   dorgqr_(&m, &q_cols, &k, qcol.data(), &m, tau.data(), &wkopt, &lwork, &info);
   if (info != 0) ::pluss::throw_error("subsp::math::linalg::qr: orgqr workspace query failed");
   lwork = std::max(1, static_cast<int>(wkopt));
-  work.assign(static_cast<std::size_t>(lwork), 0.0);
+  std::vector<double> work(static_cast<std::size_t>(lwork), 0.0);
   dorgqr_(&m, &q_cols, &k, qcol.data(), &m, tau.data(), work.data(), &lwork, &info);
   if (info != 0) ::pluss::throw_error("subsp::math::linalg::qr: orgqr failed");
 
@@ -1165,6 +1208,7 @@ inline SVDResult svd_lapack_(const Series& a, char job) {
   int m = static_cast<int>(a.sizes()[0]);
   int n = static_cast<int>(a.sizes()[1]);
   const int k = std::min(m, n);
+  const BlasThreads blas_threads(blas_threads_for_(Solver::Eigen, std::max(m, n)));
   const int u_cols = job == 'A' ? m : (job == 'S' ? k : 0);
   const int vt_rows = job == 'A' ? n : (job == 'S' ? k : 0);
   const int ldu = std::max(1, m);
@@ -1251,6 +1295,7 @@ inline EighResult eigh_dispatch_(const Series& a, bool upper, bool want_vectors)
   if (static_cast<std::int64_t>(n) != n64) {
     ::pluss::throw_error("subsp::math::linalg::eigh: matrix extent exceeds LAPACK integer range");
   }
+  const BlasThreads blas_threads(blas_threads_for_(Solver::Eigen, n64));
   const std::int64_t matrix_size = n64 * n64;
   const std::int64_t batch_count = a.numel() / matrix_size;
   std::vector<std::int64_t> value_shape(a.sizes().begin(), a.sizes().end() - 1);

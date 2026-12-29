@@ -4,9 +4,11 @@
 #include <pluss/pluss.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <iostream>
+#include <utility>
 #include <string>
 #include <vector>
 
@@ -91,11 +93,85 @@ void check_size(std::int64_t n, ScalarType t, double tol) {
   expect(max_diff(batch.linearalg.svd_s(false), batch.linearalg.svd_s(true)) < tol * n, tag + "batched svd_s");
 }
 
+// Sizes that take the blocked routines through every level: a 300 x 300 matrix splits the LU three times, makes three
+// Cholesky blocks and two QR panels; the shapes below are tall and wide, with columns on both sides of the panel width.
+void check_blocked() {
+  const std::int64_t n = 300;
+  const ScalarType t = ScalarType::Float64;
+  const Series g = pluss::series::randn({n, n}, t, 21);
+  const Series spd = g.matmul(g.transpose(0, 1)).add(eye_like(n, t).mul(static_cast<double>(n)));
+
+  const Series lower = spd.linearalg.cholesky();
+  const Series upper = spd.linearalg.cholesky(true);
+  expect(max_diff(lower.matmul(lower.transpose(0, 1)), spd) < 1e-9 * n * n, "n=300 lower: L * L^T = A");
+  expect(max_diff(upper.transpose(0, 1).matmul(upper), spd) < 1e-9 * n * n, "n=300 upper: U^T * U = A");
+  expect(max_diff(lower.transpose(0, 1), upper) < 1e-9 * n, "n=300 the upper factor is the transpose of the lower one");
+  expect(max_diff(lower, lower.tril()) == 0.0, "n=300 lower factor has zeros above the diagonal");
+  expect(max_diff(upper, upper.triu()) == 0.0, "n=300 upper factor has zeros below the diagonal");
+
+  const Series well = g.add(eye_like(n, t).mul(static_cast<double>(2 * n)));
+  const Series b = pluss::series::randn({n, 7}, t, 22);
+  expect(max_diff(well.matmul(well.linearalg.lu_solve(b)), b) < 1e-9 * n, "n=300 A * lu_solve(A, B) = B for 7 columns");
+  expect(max_diff(g.matmul(g.linearalg.inverse()), eye_like(n, t)) < 1e-7 * n, "n=300 A * inverse(A) = I for a general matrix");
+  // A general matrix needs row interchanges (the diagonally dominant one above needs none); the solve must undo them.
+  const Series solved = g.linearalg.lu_solve(b);
+  expect(max_diff(g.matmul(solved), b) < 1e-6 * n, "n=300 A * lu_solve(A, B) = B for a general matrix");
+  const Series b_vec = pluss::series::randn({n}, t, 24);
+  const Series x_vec = g.linearalg.lu_solve(b_vec).reshape({n, 1});
+  expect(max_diff(g.matmul(x_vec), b_vec.reshape({n, 1})) < 1e-6 * n, "n=300 lu_solve with a vector");
+
+  for (const auto& shape : {std::pair<std::int64_t, std::int64_t>{300, 100}, {100, 300}, {70, 300}, {300, 70}, {500, 300}}) {
+    const std::string tag = "qr " + std::to_string(shape.first) + "x" + std::to_string(shape.second) + ": ";
+    const Series a = pluss::series::randn({shape.first, shape.second}, t, 23);
+    const Series q = a.linearalg.qr_q();
+    const Series r = a.linearalg.qr_r();
+    expect(max_diff(q.matmul(r), a) < 1e-9 * 500, tag + "Q * R = A");
+    expect(max_diff(q.transpose(0, 1).matmul(q), eye_like(q.sizes()[1], t)) < 1e-9 * 500, tag + "Q^T * Q = I");
+    expect(max_diff(r, r.triu()) == 0.0, tag + "R is upper triangular");
+  }
+
+  bool threw = false;
+  try {
+    (void)spd.mul(-1.0).linearalg.cholesky();
+  } catch (const pluss::Error&) {
+    threw = true;
+  }
+  expect(threw, "n=300 a negative definite matrix has no Cholesky factor");
+  threw = false;
+  try {
+    (void)pluss::series::zeros({n, n}, t).linearalg.inverse();
+  } catch (const pluss::Error&) {
+    threw = true;
+  }
+  expect(threw, "n=300 the zero matrix has no inverse");
+  expect(f64(pluss::series::zeros({n, n}, t).linearalg.det()).template item<double>() == 0.0, "n=300 the determinant of the zero matrix is 0");
+}
+
+// The complex product against the real ones: (A + iB)(C + iD) = (AC - BD) + i(AD + BC).
+void check_complex_matmul() {
+  for (const auto& dims : {std::array<std::int64_t, 3>{70, 50, 90}, std::array<std::int64_t, 3>{200, 150, 170}, std::array<std::int64_t, 3>{1, 7, 1}}) {
+    const std::int64_t m = dims[0], k = dims[1], n = dims[2];
+    const std::string tag = "complex matmul " + std::to_string(m) + "x" + std::to_string(k) + "x" + std::to_string(n) + ": ";
+    const Series ar = pluss::series::randn({m, k}, ScalarType::Float64, 31), ai = pluss::series::randn({m, k}, ScalarType::Float64, 32);
+    const Series br = pluss::series::randn({k, n}, ScalarType::Float64, 33), bi = pluss::series::randn({k, n}, ScalarType::Float64, 34);
+    const Series z = pluss::series::complex(ar, ai).matmul(pluss::series::complex(br, bi));
+    expect(z.scalar_type() == ScalarType::Complex128, tag + "float64 parts give a complex128 product");
+    expect(max_diff(z.real(), ar.matmul(br).sub(ai.matmul(bi))) < 1e-10 * k, tag + "real part");
+    expect(max_diff(z.imag(), ar.matmul(bi).add(ai.matmul(br))) < 1e-10 * k, tag + "imaginary part");
+    const Series z32 = pluss::series::complex(ar.to(ScalarType::Float32), ai.to(ScalarType::Float32))
+                           .matmul(pluss::series::complex(br.to(ScalarType::Float32), bi.to(ScalarType::Float32)));
+    expect(z32.scalar_type() == ScalarType::Complex64, tag + "float32 parts give a complex64 product");
+    expect(max_diff(z32.real(), ar.matmul(br).sub(ai.matmul(bi))) < 1e-3 * k, tag + "complex64 real part");
+  }
+}
+
 }  // namespace
 
 int main() {
   try {
-    for (const std::int64_t n : {2, 5, 33, 129}) check_size(n, ScalarType::Float64, 1e-9);
+    check_blocked();
+    check_complex_matmul();
+    for (const std::int64_t n : {2, 5, 33, 129, 300}) check_size(n, ScalarType::Float64, 1e-9);
     for (const std::int64_t n : {2, 5, 33, 129}) check_size(n, ScalarType::Float32, 2e-4);
   } catch (const pluss::Error& e) {
     std::cerr << "[FAIL] unexpected error: " << e.message() << "\n";

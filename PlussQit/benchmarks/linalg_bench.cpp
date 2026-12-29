@@ -7,7 +7,7 @@
 #include <vector>
 static volatile double sink = 0;
 static double med(int reps, const std::function<void()>& f) {
-  f();
+  for (int i = 0; i < 3; ++i) f();
   std::vector<double> t;
   for (int i = 0; i < reps; ++i) {
     auto t0 = std::chrono::steady_clock::now(); f();
@@ -15,7 +15,8 @@ static double med(int reps, const std::function<void()>& f) {
   }
   std::sort(t.begin(), t.end()); return t[t.size() / 2];
 }
-static void touch(const pluss::Series& s) { sink = sink + s.sum().template item<double>(); }
+// Reads one byte of the result so the call cannot be dropped; the numpy and torch timings do not reduce their results either.
+static void touch(const pluss::Series& s) { sink = sink + *static_cast<const volatile unsigned char*>(static_cast<const void*>(s.raw_data())); }
 int main() {
   for (long long n : {128LL, 512LL, 1024LL}) {
     auto a = pluss::series::randn({n, n}, pluss::ScalarType::Float64, 1);
@@ -26,14 +27,16 @@ int main() {
       catch (const pluss::Error& e) { std::printf("{\"op\":\"%s\",\"n\":%lld,\"error\":\"%s\"}\n", op, n, e.message().c_str()); }
       std::fflush(stdout);
     };
-    int r = n <= 128 ? 20 : (n <= 512 ? 5 : 3);
+    int r = n <= 128 ? 30 : (n <= 512 ? 11 : 7);
     emit("matmul", r, [&] { touch(a.matmul(b)); });
     emit("inverse", r, [&] { touch(a.linearalg.inverse()); });
     emit("det", r, [&] { touch(a.linearalg.det()); });
     emit("cholesky", r, [&] { touch(spd.linearalg.cholesky()); });
     emit("lu_solve", r, [&] { touch(a.linearalg.lu_solve(b)); });
     emit("qr_r", r, [&] { touch(a.linearalg.qr_r()); });
-    if (n <= 512) emit("svd_s", r, [&] { touch(a.linearalg.svd_s()); });
-    if (n <= 512) emit("eigvalsh", r, [&] { touch(spd.linearalg.eigvalsh()); });
+    emit("svd_s", n >= 1024 ? 3 : r, [&] { touch(a.linearalg.svd_s()); });
+    emit("eigvalsh", n >= 1024 ? 3 : r, [&] { touch(spd.linearalg.eigvalsh()); });
+    emit("svd_u", n >= 1024 ? 3 : r, [&] { touch(a.linearalg.svd_u(false)); });
+    emit("eigh", n >= 1024 ? 3 : r, [&] { touch(spd.linearalg.eigh().vectors); });
   }
 }
