@@ -80,6 +80,37 @@ jobs:
           ls "$pack/lib"
           tar -czf "$pack.tar.gz" "$pack"
 
+      - name: Check that a program links the pack's OpenBLAS and gets the right product
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          pack="plussii-${PACK}-${{ matrix.name }}"
+          test -f "$pack/include/cblas.h" && test -f "$pack/lib/libopenblas.a"
+          cat > blas_check.cpp <<'EOF2'
+          #include <cblas.h>
+          #include <chrono>
+          #include <cstdio>
+          #include <vector>
+          int main() {
+            const float a[4] = {1, 2, 3, 4}, b[4] = {5, 6, 7, 8};
+            float c[4] = {0, 0, 0, 0};
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, 2, 2, 2, 1.f, a, 2, b, 2, 0.f, c, 2);
+            if (c[0] != 19 || c[1] != 22 || c[2] != 43 || c[3] != 50) { std::puts("wrong product"); return 1; }
+            const int n = 1024;
+            std::vector<float> x(n * n, 1.f), y(n * n, 1.f), z(n * n, 0.f);
+            const auto start = std::chrono::steady_clock::now();
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, n, n, n, 1.f, x.data(), n, y.data(), n, 0.f, z.data(), n);
+            const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            if (z[0] != 1024.f || z[n * n - 1] != 1024.f) { std::puts("wrong large product"); return 1; }
+            std::printf("openblas: 1024 x 1024 float product in %.1f ms\n", ms);
+            return 0;
+          }
+          EOF2
+          sed -i 's/^          //' blas_check.cpp
+          g++ -O2 blas_check.cpp -I"$pack/include" "$pack/lib/libopenblas.a" -lpthread -o blas_check
+          ./blas_check
+          ls "$pack/licenses" | grep -i openblas
+
       - uses: actions/upload-artifact@v4
         with:
           name: pack-${{ matrix.name }}
