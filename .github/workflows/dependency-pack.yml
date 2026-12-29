@@ -312,7 +312,7 @@ jobs:
           sed -i 's/^          //' blas_check.cpp
           set +e
           {
-            clang++ -O2 -std=c++17 blas_check.cpp -I"$pack/include/openblas" "$pack/lib/openblas.lib" -o blas_check.exe
+            clang++ -O2 -std=c++17 -fms-runtime-lib=dll blas_check.cpp -I"$pack/include/openblas" "$pack/lib/openblas.lib" -Wl,/NODEFAULTLIB:libcmt -o blas_check.exe
             echo "compile status: $?"
             ./blas_check.exe
             echo "program exit status: $?"
