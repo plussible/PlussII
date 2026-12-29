@@ -134,7 +134,7 @@ else:
     flags = subprocess.run([pkg, "--cflags", "--libs", "geo"], capture_output=True, text=True, env=env)
     check("pkg-config reads the file pluss install wrote", flags.returncode == 0 and "geo" in flags.stdout, flags)
     exe = str(user / ("viapc.exe" if sys.platform.startswith("win") else "viapc"))
-    built = subprocess.run([compiler, "-std=c++20", str(user / "main.cpp"), *shlex.split(flags.stdout, posix=not sys.platform.startswith("win")), "-o", exe], capture_output=True, text=True)
+    built = subprocess.run([compiler, "-std=c++20", str(user / "main.cpp"), *shlex.split(flags.stdout), "-o", exe], capture_output=True, text=True)
     ran = subprocess.run([exe], capture_output=True, text=True) if built.returncode == 0 else built
     check("a program compiled with what pkg-config says runs", built.returncode == 0 and ran.stdout.split() == ["36", "1"], ran)
 cmake = shutil.which("cmake")
