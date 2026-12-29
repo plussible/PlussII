@@ -60,6 +60,7 @@ How to read them:
 | [Stats hypothesis tests against R](PlussMa/STATS_TESTS_PARITY.md) | The t, variance, rank, Kolmogorov-Smirnov, ANOVA, chi-square, binomial, Fisher, symmetry, normality and kappa tests against R, with the Jarque-Bera p-value against a simulated null |
 | [Stats regression against R](PlussMa/STATS_REGRESSION_PARITY.md) | `ols_fit`, `ols_report`, `glm_fit` and `glm_report` against `lm` and `glm`: coefficients, errors, robust covariances, fit statistics and influence diagnostics |
 | [Stats time series against R](PlussMa/STATS_TIMESERIES_PARITY.md) | Autocorrelation, Ljung-Box, ARCH, ADF, KPSS, decomposition, ARIMA and seasonal ARIMA fits and forecasts against R |
+| [Stats maximum-likelihood fits against R](PlussMa/STATS_ESTIMATION_PARITY.md) | `Distribution::MLE` for eleven families against `MASS::fitdistr` and closed forms: estimates, log-likelihood, standard errors |
 
 ## PlussAI: machine learning
 
