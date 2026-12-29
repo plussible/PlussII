@@ -262,7 +262,7 @@ sources = [
   "PlussQit/src/CodeM/native/cuda/*.cpp",
   "${gen}/CodeM/ops/ops_generated.cpp",
 ]
-exclude = ["PlussQit/src/CodeM/native/cpu/BinaryOps.cpp", "PlussQit/src/CodeM/native/cpu/Compare.cpp", "PlussQit/src/CodeM/native/cpu/HwyKernels.cpp"]
+exclude = ["PlussQit/src/CodeM/native/cpu/BinaryOps.cpp", "PlussQit/src/CodeM/native/cpu/Compare.cpp"]
 public-include = ["${gen}", "PlussQit/include", "PlussQit/src", "PlussTils/include"]
 define = ["PLUSS_CODEM_GEN_AVAILABLE"]
 flags = ["-fno-omit-frame-pointer"]

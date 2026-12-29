@@ -18,13 +18,15 @@ on:
       - .github/actions/rocky8/**
 
 env:
-  PACK: deps-7
+  PACK: deps-8
+  # deps-8 adds Highway (headers and a small static library: the run-time choice of vector instructions and the vector maths that
+  # the Series kernels use on Linux and Windows) to deps-7. The macOS archives are still deps-4's.
   # deps-6 adds OpenBLAS, built from source with its LAPACK (no Fortran) and the kernels of every CPU generation in one
   # library, on Linux (gcc-toolset-11, as deps-4) and Windows. The macOS archives are deps-4's, unchanged. (deps-5 had
   # OpenBLAS from vcpkg, without LAPACK and built with gcc 13; it is not used.)
   # deps-3 differs from deps-2 on Linux only (it adds FreeType, curl and SQLite); the macOS and Windows archives are
   # deps-2's, which are deps-1's, unchanged. Empty UNCHANGED_FROM to build every system anew.
-  UNCHANGED_FROM: deps-6
+  UNCHANGED_FROM: deps-7
   # The Linux and Windows archives start from deps-4's, to which OpenBLAS is added.
   BASE_FROM: deps-4
 
@@ -186,6 +188,50 @@ jobs:
           cp ob_install/lib/libopenblas.a "$pack/lib/"
           cp OpenBLAS-0.3.34/LICENSE "$pack/licenses/openblas.txt"
 
+      - name: Fetch and build Highway
+        run: |
+          curl -fsSL https://github.com/google/highway/archive/refs/tags/1.3.0.tar.gz -o highway.tar.gz
+          echo "07b3c1ba2c1096878a85a31a5b9b3757427af963b1141ca904db2f9f4afe0bc2  highway.tar.gz" | sha256sum -c -
+          tar -xzf highway.tar.gz
+          cmake -S highway-1.3.0 -B hw -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DHWY_ENABLE_CONTRIB=OFF \
+            -DHWY_ENABLE_EXAMPLES=OFF -DHWY_ENABLE_TESTS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+          cmake --build hw --parallel "$(nproc)"
+          pack="plussii-${PACK}-${{ matrix.name }}"
+          mkdir -p "$pack/include" "$pack/licenses"
+          (cd highway-1.3.0 && tar -cf - $(find hwy -name '*.h' ! -name '*_test*')) | tar -xf - -C "$pack/include"
+          cp hw/libhwy.a "$pack/lib/"
+          cp highway-1.3.0/LICENSE "$pack/licenses/highway.txt"
+          cp highway-1.3.0/LICENSE-BSD3 "$pack/licenses/highway-bsd3.txt"
+          test -f "$pack/include/hwy/highway.h" && test -f "$pack/include/hwy/contrib/math/math-inl.h"
+
+      - name: Check that a program links Highway and runs its vector maths
+        run: |
+          pack="plussii-${PACK}-${{ matrix.name }}"
+          cat > hwy_check.cpp <<'EOF2'
+          #include <cmath>
+          #include <cstdio>
+          #include "hwy/highway.h"
+          #include "hwy/contrib/math/math-inl.h"
+          namespace hn = hwy::HWY_NAMESPACE;
+          int main() {
+            const hn::ScalableTag<double> d;
+            const size_t lanes = hn::Lanes(d);
+            double in[64], out[64];
+            for (size_t i = 0; i < lanes; ++i) in[i] = 0.25 * double(i) - 3.0;
+            hn::StoreU(hn::Exp(d, hn::LoadU(d, in)), d, out);
+            for (size_t i = 0; i < lanes; ++i) {
+              const double want = std::exp(in[i]);
+              if (std::fabs(out[i] - want) > 1e-14 * want) { std::puts("wrong vector exp"); return 1; }
+            }
+            std::printf("highway: built for %s, the processor runs %s, %zu doubles per vector\n",
+                        hwy::TargetName(HWY_TARGET), hwy::TargetName(hwy::SupportedTargets()), lanes);
+            return 0;
+          }
+          EOF2
+          sed -i 's/^          //' hwy_check.cpp
+          g++ -O2 -std=c++17 -I"$pack/include" hwy_check.cpp "$pack/lib/libhwy.a" -o hwy_check
+          ./hwy_check
+
       - name: Check the routines, and that a program links the library and gets the right results
         run: |
           pack="plussii-${PACK}-${{ matrix.name }}"
@@ -275,6 +321,52 @@ jobs:
           cp ob_install/lib/*.lib "$pack/lib/"
           cp OpenBLAS-0.3.34/LICENSE "$pack/licenses/openblas.txt"
           ls "$pack/lib" | grep -i blas
+
+      - name: Fetch and build Highway
+        shell: cmd
+        run: |
+          curl -sL https://github.com/google/highway/archive/refs/tags/1.3.0.tar.gz -o highway.tar.gz
+          tar -xzf highway.tar.gz
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
+          cmake -S highway-1.3.0 -B hw -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DBUILD_SHARED_LIBS=OFF -DHWY_ENABLE_CONTRIB=OFF -DHWY_ENABLE_EXAMPLES=OFF -DHWY_ENABLE_TESTS=OFF
+          if errorlevel 1 exit /b 1
+          cmake --build hw --parallel
+          if errorlevel 1 exit /b 1
+
+      - name: Add Highway to the pack and check that a program links it and runs its vector maths
+        run: |
+          echo "07b3c1ba2c1096878a85a31a5b9b3757427af963b1141ca904db2f9f4afe0bc2  highway.tar.gz" | sha256sum -c -
+          pack="plussii-${PACK}-Windows-AMD64"
+          mkdir -p "$pack/include" "$pack/licenses"
+          (cd highway-1.3.0 && tar -cf - $(find hwy -name '*.h' ! -name '*_test*')) | tar -xf - -C "$pack/include"
+          cp hw/hwy.lib "$pack/lib/"
+          cp highway-1.3.0/LICENSE "$pack/licenses/highway.txt"
+          cp highway-1.3.0/LICENSE-BSD3 "$pack/licenses/highway-bsd3.txt"
+          test -f "$pack/include/hwy/highway.h" && test -f "$pack/include/hwy/contrib/math/math-inl.h"
+          cat > hwy_check.cpp <<'EOF2'
+          #include <cmath>
+          #include <cstdio>
+          #include "hwy/highway.h"
+          #include "hwy/contrib/math/math-inl.h"
+          namespace hn = hwy::HWY_NAMESPACE;
+          int main() {
+            const hn::ScalableTag<double> d;
+            const size_t lanes = hn::Lanes(d);
+            double in[64], out[64];
+            for (size_t i = 0; i < lanes; ++i) in[i] = 0.25 * double(i) - 3.0;
+            hn::StoreU(hn::Exp(d, hn::LoadU(d, in)), d, out);
+            for (size_t i = 0; i < lanes; ++i) {
+              const double want = std::exp(in[i]);
+              if (std::fabs(out[i] - want) > 1e-14 * want) { std::puts("wrong vector exp"); return 1; }
+            }
+            std::printf("highway: built for %s, the processor runs %s, %zu doubles per vector\n",
+                        hwy::TargetName(HWY_TARGET), hwy::TargetName(hwy::SupportedTargets()), lanes);
+            return 0;
+          }
+          EOF2
+          sed -i 's/^          //' hwy_check.cpp
+          clang++ -O2 -std=c++17 -fms-runtime-lib=dll hwy_check.cpp -I"$pack/include" "$pack/lib/hwy.lib" -Wl,/NODEFAULTLIB:libcmt -o hwy_check.exe
+          ./hwy_check.exe
 
       - name: Check the LAPACK routines are in the library
         run: |

@@ -57,8 +57,8 @@ jobs:
         run: |
           H=highway-1.3.0
           SRC="PlussQit/src/CodeM/native/cpu/HwyKernels.cpp $H/hwy/abort.cc $H/hwy/per_target.cc $H/hwy/print.cc $H/hwy/targets.cc $H/hwy/timer.cc $H/hwy/aligned_allocator.cc"
-          clang++ -O3 -std=c++17 -I $H -I PlussQit/benchmarks -I PlussQit/src PlussQit/benchmarks/hwy_probe.cpp $SRC -o hwy_probe
-          clang++ -O3 -std=c++17 -I $H -I PlussQit/benchmarks -I PlussQit/src PlussQit/benchmarks/hwy_accuracy.cpp $SRC -o hwy_accuracy
+          clang++ -O3 -std=c++17 -DPLUSS_HAS_HWY=1 -I $H -I PlussQit/benchmarks -I PlussQit/src PlussQit/benchmarks/hwy_probe.cpp $SRC -o hwy_probe
+          clang++ -O3 -std=c++17 -DPLUSS_HAS_HWY=1 -I $H -I PlussQit/benchmarks -I PlussQit/src PlussQit/benchmarks/hwy_accuracy.cpp $SRC -o hwy_accuracy
 
       - name: Accuracy of the vector maths
         shell: bash

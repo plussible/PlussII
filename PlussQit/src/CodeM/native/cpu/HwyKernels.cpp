@@ -1,3 +1,7 @@
+// Compiled only where PLUSS_HAS_HWY is 1 (Linux and Windows, where the dependency pack carries Highway); on macOS the system library
+// does this work and this file is empty.
+#if defined(PLUSS_HAS_HWY) && PLUSS_HAS_HWY
+
 #include "CodeM/native/cpu/HwyKernels.h"
 
 #include <cmath>
@@ -162,3 +166,5 @@ PLUSS_PUBLIC_F32(sinh, Sinh)
 
 }  // namespace pluss::codem::native::cpu::hwy_kernels
 #endif  // HWY_ONCE
+
+#endif  // PLUSS_HAS_HWY

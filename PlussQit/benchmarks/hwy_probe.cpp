@@ -3,7 +3,7 @@
 // exp/sin) gain over the plain loops that Series uses on Linux and Windows, on the machine it runs on.
 //
 // Build (one command; Highway's sources and the shipped kernels are compiled in):
-//   clang++ -O3 -std=c++17 -I <highway> -I PlussQit/benchmarks -I PlussQit/src PlussQit/benchmarks/hwy_probe.cpp PlussQit/src/CodeM/native/cpu/HwyKernels.cpp <highway>/hwy/{abort,per_target,print,targets,timer,aligned_allocator}.cc -o hwy_probe
+//   clang++ -O3 -std=c++17 -DPLUSS_HAS_HWY=1 -I <highway> -I PlussQit/benchmarks -I PlussQit/src PlussQit/benchmarks/hwy_probe.cpp PlussQit/src/CodeM/native/cpu/HwyKernels.cpp <highway>/hwy/{abort,per_target,print,targets,timer,aligned_allocator}.cc -o hwy_probe
 // Usage: hwy_probe [--quick]
 // Output: one JSON object per line, {"lib":"plain"|"hwy"|"hwy_mt"|"plain_mt","op":...,"dtype":...,"n":...,"ms":...}, plus
 // {"info":...} lines with the target the run-time choice picked and the largest relative error of the vector exp and sin.

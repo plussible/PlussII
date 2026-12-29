@@ -2,7 +2,7 @@
 // raw binary files, so hwy_accuracy.py can measure the error in ULPs (units in the last place) against a high-precision
 // reference. It decides which Series kernels may use Highway: accuracy comes first.
 //
-// Build:  clang++ -O3 -std=c++17 -I <highway> -I PlussQit/benchmarks PlussQit/benchmarks/hwy_accuracy.cpp
+// Build:  clang++ -O3 -std=c++17 -DPLUSS_HAS_HWY=1 -I <highway> -I PlussQit/benchmarks PlussQit/benchmarks/hwy_accuracy.cpp
 //           <highway>/hwy/{abort,per_target,print,targets,timer,aligned_allocator}.cc -o hwy_accuracy
 // Usage:  hwy_accuracy <output folder>
 // Files:  <fn>_<dtype>_<region>.{x,h,l,s}.bin  (inputs, raw Highway, libm, shipped kernel)  and  index.txt  ("<fn> <dtype> <region> <count>")
