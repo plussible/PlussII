@@ -1749,15 +1749,13 @@ deps = ["pluss"]
 
 [programs.plussai_ice_executables]
 default = false
-each = ["PlussAI/examples/Ice/*.cpp"]
-exclude = ["PlussAI/examples/Ice/ice_full_capability_demo.cpp"]
+each = ["PlussAI/examples/Ice/ice_autoregressive_forecaster_demo.cpp"]
 name = "plussai_{file}"
 deps = ["PlussMic"]
 
 [programs.plussai_ice_executables_2]
 default = false
-each = ["PlussAI/examples/Ice/*.cpp"]
-exclude = ["PlussAI/examples/Ice/ice_autoregressive_forecaster_demo.cpp"]
+each = ["PlussAI/examples/Ice/ice_full_capability_demo.cpp"]
 name = "plussai_{file}"
 deps = ["PlussMic"]
 define = ["PLUSSAI_SOURCE_DIR=\"${project}/PlussAI\""]
