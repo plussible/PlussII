@@ -588,6 +588,47 @@ Catalog Catalog::exp() const try {
   pluss::mic::rethrow_as(e, "Catalog");
 }
 
+// The element-wise maths of a Shelf, on every number stream; the other kinds of stream are kept as they are.
+#define PLUSS_CATALOG_MATH(method)                                                         \
+  Catalog Catalog::method() const try {                                                    \
+    return transform([](const Stream& stream) {                                            \
+      return stream.kind() == StreamKind::Series ? stream.method() : stream;               \
+    });                                                                                    \
+  } catch (const pluss::Error& e) {                                                        \
+    pluss::mic::rethrow_as(e, "Catalog");                                                  \
+  }
+PLUSS_CATALOG_MATH(sqrt)
+PLUSS_CATALOG_MATH(sin)
+PLUSS_CATALOG_MATH(cos)
+PLUSS_CATALOG_MATH(tan)
+PLUSS_CATALOG_MATH(asin)
+PLUSS_CATALOG_MATH(acos)
+PLUSS_CATALOG_MATH(atan)
+PLUSS_CATALOG_MATH(sinh)
+PLUSS_CATALOG_MATH(cosh)
+PLUSS_CATALOG_MATH(tanh)
+PLUSS_CATALOG_MATH(floor)
+PLUSS_CATALOG_MATH(ceil)
+PLUSS_CATALOG_MATH(trunc)
+PLUSS_CATALOG_MATH(sign)
+PLUSS_CATALOG_MATH(log10)
+PLUSS_CATALOG_MATH(log2)
+PLUSS_CATALOG_MATH(log1p)
+PLUSS_CATALOG_MATH(expm1)
+PLUSS_CATALOG_MATH(asinh)
+PLUSS_CATALOG_MATH(acosh)
+PLUSS_CATALOG_MATH(atanh)
+PLUSS_CATALOG_MATH(reciprocal)
+PLUSS_CATALOG_MATH(erf)
+PLUSS_CATALOG_MATH(erfc)
+PLUSS_CATALOG_MATH(lgamma)
+PLUSS_CATALOG_MATH(sigmoid)
+PLUSS_CATALOG_MATH(cbrt)
+PLUSS_CATALOG_MATH(exp2)
+PLUSS_CATALOG_MATH(logit)
+PLUSS_CATALOG_MATH(frac)
+#undef PLUSS_CATALOG_MATH
+
 namespace {
 template <class Fn>
 auto numeric_stream_operation(Fn fn) {

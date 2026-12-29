@@ -12,7 +12,8 @@ def op(name, params, cat, slot, reads=True, doc='', only=None):
 for n in 'add radd sub rsub mul rmul div rdiv truediv rtruediv floordiv rfloordiv mod rmod pow rpow'.split():
     op(n, 'double other', f'c.{n}(other)', f's.{n}(other, kk)')
 op('round', 'std::int64_t decimals = 0', 'c.round(decimals)', 's.round(decimals, kk)')
-for n in 'abs log exp'.split():
+for n in ('abs log exp sqrt sin cos tan asin acos atan sinh cosh tanh floor ceil trunc sign log10 log2 log1p expm1 asinh acosh '
+          'atanh reciprocal erf erfc lgamma sigmoid cbrt exp2 logit frac').split():
     op(n, '', f'c.{n}()', f's.{n}(kk)')
 op('clip', 'double min_value, double max_value', 'c.clip(min_value, max_value)', 's.clip(min_value, max_value, kk)')
 for n in 'cumsum cumprod cummin cummax'.split():

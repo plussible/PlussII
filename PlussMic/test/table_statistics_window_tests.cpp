@@ -1775,6 +1775,75 @@ void test_shelf_elementwise_maths() {
   near(integers.pow(2.0).as_series().host<double>()[1], 81.0, 1e-12, "Shelf::pow(2.0) of a whole-number column should be the square");
 }
 
+// The element-wise maths and mad on DataFrame and Catalog: every number feature gives what its Shelf gives, a feature that is not a
+// number is kept, and mad reduces along either axis.
+void test_frame_and_catalog_maths() {
+  const auto x = pluss::make_series(std::vector<double>{0.25, 0.5, 0.75, 0.125});
+  const auto y = pluss::make_series(std::vector<double>{0.5, 0.25, 0.9, 0.3});
+  const auto frame = DataFrame({{"x", Shelf(x)}, {"y", Shelf(y)}, {"t", Shelf(pluss::make_note({"a", "b", "c", "d"}))}});
+  const auto catalog = frame.kindelize();
+  const auto same = [&](const char* name, const DataFrame& got, const pluss::kindle::Catalog& got_catalog) {
+    expect(got.features().size() == 3, std::string("DataFrame::") + name + " keeps every feature");
+    expect(got.features("t").kind() == pluss::table::ShelfKind::Note, std::string("DataFrame::") + name + " keeps the text feature");
+    expect(got_catalog.keys().size() == 3, std::string("Catalog::") + name + " keeps every stream");
+    for (const auto* feature : {"x", "y"}) {
+      const auto a = got.features(feature).as_series().host<double>();
+      const auto b = got_catalog.keys(feature).as_series().host<double>();
+      const auto c = frame.features(feature);
+      expect(a.size() == b.size() && a.size() == static_cast<std::size_t>(c.size()), std::string(name) + " keeps the length");
+      for (std::size_t i = 0; i < a.size(); ++i)
+        expect((std::isnan(a[i]) && std::isnan(b[i])) || a[i] == b[i], std::string("Catalog::") + name + " matches DataFrame");
+    }
+  };
+  same("sqrt", frame.sqrt(), catalog.sqrt());
+  same("sin", frame.sin(), catalog.sin());
+  same("cos", frame.cos(), catalog.cos());
+  same("tan", frame.tan(), catalog.tan());
+  same("asin", frame.asin(), catalog.asin());
+  same("acos", frame.acos(), catalog.acos());
+  same("atan", frame.atan(), catalog.atan());
+  same("sinh", frame.sinh(), catalog.sinh());
+  same("cosh", frame.cosh(), catalog.cosh());
+  same("tanh", frame.tanh(), catalog.tanh());
+  same("floor", frame.floor(), catalog.floor());
+  same("ceil", frame.ceil(), catalog.ceil());
+  same("trunc", frame.trunc(), catalog.trunc());
+  same("sign", frame.sign(), catalog.sign());
+  same("log10", frame.log10(), catalog.log10());
+  same("log2", frame.log2(), catalog.log2());
+  same("log1p", frame.log1p(), catalog.log1p());
+  same("expm1", frame.expm1(), catalog.expm1());
+  same("asinh", frame.asinh(), catalog.asinh());
+  same("acosh", frame.acosh(), catalog.acosh());
+  same("atanh", frame.atanh(), catalog.atanh());
+  same("reciprocal", frame.reciprocal(), catalog.reciprocal());
+  same("erf", frame.erf(), catalog.erf());
+  same("erfc", frame.erfc(), catalog.erfc());
+  same("lgamma", frame.lgamma(), catalog.lgamma());
+  same("sigmoid", frame.sigmoid(), catalog.sigmoid());
+  same("cbrt", frame.cbrt(), catalog.cbrt());
+  same("exp2", frame.exp2(), catalog.exp2());
+  same("logit", frame.logit(), catalog.logit());
+  same("frac", frame.frac(), catalog.frac());
+  // Values: the same as the Shelf of each feature.
+  const auto root = frame.sqrt();
+  near(root.features("x").as_series().host<double>()[0], 0.5, 1e-12, "DataFrame::sqrt of 0.25");
+  near(root.features("y").as_series().host<double>()[2], std::sqrt(0.9), 1e-12, "DataFrame::sqrt of every number feature");
+  near(catalog.cbrt().keys("y").as_series().host<double>()[1], std::cbrt(0.25), 1e-12, "Catalog::cbrt of a number stream");
+  // mad along both axes, with a missing cell that is skipped.
+  const auto data = DataFrame({{"a", Shelf(pluss::make_series(std::vector<double>{1.0, 2.0, 3.0, 4.0, 100.0}))},
+                               {"b", Shelf(pluss::make_series(std::vector<double>{10.0, 20.0, 30.0, 40.0, 50.0}),
+                                           pluss::make_series(std::vector<bool>{true, true, true, true, false}))}});
+  const auto per_feature = data.mad(Axis::Case).as_series().host<double>();
+  near(per_feature[0], 1.0, 1e-12, "DataFrame::mad of a feature with one extreme value");
+  near(per_feature[1], 10.0, 1e-12, "DataFrame::mad skips a missing cell");
+  const auto per_case = data.mad(Axis::Feature).as_series().host<double>();
+  near(per_case[0], 4.5, 1e-12, "DataFrame::mad along the cases is the median of the distances from the median");
+  const auto stream = data.kindelize().mad();
+  near(stream.as_series().host<double>()[0], 1.0, 1e-12, "Catalog::mad matches DataFrame::mad");
+  near(stream.as_series().host<double>()[1], 10.0, 1e-12, "Catalog::mad skips a missing cell");
+}
+
 void test_grouped_sum_is_compensated() {
   const std::int64_t rows = 4000000;
   std::vector<std::string> keys(static_cast<std::size_t>(rows), "a");
@@ -1802,6 +1871,7 @@ int main(int argc, char** argv) {
       {"axis_dtype_and_host_exports", test_axis_dtype_and_host_exports},
       {"grouped_sum_is_compensated", test_grouped_sum_is_compensated},
       {"shelf_elementwise_maths", test_shelf_elementwise_maths},
+      {"frame_and_catalog_maths", test_frame_and_catalog_maths},
       {"mps_parity", test_mps_parity},
   };
 

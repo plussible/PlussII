@@ -1155,6 +1155,7 @@ enum class NumericAxisOp_ : std::uint8_t {
   Max,
   Mean,
   Median,
+  Mad,
   Std,
   Var,
   Prod,
@@ -1277,6 +1278,7 @@ std::optional<FeatureReduction_> reduce_feature_in_place_(const Shelf& col, Nume
         out.value = out.count == 0 ? (want_min ? std::numeric_limits<double>::infinity() : -std::numeric_limits<double>::infinity()) : best;
         return out;
       }
+      case NumericAxisOp_::Mad: return std::nullopt;
       case NumericAxisOp_::Median: {
         std::vector<double> kept;
         kept.reserve(static_cast<std::size_t>(n));
@@ -1351,7 +1353,7 @@ std::optional<Shelf> reduce_numeric_by_feature_(
       count_cells.push_back(counted);
       continue;
     }
-    if (op == NumericAxisOp_::Median) {
+    if (op == NumericAxisOp_::Median || op == NumericAxisOp_::Mad) {
       return std::nullopt;
     }
     const auto values = col.as_series().reshape({src.nrows_}).to(compute_type);
@@ -1378,7 +1380,8 @@ std::optional<Shelf> reduce_numeric_by_feature_(
         }
         break;
       }
-      case NumericAxisOp_::Median: PLUSS_FAIL(std::string(where) + ": the median is reduced through the packed matrix");
+      case NumericAxisOp_::Median:
+      case NumericAxisOp_::Mad: PLUSS_FAIL(std::string(where) + ": the median and the mad are reduced through the packed matrix");
     }
     value_cells.push_back(to_one(value));
     count_cells.push_back(to_one(count));
@@ -1451,26 +1454,27 @@ Shelf reduce_numeric_(
                / counts.to(pluss::codem::ScalarType::Float64);
       break;
     case NumericAxisOp_::Median:
-      {
-        const auto sorted = pluss::series::where(invalid, std::numeric_limits<double>::infinity(), matrix.values)
-                                .sort_pair(axis)
-                                .first;
-        const auto lower = (counts - 1.0)
-                               .floor_divide(2.0)
-                               .to(pluss::codem::ScalarType::Int64);
-        const auto upper = counts.floor_divide(2.0)
-                               .to(pluss::codem::ScalarType::Int64);
-        const auto lower_index = axis == 0
-                                     ? lower.reshape({1, output_size})
-                                     : lower.reshape({output_size, 1});
-        const auto upper_index = axis == 0
-                                     ? upper.reshape({1, output_size})
-                                     : upper.reshape({output_size, 1});
+    case NumericAxisOp_::Mad: {
+      // The median of the valid cells along the axis; the invalid cells sort last and are never picked.
+      const auto lower = (counts - 1.0).floor_divide(2.0).to(pluss::codem::ScalarType::Int64);
+      const auto upper = counts.floor_divide(2.0).to(pluss::codem::ScalarType::Int64);
+      const auto lower_index = axis == 0 ? lower.reshape({1, output_size}) : lower.reshape({output_size, 1});
+      const auto upper_index = axis == 0 ? upper.reshape({1, output_size}) : upper.reshape({output_size, 1});
+      const auto median_of = [&](const pluss::Series& cells) {
+        const auto sorted =
+            pluss::series::where(invalid, std::numeric_limits<double>::infinity(), cells).sort_pair(axis).first;
         const auto lower_values = sorted.gather(axis, lower_index).squeeze(axis);
         const auto upper_values = sorted.gather(axis, upper_index).squeeze(axis);
-        values = (lower_values + upper_values) * 0.5;
+        return (lower_values + upper_values) * 0.5;
+      };
+      values = median_of(matrix.values);
+      if (op == NumericAxisOp_::Mad) {
+        // The median of the distances from the median.
+        const auto centre = axis == 0 ? values.reshape({1, output_size}) : values.reshape({output_size, 1});
+        values = median_of((matrix.values - centre).abs());
       }
       break;
+    }
     case NumericAxisOp_::Std:
     case NumericAxisOp_::Var: {
       const auto count_values = counts.to(pluss::codem::ScalarType::Float64);
@@ -1656,6 +1660,11 @@ Shelf DataFrame::median(Axis axis, bool skipnull) const {
   const auto normalized_axis = normalize_reduce_axis_(axis, "DataFrame::median");
   return reduce_numeric_(
       impl_ref_(), normalized_axis, skipnull, NumericAxisOp_::Median, "DataFrame::median");
+}
+
+Shelf DataFrame::mad(Axis axis, bool skipnull) const {
+  const auto normalized_axis = normalize_reduce_axis_(axis, "DataFrame::mad");
+  return reduce_numeric_(impl_ref_(), normalized_axis, skipnull, NumericAxisOp_::Mad, "DataFrame::mad");
 }
 
 Shelf DataFrame::min(Axis axis, bool skipnull) const {

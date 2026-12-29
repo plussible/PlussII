@@ -274,6 +274,45 @@ DataFrame DataFrame::exp() const {
   });
 }
 
+// The element-wise maths of a Shelf, applied to every numeric feature; the other features are kept as they are.
+#define PLUSS_DATAFRAME_MATH(method)                                                       \
+  DataFrame DataFrame::method() const {                                                    \
+    return delegate_numeric_shelves_(impl_ref_(), [](const Shelf& source) {                \
+      return source.method();                                                              \
+    });                                                                                    \
+  }
+PLUSS_DATAFRAME_MATH(sqrt)
+PLUSS_DATAFRAME_MATH(sin)
+PLUSS_DATAFRAME_MATH(cos)
+PLUSS_DATAFRAME_MATH(tan)
+PLUSS_DATAFRAME_MATH(asin)
+PLUSS_DATAFRAME_MATH(acos)
+PLUSS_DATAFRAME_MATH(atan)
+PLUSS_DATAFRAME_MATH(sinh)
+PLUSS_DATAFRAME_MATH(cosh)
+PLUSS_DATAFRAME_MATH(tanh)
+PLUSS_DATAFRAME_MATH(floor)
+PLUSS_DATAFRAME_MATH(ceil)
+PLUSS_DATAFRAME_MATH(trunc)
+PLUSS_DATAFRAME_MATH(sign)
+PLUSS_DATAFRAME_MATH(log10)
+PLUSS_DATAFRAME_MATH(log2)
+PLUSS_DATAFRAME_MATH(log1p)
+PLUSS_DATAFRAME_MATH(expm1)
+PLUSS_DATAFRAME_MATH(asinh)
+PLUSS_DATAFRAME_MATH(acosh)
+PLUSS_DATAFRAME_MATH(atanh)
+PLUSS_DATAFRAME_MATH(reciprocal)
+PLUSS_DATAFRAME_MATH(erf)
+PLUSS_DATAFRAME_MATH(erfc)
+PLUSS_DATAFRAME_MATH(lgamma)
+PLUSS_DATAFRAME_MATH(sigmoid)
+PLUSS_DATAFRAME_MATH(cbrt)
+PLUSS_DATAFRAME_MATH(exp2)
+PLUSS_DATAFRAME_MATH(logit)
+PLUSS_DATAFRAME_MATH(frac)
+#undef PLUSS_DATAFRAME_MATH
+
 DataFrameView DataFrame::covar(const StatisticOptions& options, bool render) const {
   PLUSS_CHECK(options.ddof >= 0, "DataFrame::covar: ddof must be >= 0");
   PLUSS_CHECK(options.min_count >= 0, "DataFrame::covar: min_count must be >= 0");

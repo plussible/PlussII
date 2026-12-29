@@ -326,7 +326,487 @@ Registry Registry::exp() const { return exp_19(*this, std::nullopt); }
 Registry Registry::exp(const Policy::Kinds& kinds) const { return exp_19(*this, kinds); }
 
 namespace {
-Registry clip_20(const Registry& self, double min_value, double max_value, const std::optional<Policy::Kinds>& kinds) {
+Registry sqrt_20(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::sqrt",
+       [=](const Catalog& c) { return c.sqrt(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.sqrt(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::sqrt() const { return sqrt_20(*this, std::nullopt); }
+Registry Registry::sqrt(const Policy::Kinds& kinds) const { return sqrt_20(*this, kinds); }
+
+namespace {
+Registry sin_21(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::sin",
+       [=](const Catalog& c) { return c.sin(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.sin(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::sin() const { return sin_21(*this, std::nullopt); }
+Registry Registry::sin(const Policy::Kinds& kinds) const { return sin_21(*this, kinds); }
+
+namespace {
+Registry cos_22(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::cos",
+       [=](const Catalog& c) { return c.cos(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.cos(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::cos() const { return cos_22(*this, std::nullopt); }
+Registry Registry::cos(const Policy::Kinds& kinds) const { return cos_22(*this, kinds); }
+
+namespace {
+Registry tan_23(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::tan",
+       [=](const Catalog& c) { return c.tan(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.tan(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::tan() const { return tan_23(*this, std::nullopt); }
+Registry Registry::tan(const Policy::Kinds& kinds) const { return tan_23(*this, kinds); }
+
+namespace {
+Registry asin_24(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::asin",
+       [=](const Catalog& c) { return c.asin(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.asin(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::asin() const { return asin_24(*this, std::nullopt); }
+Registry Registry::asin(const Policy::Kinds& kinds) const { return asin_24(*this, kinds); }
+
+namespace {
+Registry acos_25(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::acos",
+       [=](const Catalog& c) { return c.acos(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.acos(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::acos() const { return acos_25(*this, std::nullopt); }
+Registry Registry::acos(const Policy::Kinds& kinds) const { return acos_25(*this, kinds); }
+
+namespace {
+Registry atan_26(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::atan",
+       [=](const Catalog& c) { return c.atan(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.atan(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::atan() const { return atan_26(*this, std::nullopt); }
+Registry Registry::atan(const Policy::Kinds& kinds) const { return atan_26(*this, kinds); }
+
+namespace {
+Registry sinh_27(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::sinh",
+       [=](const Catalog& c) { return c.sinh(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.sinh(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::sinh() const { return sinh_27(*this, std::nullopt); }
+Registry Registry::sinh(const Policy::Kinds& kinds) const { return sinh_27(*this, kinds); }
+
+namespace {
+Registry cosh_28(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::cosh",
+       [=](const Catalog& c) { return c.cosh(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.cosh(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::cosh() const { return cosh_28(*this, std::nullopt); }
+Registry Registry::cosh(const Policy::Kinds& kinds) const { return cosh_28(*this, kinds); }
+
+namespace {
+Registry tanh_29(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::tanh",
+       [=](const Catalog& c) { return c.tanh(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.tanh(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::tanh() const { return tanh_29(*this, std::nullopt); }
+Registry Registry::tanh(const Policy::Kinds& kinds) const { return tanh_29(*this, kinds); }
+
+namespace {
+Registry floor_30(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::floor",
+       [=](const Catalog& c) { return c.floor(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.floor(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::floor() const { return floor_30(*this, std::nullopt); }
+Registry Registry::floor(const Policy::Kinds& kinds) const { return floor_30(*this, kinds); }
+
+namespace {
+Registry ceil_31(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::ceil",
+       [=](const Catalog& c) { return c.ceil(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.ceil(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::ceil() const { return ceil_31(*this, std::nullopt); }
+Registry Registry::ceil(const Policy::Kinds& kinds) const { return ceil_31(*this, kinds); }
+
+namespace {
+Registry trunc_32(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::trunc",
+       [=](const Catalog& c) { return c.trunc(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.trunc(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::trunc() const { return trunc_32(*this, std::nullopt); }
+Registry Registry::trunc(const Policy::Kinds& kinds) const { return trunc_32(*this, kinds); }
+
+namespace {
+Registry sign_33(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::sign",
+       [=](const Catalog& c) { return c.sign(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.sign(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::sign() const { return sign_33(*this, std::nullopt); }
+Registry Registry::sign(const Policy::Kinds& kinds) const { return sign_33(*this, kinds); }
+
+namespace {
+Registry log10_34(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::log10",
+       [=](const Catalog& c) { return c.log10(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.log10(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::log10() const { return log10_34(*this, std::nullopt); }
+Registry Registry::log10(const Policy::Kinds& kinds) const { return log10_34(*this, kinds); }
+
+namespace {
+Registry log2_35(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::log2",
+       [=](const Catalog& c) { return c.log2(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.log2(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::log2() const { return log2_35(*this, std::nullopt); }
+Registry Registry::log2(const Policy::Kinds& kinds) const { return log2_35(*this, kinds); }
+
+namespace {
+Registry log1p_36(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::log1p",
+       [=](const Catalog& c) { return c.log1p(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.log1p(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::log1p() const { return log1p_36(*this, std::nullopt); }
+Registry Registry::log1p(const Policy::Kinds& kinds) const { return log1p_36(*this, kinds); }
+
+namespace {
+Registry expm1_37(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::expm1",
+       [=](const Catalog& c) { return c.expm1(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.expm1(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::expm1() const { return expm1_37(*this, std::nullopt); }
+Registry Registry::expm1(const Policy::Kinds& kinds) const { return expm1_37(*this, kinds); }
+
+namespace {
+Registry asinh_38(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::asinh",
+       [=](const Catalog& c) { return c.asinh(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.asinh(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::asinh() const { return asinh_38(*this, std::nullopt); }
+Registry Registry::asinh(const Policy::Kinds& kinds) const { return asinh_38(*this, kinds); }
+
+namespace {
+Registry acosh_39(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::acosh",
+       [=](const Catalog& c) { return c.acosh(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.acosh(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::acosh() const { return acosh_39(*this, std::nullopt); }
+Registry Registry::acosh(const Policy::Kinds& kinds) const { return acosh_39(*this, kinds); }
+
+namespace {
+Registry atanh_40(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::atanh",
+       [=](const Catalog& c) { return c.atanh(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.atanh(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::atanh() const { return atanh_40(*this, std::nullopt); }
+Registry Registry::atanh(const Policy::Kinds& kinds) const { return atanh_40(*this, kinds); }
+
+namespace {
+Registry reciprocal_41(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::reciprocal",
+       [=](const Catalog& c) { return c.reciprocal(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.reciprocal(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::reciprocal() const { return reciprocal_41(*this, std::nullopt); }
+Registry Registry::reciprocal(const Policy::Kinds& kinds) const { return reciprocal_41(*this, kinds); }
+
+namespace {
+Registry erf_42(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::erf",
+       [=](const Catalog& c) { return c.erf(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.erf(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::erf() const { return erf_42(*this, std::nullopt); }
+Registry Registry::erf(const Policy::Kinds& kinds) const { return erf_42(*this, kinds); }
+
+namespace {
+Registry erfc_43(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::erfc",
+       [=](const Catalog& c) { return c.erfc(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.erfc(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::erfc() const { return erfc_43(*this, std::nullopt); }
+Registry Registry::erfc(const Policy::Kinds& kinds) const { return erfc_43(*this, kinds); }
+
+namespace {
+Registry lgamma_44(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::lgamma",
+       [=](const Catalog& c) { return c.lgamma(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.lgamma(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::lgamma() const { return lgamma_44(*this, std::nullopt); }
+Registry Registry::lgamma(const Policy::Kinds& kinds) const { return lgamma_44(*this, kinds); }
+
+namespace {
+Registry sigmoid_45(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::sigmoid",
+       [=](const Catalog& c) { return c.sigmoid(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.sigmoid(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::sigmoid() const { return sigmoid_45(*this, std::nullopt); }
+Registry Registry::sigmoid(const Policy::Kinds& kinds) const { return sigmoid_45(*this, kinds); }
+
+namespace {
+Registry cbrt_46(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::cbrt",
+       [=](const Catalog& c) { return c.cbrt(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.cbrt(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::cbrt() const { return cbrt_46(*this, std::nullopt); }
+Registry Registry::cbrt(const Policy::Kinds& kinds) const { return cbrt_46(*this, kinds); }
+
+namespace {
+Registry exp2_47(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::exp2",
+       [=](const Catalog& c) { return c.exp2(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.exp2(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::exp2() const { return exp2_47(*this, std::nullopt); }
+Registry Registry::exp2(const Policy::Kinds& kinds) const { return exp2_47(*this, kinds); }
+
+namespace {
+Registry logit_48(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::logit",
+       [=](const Catalog& c) { return c.logit(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.logit(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::logit() const { return logit_48(*this, std::nullopt); }
+Registry Registry::logit(const Policy::Kinds& kinds) const { return logit_48(*this, kinds); }
+
+namespace {
+Registry frac_49(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+  
+  return detail::RegistryAccess::fieldwise(
+      self,
+      {"Registry::frac",
+       [=](const Catalog& c) { return c.frac(); },
+       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.frac(kk); },
+       true, {}},
+      kinds);
+}
+}  // namespace
+
+Registry Registry::frac() const { return frac_49(*this, std::nullopt); }
+Registry Registry::frac(const Policy::Kinds& kinds) const { return frac_49(*this, kinds); }
+
+namespace {
+Registry clip_50(const Registry& self, double min_value, double max_value, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -338,11 +818,11 @@ Registry clip_20(const Registry& self, double min_value, double max_value, const
 }
 }  // namespace
 
-Registry Registry::clip(double min_value, double max_value) const { return clip_20(*this, min_value, max_value, std::nullopt); }
-Registry Registry::clip(double min_value, double max_value, const Policy::Kinds& kinds) const { return clip_20(*this, min_value, max_value, kinds); }
+Registry Registry::clip(double min_value, double max_value) const { return clip_50(*this, min_value, max_value, std::nullopt); }
+Registry Registry::clip(double min_value, double max_value, const Policy::Kinds& kinds) const { return clip_50(*this, min_value, max_value, kinds); }
 
 namespace {
-Registry cumsum_21(const Registry& self, bool skip_nulls, const std::optional<Policy::Kinds>& kinds) {
+Registry cumsum_51(const Registry& self, bool skip_nulls, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -354,11 +834,11 @@ Registry cumsum_21(const Registry& self, bool skip_nulls, const std::optional<Po
 }
 }  // namespace
 
-Registry Registry::cumsum(bool skip_nulls) const { return cumsum_21(*this, skip_nulls, std::nullopt); }
-Registry Registry::cumsum(bool skip_nulls, const Policy::Kinds& kinds) const { return cumsum_21(*this, skip_nulls, kinds); }
+Registry Registry::cumsum(bool skip_nulls) const { return cumsum_51(*this, skip_nulls, std::nullopt); }
+Registry Registry::cumsum(bool skip_nulls, const Policy::Kinds& kinds) const { return cumsum_51(*this, skip_nulls, kinds); }
 
 namespace {
-Registry cumprod_22(const Registry& self, bool skip_nulls, const std::optional<Policy::Kinds>& kinds) {
+Registry cumprod_52(const Registry& self, bool skip_nulls, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -370,11 +850,11 @@ Registry cumprod_22(const Registry& self, bool skip_nulls, const std::optional<P
 }
 }  // namespace
 
-Registry Registry::cumprod(bool skip_nulls) const { return cumprod_22(*this, skip_nulls, std::nullopt); }
-Registry Registry::cumprod(bool skip_nulls, const Policy::Kinds& kinds) const { return cumprod_22(*this, skip_nulls, kinds); }
+Registry Registry::cumprod(bool skip_nulls) const { return cumprod_52(*this, skip_nulls, std::nullopt); }
+Registry Registry::cumprod(bool skip_nulls, const Policy::Kinds& kinds) const { return cumprod_52(*this, skip_nulls, kinds); }
 
 namespace {
-Registry cummin_23(const Registry& self, bool skip_nulls, const std::optional<Policy::Kinds>& kinds) {
+Registry cummin_53(const Registry& self, bool skip_nulls, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -386,11 +866,11 @@ Registry cummin_23(const Registry& self, bool skip_nulls, const std::optional<Po
 }
 }  // namespace
 
-Registry Registry::cummin(bool skip_nulls) const { return cummin_23(*this, skip_nulls, std::nullopt); }
-Registry Registry::cummin(bool skip_nulls, const Policy::Kinds& kinds) const { return cummin_23(*this, skip_nulls, kinds); }
+Registry Registry::cummin(bool skip_nulls) const { return cummin_53(*this, skip_nulls, std::nullopt); }
+Registry Registry::cummin(bool skip_nulls, const Policy::Kinds& kinds) const { return cummin_53(*this, skip_nulls, kinds); }
 
 namespace {
-Registry cummax_24(const Registry& self, bool skip_nulls, const std::optional<Policy::Kinds>& kinds) {
+Registry cummax_54(const Registry& self, bool skip_nulls, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -402,11 +882,11 @@ Registry cummax_24(const Registry& self, bool skip_nulls, const std::optional<Po
 }
 }  // namespace
 
-Registry Registry::cummax(bool skip_nulls) const { return cummax_24(*this, skip_nulls, std::nullopt); }
-Registry Registry::cummax(bool skip_nulls, const Policy::Kinds& kinds) const { return cummax_24(*this, skip_nulls, kinds); }
+Registry Registry::cummax(bool skip_nulls) const { return cummax_54(*this, skip_nulls, std::nullopt); }
+Registry Registry::cummax(bool skip_nulls, const Policy::Kinds& kinds) const { return cummax_54(*this, skip_nulls, kinds); }
 
 namespace {
-Registry scan_25(const Registry& self, pluss::table::ScanStatistic statistic, bool skip_nulls, const std::optional<Policy::Kinds>& kinds) {
+Registry scan_55(const Registry& self, pluss::table::ScanStatistic statistic, bool skip_nulls, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -418,11 +898,11 @@ Registry scan_25(const Registry& self, pluss::table::ScanStatistic statistic, bo
 }
 }  // namespace
 
-Registry Registry::scan(pluss::table::ScanStatistic statistic, bool skip_nulls) const { return scan_25(*this, statistic, skip_nulls, std::nullopt); }
-Registry Registry::scan(pluss::table::ScanStatistic statistic, bool skip_nulls, const Policy::Kinds& kinds) const { return scan_25(*this, statistic, skip_nulls, kinds); }
+Registry Registry::scan(pluss::table::ScanStatistic statistic, bool skip_nulls) const { return scan_55(*this, statistic, skip_nulls, std::nullopt); }
+Registry Registry::scan(pluss::table::ScanStatistic statistic, bool skip_nulls, const Policy::Kinds& kinds) const { return scan_55(*this, statistic, skip_nulls, kinds); }
 
 namespace {
-Registry rank_26(const Registry& self, pluss::table::RankTieRule ties, pluss::table::RankNullRule nulls, bool ascending, bool percentage, const std::optional<Policy::Kinds>& kinds) {
+Registry rank_56(const Registry& self, pluss::table::RankTieRule ties, pluss::table::RankNullRule nulls, bool ascending, bool percentage, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -434,11 +914,11 @@ Registry rank_26(const Registry& self, pluss::table::RankTieRule ties, pluss::ta
 }
 }  // namespace
 
-Registry Registry::rank(pluss::table::RankTieRule ties, pluss::table::RankNullRule nulls, bool ascending, bool percentage) const { return rank_26(*this, ties, nulls, ascending, percentage, std::nullopt); }
-Registry Registry::rank(pluss::table::RankTieRule ties, pluss::table::RankNullRule nulls, bool ascending, bool percentage, const Policy::Kinds& kinds) const { return rank_26(*this, ties, nulls, ascending, percentage, kinds); }
+Registry Registry::rank(pluss::table::RankTieRule ties, pluss::table::RankNullRule nulls, bool ascending, bool percentage) const { return rank_56(*this, ties, nulls, ascending, percentage, std::nullopt); }
+Registry Registry::rank(pluss::table::RankTieRule ties, pluss::table::RankNullRule nulls, bool ascending, bool percentage, const Policy::Kinds& kinds) const { return rank_56(*this, ties, nulls, ascending, percentage, kinds); }
 
 namespace {
-Registry eq_27(const Registry& self, double other, const std::optional<Policy::Kinds>& kinds) {
+Registry eq_57(const Registry& self, double other, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -450,10 +930,10 @@ Registry eq_27(const Registry& self, double other, const std::optional<Policy::K
 }
 }  // namespace
 
-Registry Registry::eq(double other) const { return eq_27(*this, other, std::nullopt); }
+Registry Registry::eq(double other) const { return eq_57(*this, other, std::nullopt); }
 
 namespace {
-Registry eq_28(const Registry& self, std::string_view other, const std::optional<Policy::Kinds>& kinds) {
+Registry eq_58(const Registry& self, std::string_view other, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -465,10 +945,10 @@ Registry eq_28(const Registry& self, std::string_view other, const std::optional
 }
 }  // namespace
 
-Registry Registry::eq(std::string_view other) const { return eq_28(*this, other, std::nullopt); }
+Registry Registry::eq(std::string_view other) const { return eq_58(*this, other, std::nullopt); }
 
 namespace {
-Registry ne_29(const Registry& self, double other, const std::optional<Policy::Kinds>& kinds) {
+Registry ne_59(const Registry& self, double other, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -480,10 +960,10 @@ Registry ne_29(const Registry& self, double other, const std::optional<Policy::K
 }
 }  // namespace
 
-Registry Registry::ne(double other) const { return ne_29(*this, other, std::nullopt); }
+Registry Registry::ne(double other) const { return ne_59(*this, other, std::nullopt); }
 
 namespace {
-Registry ne_30(const Registry& self, std::string_view other, const std::optional<Policy::Kinds>& kinds) {
+Registry ne_60(const Registry& self, std::string_view other, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -495,10 +975,10 @@ Registry ne_30(const Registry& self, std::string_view other, const std::optional
 }
 }  // namespace
 
-Registry Registry::ne(std::string_view other) const { return ne_30(*this, other, std::nullopt); }
+Registry Registry::ne(std::string_view other) const { return ne_60(*this, other, std::nullopt); }
 
 namespace {
-Registry ge_31(const Registry& self, double other, const std::optional<Policy::Kinds>& kinds) {
+Registry ge_61(const Registry& self, double other, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -510,11 +990,11 @@ Registry ge_31(const Registry& self, double other, const std::optional<Policy::K
 }
 }  // namespace
 
-Registry Registry::ge(double other) const { return ge_31(*this, other, std::nullopt); }
-Registry Registry::ge(double other, const Policy::Kinds& kinds) const { return ge_31(*this, other, kinds); }
+Registry Registry::ge(double other) const { return ge_61(*this, other, std::nullopt); }
+Registry Registry::ge(double other, const Policy::Kinds& kinds) const { return ge_61(*this, other, kinds); }
 
 namespace {
-Registry ge_32(const Registry& self, std::string_view other, const std::optional<Policy::Kinds>& kinds) {
+Registry ge_62(const Registry& self, std::string_view other, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -526,11 +1006,11 @@ Registry ge_32(const Registry& self, std::string_view other, const std::optional
 }
 }  // namespace
 
-Registry Registry::ge(std::string_view other) const { return ge_32(*this, other, std::nullopt); }
-Registry Registry::ge(std::string_view other, const Policy::Kinds& kinds) const { return ge_32(*this, other, kinds); }
+Registry Registry::ge(std::string_view other) const { return ge_62(*this, other, std::nullopt); }
+Registry Registry::ge(std::string_view other, const Policy::Kinds& kinds) const { return ge_62(*this, other, kinds); }
 
 namespace {
-Registry le_33(const Registry& self, double other, const std::optional<Policy::Kinds>& kinds) {
+Registry le_63(const Registry& self, double other, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -542,11 +1022,11 @@ Registry le_33(const Registry& self, double other, const std::optional<Policy::K
 }
 }  // namespace
 
-Registry Registry::le(double other) const { return le_33(*this, other, std::nullopt); }
-Registry Registry::le(double other, const Policy::Kinds& kinds) const { return le_33(*this, other, kinds); }
+Registry Registry::le(double other) const { return le_63(*this, other, std::nullopt); }
+Registry Registry::le(double other, const Policy::Kinds& kinds) const { return le_63(*this, other, kinds); }
 
 namespace {
-Registry le_34(const Registry& self, std::string_view other, const std::optional<Policy::Kinds>& kinds) {
+Registry le_64(const Registry& self, std::string_view other, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -558,11 +1038,11 @@ Registry le_34(const Registry& self, std::string_view other, const std::optional
 }
 }  // namespace
 
-Registry Registry::le(std::string_view other) const { return le_34(*this, other, std::nullopt); }
-Registry Registry::le(std::string_view other, const Policy::Kinds& kinds) const { return le_34(*this, other, kinds); }
+Registry Registry::le(std::string_view other) const { return le_64(*this, other, std::nullopt); }
+Registry Registry::le(std::string_view other, const Policy::Kinds& kinds) const { return le_64(*this, other, kinds); }
 
 namespace {
-Registry lt_35(const Registry& self, double other, bool strict, const std::optional<Policy::Kinds>& kinds) {
+Registry lt_65(const Registry& self, double other, bool strict, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -574,11 +1054,11 @@ Registry lt_35(const Registry& self, double other, bool strict, const std::optio
 }
 }  // namespace
 
-Registry Registry::lt(double other, bool strict) const { return lt_35(*this, other, strict, std::nullopt); }
-Registry Registry::lt(double other, bool strict, const Policy::Kinds& kinds) const { return lt_35(*this, other, strict, kinds); }
+Registry Registry::lt(double other, bool strict) const { return lt_65(*this, other, strict, std::nullopt); }
+Registry Registry::lt(double other, bool strict, const Policy::Kinds& kinds) const { return lt_65(*this, other, strict, kinds); }
 
 namespace {
-Registry lt_36(const Registry& self, std::string_view other, bool strict, const std::optional<Policy::Kinds>& kinds) {
+Registry lt_66(const Registry& self, std::string_view other, bool strict, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -590,11 +1070,11 @@ Registry lt_36(const Registry& self, std::string_view other, bool strict, const 
 }
 }  // namespace
 
-Registry Registry::lt(std::string_view other, bool strict) const { return lt_36(*this, other, strict, std::nullopt); }
-Registry Registry::lt(std::string_view other, bool strict, const Policy::Kinds& kinds) const { return lt_36(*this, other, strict, kinds); }
+Registry Registry::lt(std::string_view other, bool strict) const { return lt_66(*this, other, strict, std::nullopt); }
+Registry Registry::lt(std::string_view other, bool strict, const Policy::Kinds& kinds) const { return lt_66(*this, other, strict, kinds); }
 
 namespace {
-Registry gt_37(const Registry& self, double other, bool strict, const std::optional<Policy::Kinds>& kinds) {
+Registry gt_67(const Registry& self, double other, bool strict, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -606,11 +1086,11 @@ Registry gt_37(const Registry& self, double other, bool strict, const std::optio
 }
 }  // namespace
 
-Registry Registry::gt(double other, bool strict) const { return gt_37(*this, other, strict, std::nullopt); }
-Registry Registry::gt(double other, bool strict, const Policy::Kinds& kinds) const { return gt_37(*this, other, strict, kinds); }
+Registry Registry::gt(double other, bool strict) const { return gt_67(*this, other, strict, std::nullopt); }
+Registry Registry::gt(double other, bool strict, const Policy::Kinds& kinds) const { return gt_67(*this, other, strict, kinds); }
 
 namespace {
-Registry gt_38(const Registry& self, std::string_view other, bool strict, const std::optional<Policy::Kinds>& kinds) {
+Registry gt_68(const Registry& self, std::string_view other, bool strict, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -622,11 +1102,11 @@ Registry gt_38(const Registry& self, std::string_view other, bool strict, const 
 }
 }  // namespace
 
-Registry Registry::gt(std::string_view other, bool strict) const { return gt_38(*this, other, strict, std::nullopt); }
-Registry Registry::gt(std::string_view other, bool strict, const Policy::Kinds& kinds) const { return gt_38(*this, other, strict, kinds); }
+Registry Registry::gt(std::string_view other, bool strict) const { return gt_68(*this, other, strict, std::nullopt); }
+Registry Registry::gt(std::string_view other, bool strict, const Policy::Kinds& kinds) const { return gt_68(*this, other, strict, kinds); }
 
 namespace {
-Registry shift_39(const Registry& self, std::int64_t periods, const std::optional<Policy::Kinds>& kinds) {
+Registry shift_69(const Registry& self, std::int64_t periods, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -638,10 +1118,10 @@ Registry shift_39(const Registry& self, std::int64_t periods, const std::optiona
 }
 }  // namespace
 
-Registry Registry::shift(std::int64_t periods) const { return shift_39(*this, periods, std::nullopt); }
+Registry Registry::shift(std::int64_t periods) const { return shift_69(*this, periods, std::nullopt); }
 
 namespace {
-Registry ffill_40(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+Registry ffill_70(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -653,10 +1133,10 @@ Registry ffill_40(const Registry& self, const std::optional<Policy::Kinds>& kind
 }
 }  // namespace
 
-Registry Registry::ffill() const { return ffill_40(*this, std::nullopt); }
+Registry Registry::ffill() const { return ffill_70(*this, std::nullopt); }
 
 namespace {
-Registry bfill_41(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
+Registry bfill_71(const Registry& self, const std::optional<Policy::Kinds>& kinds) {
   
   return detail::RegistryAccess::fieldwise(
       self,
@@ -668,10 +1148,10 @@ Registry bfill_41(const Registry& self, const std::optional<Policy::Kinds>& kind
 }
 }  // namespace
 
-Registry Registry::bfill() const { return bfill_41(*this, std::nullopt); }
+Registry Registry::bfill() const { return bfill_71(*this, std::nullopt); }
 
 namespace {
-Registry interp_42(const Registry& self, pluss::msharp::RangeView::Of<std::string_view> fields, std::int64_t limit, const std::optional<Policy::Kinds>& kinds) {
+Registry interp_72(const Registry& self, pluss::msharp::RangeView::Of<std::string_view> fields, std::int64_t limit, const std::optional<Policy::Kinds>& kinds) {
   std::vector<std::string> only; for (const auto name : fields) only.emplace_back(name);
   return detail::RegistryAccess::fieldwise(
       self,
@@ -683,11 +1163,11 @@ Registry interp_42(const Registry& self, pluss::msharp::RangeView::Of<std::strin
 }
 }  // namespace
 
-Registry Registry::interp(pluss::msharp::RangeView::Of<std::string_view> fields, std::int64_t limit) const { return interp_42(*this, fields, limit, std::nullopt); }
-Registry Registry::interp(pluss::msharp::RangeView::Of<std::string_view> fields, std::int64_t limit, const Policy::Kinds& kinds) const { return interp_42(*this, fields, limit, kinds); }
+Registry Registry::interp(pluss::msharp::RangeView::Of<std::string_view> fields, std::int64_t limit) const { return interp_72(*this, fields, limit, std::nullopt); }
+Registry Registry::interp(pluss::msharp::RangeView::Of<std::string_view> fields, std::int64_t limit, const Policy::Kinds& kinds) const { return interp_72(*this, fields, limit, kinds); }
 
 namespace {
-Registry replace_43(const Registry& self, double from, double to, pluss::msharp::RangeView::Of<std::string_view> fields, const std::optional<Policy::Kinds>& kinds) {
+Registry replace_73(const Registry& self, double from, double to, pluss::msharp::RangeView::Of<std::string_view> fields, const std::optional<Policy::Kinds>& kinds) {
   std::vector<std::string> only; for (const auto name : fields) only.emplace_back(name);
   return detail::RegistryAccess::fieldwise(
       self,
@@ -699,11 +1179,11 @@ Registry replace_43(const Registry& self, double from, double to, pluss::msharp:
 }
 }  // namespace
 
-Registry Registry::replace(double from, double to, pluss::msharp::RangeView::Of<std::string_view> fields) const { return replace_43(*this, from, to, fields, std::nullopt); }
-Registry Registry::replace(double from, double to, pluss::msharp::RangeView::Of<std::string_view> fields, const Policy::Kinds& kinds) const { return replace_43(*this, from, to, fields, kinds); }
+Registry Registry::replace(double from, double to, pluss::msharp::RangeView::Of<std::string_view> fields) const { return replace_73(*this, from, to, fields, std::nullopt); }
+Registry Registry::replace(double from, double to, pluss::msharp::RangeView::Of<std::string_view> fields, const Policy::Kinds& kinds) const { return replace_73(*this, from, to, fields, kinds); }
 
 namespace {
-Registry replace_44(const Registry& self, double from, pluss::null_t to, pluss::msharp::RangeView::Of<std::string_view> fields, const std::optional<Policy::Kinds>& kinds) {
+Registry replace_74(const Registry& self, double from, pluss::null_t to, pluss::msharp::RangeView::Of<std::string_view> fields, const std::optional<Policy::Kinds>& kinds) {
   std::vector<std::string> only; for (const auto name : fields) only.emplace_back(name);
   return detail::RegistryAccess::fieldwise(
       self,
@@ -715,11 +1195,11 @@ Registry replace_44(const Registry& self, double from, pluss::null_t to, pluss::
 }
 }  // namespace
 
-Registry Registry::replace(double from, pluss::null_t to, pluss::msharp::RangeView::Of<std::string_view> fields) const { return replace_44(*this, from, to, fields, std::nullopt); }
-Registry Registry::replace(double from, pluss::null_t to, pluss::msharp::RangeView::Of<std::string_view> fields, const Policy::Kinds& kinds) const { return replace_44(*this, from, to, fields, kinds); }
+Registry Registry::replace(double from, pluss::null_t to, pluss::msharp::RangeView::Of<std::string_view> fields) const { return replace_74(*this, from, to, fields, std::nullopt); }
+Registry Registry::replace(double from, pluss::null_t to, pluss::msharp::RangeView::Of<std::string_view> fields, const Policy::Kinds& kinds) const { return replace_74(*this, from, to, fields, kinds); }
 
 namespace {
-Registry replace_45(const Registry& self, pluss::null_t from, double to, pluss::msharp::RangeView::Of<std::string_view> fields, const std::optional<Policy::Kinds>& kinds) {
+Registry replace_75(const Registry& self, pluss::null_t from, double to, pluss::msharp::RangeView::Of<std::string_view> fields, const std::optional<Policy::Kinds>& kinds) {
   std::vector<std::string> only; for (const auto name : fields) only.emplace_back(name);
   return detail::RegistryAccess::fieldwise(
       self,
@@ -731,8 +1211,8 @@ Registry replace_45(const Registry& self, pluss::null_t from, double to, pluss::
 }
 }  // namespace
 
-Registry Registry::replace(pluss::null_t from, double to, pluss::msharp::RangeView::Of<std::string_view> fields) const { return replace_45(*this, from, to, fields, std::nullopt); }
-Registry Registry::replace(pluss::null_t from, double to, pluss::msharp::RangeView::Of<std::string_view> fields, const Policy::Kinds& kinds) const { return replace_45(*this, from, to, fields, kinds); }
+Registry Registry::replace(pluss::null_t from, double to, pluss::msharp::RangeView::Of<std::string_view> fields) const { return replace_75(*this, from, to, fields, std::nullopt); }
+Registry Registry::replace(pluss::null_t from, double to, pluss::msharp::RangeView::Of<std::string_view> fields, const Policy::Kinds& kinds) const { return replace_75(*this, from, to, fields, kinds); }
 
 // END generated: fieldwise
 

@@ -709,6 +709,7 @@ Stream Catalog::count(Axis axis) const try {
     pluss::mic::rethrow_as(e, "Catalog");                                                          \
   }
 PLUSS_CATALOG_FRAME_REDUCE(median)
+PLUSS_CATALOG_FRAME_REDUCE(mad)
 PLUSS_CATALOG_FRAME_REDUCE(prod)
 PLUSS_CATALOG_FRAME_REDUCE(any)
 PLUSS_CATALOG_FRAME_REDUCE(all)

@@ -122,6 +122,16 @@ Slot Registry::median(Axis axis, bool skipnull) const { return median_impl(*this
 Slot Registry::median(Axis axis, bool skipnull, const Policy::Kinds& kinds) const { return median_impl(*this, axis, skipnull, kinds); }
 
 namespace {
+Slot mad_impl(const Registry& self, Axis axis, bool skipnull, const std::optional<Policy::Kinds>& kinds) {
+  return detail::RegistryAccess::reduce(self, {"Registry::mad", axis, skipnull,
+      [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.mad(kk); },
+      [=](const Catalog& c) { return c.mad(pluss::kindle::Axis::Key, skipnull); }, true, std::nullopt, kinds});
+}
+}  // namespace
+Slot Registry::mad(Axis axis, bool skipnull) const { return mad_impl(*this, axis, skipnull, std::nullopt); }
+Slot Registry::mad(Axis axis, bool skipnull, const Policy::Kinds& kinds) const { return mad_impl(*this, axis, skipnull, kinds); }
+
+namespace {
 Slot prod_impl(const Registry& self, Axis axis, bool skipnull, const std::optional<Policy::Kinds>& kinds) {
   return detail::RegistryAccess::reduce(self, {"Registry::prod", axis, skipnull,
       [=](const Slot& s, const Policy::Kinds& kk) { (void)kk; return s.prod(kk); },

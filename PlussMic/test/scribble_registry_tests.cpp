@@ -271,6 +271,36 @@ void test_fieldwise_operations() {
       expect(back.keys(key).fingerprint() == c.keys(key).fingerprint(), std::string(what) + ": field '" + key + "'");
   };
   same(rg.add(1.5), ct.add(1.5), "add");
+  same(rg.sqrt(), ct.sqrt(), "sqrt");
+  same(rg.sin(), ct.sin(), "sin");
+  same(rg.cos(), ct.cos(), "cos");
+  same(rg.tan(), ct.tan(), "tan");
+  same(rg.asin(), ct.asin(), "asin");
+  same(rg.acos(), ct.acos(), "acos");
+  same(rg.atan(), ct.atan(), "atan");
+  same(rg.sinh(), ct.sinh(), "sinh");
+  same(rg.cosh(), ct.cosh(), "cosh");
+  same(rg.tanh(), ct.tanh(), "tanh");
+  same(rg.floor(), ct.floor(), "floor");
+  same(rg.ceil(), ct.ceil(), "ceil");
+  same(rg.trunc(), ct.trunc(), "trunc");
+  same(rg.sign(), ct.sign(), "sign");
+  same(rg.log10(), ct.log10(), "log10");
+  same(rg.log2(), ct.log2(), "log2");
+  same(rg.log1p(), ct.log1p(), "log1p");
+  same(rg.expm1(), ct.expm1(), "expm1");
+  same(rg.asinh(), ct.asinh(), "asinh");
+  same(rg.acosh(), ct.acosh(), "acosh");
+  same(rg.atanh(), ct.atanh(), "atanh");
+  same(rg.reciprocal(), ct.reciprocal(), "reciprocal");
+  same(rg.erf(), ct.erf(), "erf");
+  same(rg.erfc(), ct.erfc(), "erfc");
+  same(rg.lgamma(), ct.lgamma(), "lgamma");
+  same(rg.sigmoid(), ct.sigmoid(), "sigmoid");
+  same(rg.cbrt(), ct.cbrt(), "cbrt");
+  same(rg.exp2(), ct.exp2(), "exp2");
+  same(rg.logit(), ct.logit(), "logit");
+  same(rg.frac(), ct.frac(), "frac");
   same(rg.rsub(10.0), ct.rsub(10.0), "rsub");
   same(rg.mul(2.0), ct.mul(2.0), "mul");
   same(rg.truediv(2.0), ct.truediv(2.0), "truediv");
@@ -321,6 +351,11 @@ void test_fieldwise_operations() {
   const auto carried = mixed.kinds(K::series_only).add(1.0);
   expect(number_at(carried.tracks("m"), 0) == 2.5 && carried.kinds().has_value(), "a carried kinds policy applies and is kept");
   expect_pluss_error([&] { (void)mixed.abs(); }, "abs on a mixed field raises under Strict");
+  expect_pluss_error([&] { (void)mixed.sqrt(); }, "sqrt on a mixed field raises under Strict");
+  expect(number_at(mixed.sqrt(K::series_only).tracks("m"), 2) == std::sqrt(3.0) && text_at(mixed.sqrt(K::series_only).tracks("m"), 1) == "two" &&
+             is_null(mixed.sqrt(K::series_only).tracks("m"), 3),
+         "sqrt with series_only works on the numbers and keeps the text and the null");
+  expect_pluss_error([&] { (void)mixed.cbrt(); }, "cbrt on a mixed field raises under Strict");
   expect(number_at(mixed.abs(K::series_only).tracks("m"), 0) == 1.5, "abs with series_only works");
   expect_pluss_error([&] { (void)mixed.interp({"m"}); }, "interp on a mixed field raises under Strict");
   expect_pluss_error([&] { (void)mixed.cumsum(); }, "cumsum on a mixed field raises under Strict");
@@ -400,6 +435,7 @@ void test_reductions() {
   state(rg.std(), ct.std(), "std");
   state(rg.count(), ct.count(), "count");
   state(rg.median(), ct.median(), "median");
+  state(rg.mad(), ct.mad(), "mad");
   state(rg.prod(), ct.prod(), "prod");
   state(rg.skew(Axis::State, 3), ct.skew(pluss::kindle::Axis::Entry, 3), "skew");
   RegistryReduceOptions population;

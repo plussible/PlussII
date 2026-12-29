@@ -58,6 +58,7 @@ def simple(name, params, state, across, numeric_across, skipnull='true', axis_pa
 
 simple('count', [], 's.count(true, kk)', f'c.count({KEY})', False, skipnull='true')
 simple('median', [('bool', 'skipnull', 'true')], 's.median(kk)', f'c.median({KEY}, skipnull)', True, skipnull='skipnull')
+simple('mad', [('bool', 'skipnull', 'true')], 's.mad(kk)', f'c.mad({KEY}, skipnull)', True, skipnull='skipnull')
 simple('prod', [('bool', 'skipnull', 'true')], 's.prod(kk)', f'c.prod({KEY}, skipnull)', True, skipnull='skipnull')
 simple('csmin', [('bool', 'skipnull', 'true')], 's.csmin(kk)', f'c.csmin({KEY}, skipnull)', True, skipnull='skipnull')
 simple('csmax', [('bool', 'skipnull', 'true')], 's.csmax(kk)', f'c.csmax({KEY}, skipnull)', True, skipnull='skipnull')
