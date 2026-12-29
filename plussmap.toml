@@ -46,9 +46,9 @@ include = ["${pack}/include"]
 flags = ["-ffile-prefix-map=${project}=.", "-ffile-prefix-map=${build}=."]
 
 [pack]
-name = "deps-4"
-url = "https://github.com/plussible/PlussII/releases/download/deps-4/plussii-deps-4-${host}.tar.gz"
-sha256 = { "Darwin-arm64" = "f222e8adfda2e4c1b98bdfbcd950d8852726a5cf6aa552ead46ff2502b405029", "Darwin-x86_64" = "7c8ffdb40cc111ebf6ede24ed273aae629cbddd47f249cd67b88b6e64adb3559", "Linux-aarch64" = "be43a2e4c6ba727f510dd63d6037f149c4f7434aa43413a652411bca080190e8", "Linux-x86_64" = "088b484c67034cd1fea4425adbb7bdc8d66288705944bc240d604cb848e88b2d", "Windows-AMD64" = "9d6d56378a84491f3af3f11071e4e9d474e1bd1d6fc650211119eaaa99acc7f7" }
+name = "deps-6"
+url = "https://github.com/plussible/PlussII/releases/download/deps-6/plussii-deps-6-${host}.tar.gz"
+sha256 = { "Darwin-arm64" = "f222e8adfda2e4c1b98bdfbcd950d8852726a5cf6aa552ead46ff2502b405029", "Darwin-x86_64" = "7c8ffdb40cc111ebf6ede24ed273aae629cbddd47f249cd67b88b6e64adb3559", "Linux-aarch64" = "5f63ccb39a86d9be5ffe1fbeebb4afc198345fac92cb6916bdd97b7dfba5ff7a", "Linux-x86_64" = "08943badbbb48d0a09138348af113ab70f67394daa7e8b9324ba5f9e791d1881", "Windows-AMD64" = "32cf2916d854ed16835434325f42ca7df51d5d0551560c067202372bfae0dcb0" }
 
 [generate.docs]
 command = ["python3", "PlussTils/tools/bundle_docs.py", "${project}", "${gen}/docs/docs.pack"]
@@ -310,13 +310,18 @@ public-link = [
 sources = ["PlussQit/src/CodeM/native/mps/*.cpp"]
 public-define = ["PLUSS_HAS_MPS=0"]
 
+# OpenBLAS with its LAPACK comes with the pack (kernels for every CPU generation in one library, chosen when the program starts).
 [target.plussqit_codem.linux]
-public-define = ["PLUSS_HAS_ACCELERATE=0"]
-define = ["PLUSSQIT_CPU_BLAS_PROVIDER=0"]
+public-define = ["PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_LAPACK=1"]
+define = ["PLUSSQIT_CPU_BLAS_PROVIDER=2"]
+include = ["${pack}/include/openblas"]
+public-link = ["${pack}/lib/libopenblas.a", "-lpthread"]
 
 [target.plussqit_codem.windows]
-public-define = ["PLUSS_HAS_ACCELERATE=0"]
-define = ["PLUSSQIT_CPU_BLAS_PROVIDER=0", "WIN32", "_WINDOWS"]
+public-define = ["PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_LAPACK=1"]
+define = ["PLUSSQIT_CPU_BLAS_PROVIDER=2", "WIN32", "_WINDOWS"]
+include = ["${pack}/include/openblas"]
+public-link = ["${pack}/lib/openblas.lib"]
 flags = ["-gline-tables-only"]
 
 [target.plussqit_coden]
@@ -1319,6 +1324,13 @@ flags = ["-include", "${project}/PlussQit/tests/support/windows_posix.h"]
 [target.plussqit_codem_vector_math_tests]
 type = "test"
 sources = ["PlussQit/tests/CodeM/test_vector_math_cpu.cpp"]
+deps = ["plussqit_codem"]
+pch = "none"
+
+# The linear algebra of Series (solves, factorisations, SVD, eigenvalues) against known results. Its own main.
+[target.plussqit_codem_linalg_solver_tests]
+type = "test"
+sources = ["PlussQit/tests/CodeM/test_linalg_cpu_solvers.cpp"]
 deps = ["plussqit_codem"]
 pch = "none"
 
