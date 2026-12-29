@@ -714,6 +714,23 @@ r = run("run", "--target", "src/two.cpp", "one.cpp", cwd=many)
 check("run --target takes the files of the targets, in the order written", r.returncode == 0 and r.stdout.split() == ["two", "one"], r)
 r = run("run", "--target", "one", "two", "--parallel", cwd=many)
 check("run --parallel keeps each program's output whole, in the order written", r.returncode == 0 and r.stdout.index("== one") < r.stdout.index("== two") and "two (exit code 0)" in r.stdout, r)
+# a file trusted by its time and size is still read when it could have changed unseen
+fresh = found / "settle"
+write(fresh, "plussmap.toml", '[project]\nname = "settle"\n[executables]\nfolder = "src"\nmain = []\n')
+write(fresh, "src/main.h", "#define ANSWER 41\n")
+write(fresh, "src/main.cpp", '#include "main.h"\n#include <iostream>\nint main() { std::cout << ANSWER << "\\n"; }\n')
+r = run("run", "--target", "main", cwd=fresh)
+check("a program whose header was just written builds", r.returncode == 0 and r.stdout.split()[-1:] == ["41"], r)
+write(fresh, "src/main.h", "#define ANSWER 42\n")  # the same size, inside the second the record was made
+r = run("run", "--target", "main", cwd=fresh)
+check("a header rewritten at once, to the same size, is read again", r.returncode == 0 and r.stdout.split()[-1:] == ["42"], r)
+time.sleep(2.5)
+r = run("build", "--verbose", cwd=fresh)
+check("a settled record is trusted: nothing is compiled when nothing moved", r.returncode == 0 and " compile " not in r.stderr and "-c " not in r.stderr, r)
+write(fresh, "src/main.h", "#define ANSWER 43\n")  # the same size, after the record settled
+r = run("run", "--target", "main", cwd=fresh)
+check("a header changed to the same size after the record settled is read again", r.returncode == 0 and r.stdout.split()[-1:] == ["43"], r)
+
 # the shorter forms: compact tables, one prefix for every library, `option` on a target, and `proto`
 write(found, "empty/lib/cmake/Gadget/GadgetConfig.cmake", "add_library(Gadget::Gadget INTERFACE IMPORTED GLOBAL)\n")
 write(found, "empty/include/gadget.h", "#pragma once\n")

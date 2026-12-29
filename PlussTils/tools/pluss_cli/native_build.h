@@ -577,13 +577,18 @@ class Records {
 
   // Something built is current when every file it was made from still is as it was. A file whose time or size moved is read
   // and compared, so saving a file without changing it rebuilds nothing. For a library's or the system's header an unmoved
-  // time and size is taken as unchanged without reading it; the user's own files are always read. A build's library headers
+  // time and size is taken as unchanged without reading it; so is the user's own file that was written more than two seconds before the record, and one written later is read. A build's library headers
   // are mostly the same ones for every object, so they are kept once as a set, which is looked at once per run.
   bool current(const fs::path& built) {
     std::error_code ec;
     if (!fs::is_regular_file(built, ec)) return false;
     const std::string text = text_of(key_of(built));
-    return !text.empty() && lines_current(text);
+    if (text.empty()) return false;
+    // When the record was made: a file last written well before that, and unchanged in time and size since, is the file the
+    // record was made from, so it is not read again. One written within two seconds of the record is read, the way Git
+    // treats a file that was written as its index was.
+    const auto made = fs::last_write_time(key_of(built), ec);
+    return lines_current(text, ec ? 0 : static_cast<long long>(made.time_since_epoch().count()));
   }
 
   // Called before something is made again: its old record goes, so an interrupted run cannot leave it beside a new file,
@@ -661,7 +666,8 @@ class Records {
     std::string time, size, digest;
   };
 
-  bool lines_current(const std::string& text) {
+  bool lines_current(const std::string& text, long long recorded_at) {
+    const long long margin = std::chrono::duration_cast<fs::file_time_type::duration>(std::chrono::seconds(2)).count();
     for (std::size_t start = 0; start < text.size();) {
       std::size_t end = text.find('\n', start);
       if (end == std::string::npos) end = text.size();
@@ -679,7 +685,9 @@ class Records {
       const State now = state(file);
       if (!now.exists) return false;
       const bool unmoved = line.substr(0, first) == now.time && line.substr(first + 1, second - first - 1) == now.size;
-      if (!(unmoved && of_a_library(file)) && digest_of(file) != line.substr(second + 1, third - second - 1)) return false;
+      // An unmoved file is trusted when it is a library's, or when it was written long enough before the record was made.
+      const bool settled = unmoved && recorded_at != 0 && std::strtoll(std::string(line.substr(0, first)).c_str(), nullptr, 10) + margin < recorded_at;
+      if (!(unmoved && of_a_library(file)) && !settled && digest_of(file) != line.substr(second + 1, third - second - 1)) return false;
     }
     return true;
   }
@@ -691,7 +699,7 @@ class Records {
       if (found != set_results_.end()) return found->second;
     }
     const std::string text = text_of(sets_ / name);
-    const bool result = !text.empty() && lines_current(text);
+    const bool result = !text.empty() && lines_current(text, 0);  // a set holds a library's files only, trusted when unmoved
     const std::lock_guard<std::mutex> lock(mutex_);
     set_results_[name] = result;
     return result;
