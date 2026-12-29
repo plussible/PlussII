@@ -714,6 +714,26 @@ r = run("run", "--target", "src/two.cpp", "one.cpp", cwd=many)
 check("run --target takes the files of the targets, in the order written", r.returncode == 0 and r.stdout.split() == ["two", "one"], r)
 r = run("run", "--target", "one", "two", "--parallel", cwd=many)
 check("run --parallel keeps each program's output whole, in the order written", r.returncode == 0 and r.stdout.index("== one") < r.stdout.index("== two") and "two (exit code 0)" in r.stdout, r)
+# a generator that gets one more input in the list is rerun, and then follows that input
+gen = found / "genin"
+def gen_project(inputs):
+    write(gen, "plussmap.toml", '[project]\nname = "genin"\n[generate.copy]\ncommand = ["python3", "copy.py", "${gen}/out.txt"]\ninputs = [%s]\noutputs = ["out.txt"]\n[executables]\nfolder = "src"\nmain = []\n' % inputs)
+write(gen, "copy.py", "import sys\nopen(sys.argv[1], 'w').write(open('first.txt').read() + open('second.txt').read())\n")
+write(gen, "first.txt", "one\n")
+write(gen, "second.txt", "two\n")
+write(gen, "src/main.cpp", "int main() {}\n")
+gen_project('"copy.py", "first.txt"')
+r = run("build", cwd=gen)
+check("a generator runs", r.returncode == 0 and "generate copy" in r.stderr + r.stdout, r)
+gen_project('"copy.py", "first.txt", "second.txt"')
+r = run("build", cwd=gen)
+check("an input added to a generator's list runs it again", r.returncode == 0 and "generate copy" in r.stderr + r.stdout, r)
+write(gen, "second.txt", "three!\n")
+r = run("build", cwd=gen)
+check("a change to the added input runs it again", r.returncode == 0 and "generate copy" in r.stderr + r.stdout, r)
+r = run("build", cwd=gen)
+check("nothing changed: the generator is not run", r.returncode == 0 and "generate copy" not in r.stderr + r.stdout, r)
+
 # pluss cache: the build folders are listed, and the old ones are removed (in a cache of its own, never the user's)
 sandbox = found / "cache"
 shop = found / "cache project"

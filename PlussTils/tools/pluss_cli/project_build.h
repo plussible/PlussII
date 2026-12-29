@@ -692,6 +692,7 @@ class Planner {
     for (const auto& word : command) how += word + "\n";
     for (const auto& [key, value] : values) how += key + "=" + value + "\n";
     for (const auto& output : outputs) how += output.string() + "\n";
+    for (const auto& input : inputs) how += "<- " + input.string() + "\n";  // an input added to the list is watched from then on
     const fs::path stamp = options_.build / "state" / ("generate-" + generator.name);
     step.work = [this, command, template_file, values, inputs, outputs, stamp, how = digest(how), name = generator.name](bool& did, std::string& output) {
       std::error_code ec;
