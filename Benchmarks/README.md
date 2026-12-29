@@ -59,6 +59,7 @@ How to read them:
 | [Stats distributions against R](PlussMa/STATS_DISTRIBUTIONS_PARITY.md) | `pdf`, `logpdf`, `cdf`, `logcdf` and `icdf` of 26 families against R's `d`, `p` and `q` functions (or a closed formula), tails included |
 | [Stats hypothesis tests against R](PlussMa/STATS_TESTS_PARITY.md) | The t, variance, rank, Kolmogorov-Smirnov, ANOVA, chi-square, binomial, Fisher, symmetry, normality and kappa tests against R, with the Jarque-Bera p-value against a simulated null |
 | [Stats regression against R](PlussMa/STATS_REGRESSION_PARITY.md) | `ols_fit`, `ols_report`, `glm_fit` and `glm_report` against `lm` and `glm`: coefficients, errors, robust covariances, fit statistics and influence diagnostics |
+| [Stats time series against R](PlussMa/STATS_TIMESERIES_PARITY.md) | Autocorrelation, Ljung-Box, ARCH, ADF, KPSS, decomposition, ARIMA and seasonal ARIMA fits and forecasts against R |
 
 ## PlussAI: machine learning
 

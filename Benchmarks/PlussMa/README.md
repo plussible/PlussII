@@ -19,5 +19,6 @@
 - [Stats distributions against R](STATS_DISTRIBUTIONS_PARITY.md): density, distribution function, their logarithms and the quantile function of 26 families on points from the 1e-12 quantile to the 1 - 1e-6 quantile, against R or a closed formula
 - [Stats hypothesis tests against R](STATS_TESTS_PARITY.md): 147 test cases, 493 values: statistics, p-values, degrees of freedom and intervals against R, with the Jarque-Bera p-value against a simulated null
 - [Stats regression against R](STATS_REGRESSION_PARITY.md): 25 least-squares and generalised linear fits, 297 values, against `lm`, `glm` and their influence functions
+- [Stats time series against R](STATS_TIMESERIES_PARITY.md): 76 calls, 177 values: autocorrelation, tests, decomposition and ARIMA fits with forecasts
 
 The optimization reports named above were measured on 2026-12-29 on one exclusive node of a research cluster (52 cores, no other load), so their times are those of an idle machine; the reports state the node, the compiler flags and the MATLAB release (R2023a). Reports not yet re-measured on the cluster (the natural-science reports, `optim::scan`, the optimizer report, the NGARCH fits and the regression reports) were measured on a laptop that other sessions also used; their times are indicative only until they are rerun.
