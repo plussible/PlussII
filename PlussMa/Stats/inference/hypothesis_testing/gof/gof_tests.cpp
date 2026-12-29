@@ -302,14 +302,31 @@ double jb_pvalue_(double jb, std::int64_t n) {
   if (jb >= c[kLevels - 1]) {
     return kQ[kLevels - 1] * std::exp(-0.5 * (jb - c[kLevels - 1]));
   }
+  // Between the tabulated levels, log p follows a monotone cubic through the points (critical value, log level): it is
+  // smooth, never overshoots a level, and is far closer to the simulated null than a straight line between levels.
+  std::array<double, kLevels> y{}, m{};
+  for (int l = 0; l < kLevels; ++l) y[static_cast<std::size_t>(l)] = std::log(kQ[l]);
+  std::array<double, kLevels - 1> delta{};
+  for (int l = 0; l + 1 < kLevels; ++l) {
+    const auto k = static_cast<std::size_t>(l);
+    delta[k] = (y[k + 1] - y[k]) / std::max(kEps, c[k + 1] - c[k]);
+  }
+  m[0] = delta[0];
+  m[kLevels - 1] = delta[kLevels - 2];
+  for (int l = 1; l + 1 < kLevels; ++l) {
+    const auto k = static_cast<std::size_t>(l);
+    m[k] = (delta[k - 1] * delta[k] <= 0.0) ? 0.0 : 2.0 * delta[k - 1] * delta[k] / (delta[k - 1] + delta[k]);
+  }
   int l = 0;
   while (l + 1 < kLevels - 1 && jb >= c[static_cast<std::size_t>(l + 1)]) {
     ++l;
   }
-  const double lo = c[static_cast<std::size_t>(l)];
-  const double hi = c[static_cast<std::size_t>(l + 1)];
-  const double t = hi > lo ? (jb - lo) / (hi - lo) : 1.0;
-  return std::exp((1.0 - t) * std::log(kQ[l]) + t * std::log(kQ[l + 1]));
+  const auto k = static_cast<std::size_t>(l);
+  const double h = std::max(kEps, c[k + 1] - c[k]);
+  const double t = std::clamp((jb - c[k]) / h, 0.0, 1.0);
+  const double t2 = t * t, t3 = t2 * t;
+  const double logp = (2 * t3 - 3 * t2 + 1) * y[k] + (t3 - 2 * t2 + t) * h * m[k] + (-2 * t3 + 3 * t2) * y[k + 1] + (t3 - t2) * h * m[k + 1];
+  return std::exp(logp);
 }
 
 double jb_critical_(double alpha, std::int64_t n, const Config& cfg) {

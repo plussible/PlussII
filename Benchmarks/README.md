@@ -57,6 +57,7 @@ How to read them:
 | [Chemistry against numpy and scipy](PlussMa/NATSCI_CHEMISTRY_BENCHMARKING.md) | JMAK and Avrami, Eyring, Flory-Huggins binodals, Langmuir and BET isotherms |
 | [Classification and regression reports against scikit-learn, SciPy and statsmodels](PlussMa/REGRESSION_REPORT_PARITY.md) | Accuracy of `classification::report`, `ols_report` and `glm_report` on 1192 values |
 | [Stats distributions against R](PlussMa/STATS_DISTRIBUTIONS_PARITY.md) | `pdf`, `logpdf`, `cdf`, `logcdf` and `icdf` of 26 families against R's `d`, `p` and `q` functions (or a closed formula), tails included |
+| [Stats hypothesis tests against R](PlussMa/STATS_TESTS_PARITY.md) | The t, variance, rank, Kolmogorov-Smirnov, ANOVA, chi-square, binomial, Fisher, symmetry, normality and kappa tests against R, with the Jarque-Bera p-value against a simulated null |
 
 ## PlussAI: machine learning
 

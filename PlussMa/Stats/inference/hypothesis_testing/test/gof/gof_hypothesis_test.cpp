@@ -68,6 +68,15 @@ int main() {
     }
 
     {
+      // the p-value agrees with the simulated null distribution of 2,000,000 normal samples of 30 values (0.06508 +/- 0.0002)
+      std::vector<double> v;
+      for (int i = 0; i < 30; ++i) v.push_back(std::exp(static_cast<double>(i) / 12.0));
+      const auto r = hyp::jbtest(make_vec(v), 0.05, cfg);
+      expect(std::abs(r.stat - 3.692598945) < 1e-8, "jbtest statistic of an exponential ramp");
+      expect(std::abs(r.pvalue - 0.06508) < 0.0008, "jbtest p-value against the simulated null");
+    }
+
+    {
       const Series obs = make_vec({18.0, 21.0, 16.0, 25.0});
       const Series exp = make_vec({20.0, 20.0, 20.0, 20.0});
       hyp::ChiGofOptions opt;
