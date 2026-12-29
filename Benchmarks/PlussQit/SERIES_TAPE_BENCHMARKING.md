@@ -4,7 +4,7 @@ Date: 2026-12-28. This report covers the reverse-mode tape behind every differen
 
 ## Environment
 
-University cluster (ARC), node `cn2` of partition `cpu2026-bf24`, taken whole with `sbatch --exclusive`: 2 sockets, 128 cores, 256 hardware threads, Intel Xeon 6760P, 1 TB, Linux 4.18 with glibc 2.28, gcc 13.2 (conda-forge), `pluss run --release`. The load average was 0.35 when the job started. Both builds were compiled and run on that node in the same job, interleaved, three rounds each. The Series library is the only code involved; no GPU.
+The cluster, node `cn2` of partition `cpu2026-bf24`, taken whole with `sbatch --exclusive`: 2 sockets, 128 cores, 256 hardware threads, Intel Xeon 6760P, 1 TB, Linux 4.18 with glibc 2.28, gcc 13.2 (conda-forge), `pluss run --release`. The load average was 0.35 when the job started. Both builds were compiled and run on that node in the same job, interleaved, three rounds each. The Series library is the only code involved; no GPU.
 
 The program is `PlussQit/examples/CodeM/series_tape_bench.cpp`. To repeat a run: `pluss run --project <checkout> --release PlussQit/examples/CodeM/series_tape_bench.cpp -- 800 30 32`.
 
