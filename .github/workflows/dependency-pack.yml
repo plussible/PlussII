@@ -231,6 +231,8 @@ jobs:
           path: plussii-${{ env.PACK }}-*.tar.gz
           if-no-files-found: error
 
+  # windows: the AVX-512 kernels (SkylakeX and later) are left out of the Windows library. Built with clang-cl they crashed
+  # (a 1024 x 1024 product on a machine that chose them), so those CPUs use the AVX2 kernels, which are the ones tested here.
   windows:
     runs-on: windows-2022
     timeout-minutes: 120
@@ -257,7 +259,7 @@ jobs:
         shell: cmd
         run: |
           call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
-          cmake -S OpenBLAS-0.3.34 -B ob -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_ASM_COMPILER=clang-cl "-DCMAKE_C_FLAGS=-w" "-DCMAKE_CXX_FLAGS=-w" -DDYNAMIC_ARCH=ON -DNOFORTRAN=ON -DC_LAPACK=ON -DNUM_THREADS=256 -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DCMAKE_INSTALL_PREFIX=%CD%\ob_install
+          cmake -S OpenBLAS-0.3.34 -B ob -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_ASM_COMPILER=clang-cl "-DCMAKE_C_FLAGS=-w" "-DCMAKE_CXX_FLAGS=-w" -DDYNAMIC_ARCH=ON "-DDYNAMIC_LIST=HASWELL;ZEN;SANDYBRIDGE;NEHALEM" -DNOFORTRAN=ON -DC_LAPACK=ON -DNUM_THREADS=256 -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DCMAKE_INSTALL_PREFIX=%CD%\ob_install
           if errorlevel 1 exit /b 1
           cmake --build ob --parallel > ob_build.log 2>&1
           if errorlevel 1 (type ob_build.log | findstr /i /c:"error" /c:"FAILED" & exit /b 1)
