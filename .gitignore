@@ -207,3 +207,9 @@ PlussMic/docs/sphinx/_build/
 /PlussTils/docs/sphinx/api/bi*.md
 /PlussTils/docs/sphinx/api/bi*/
 /PlussTils/docs/sphinx/manual/bi*.md
+
+# compiled example programs (extensionless files next to the sources) are never tracked
+/PlussMic/examples/kindle/reference/stream/*
+!/PlussMic/examples/kindle/reference/stream/*.*
+/PlussMic/examples/scribble/reference/slot/*
+!/PlussMic/examples/scribble/reference/slot/*.*
