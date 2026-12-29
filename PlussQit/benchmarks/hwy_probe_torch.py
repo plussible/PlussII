@@ -35,6 +35,6 @@ for n in ([100000, 1000000] if quick else [100000, 1000000, 10000000]):
             "sin": lambda: torch.sin(a, out=out),
         }
         if dt == torch.float32:
-            ops["relu"] = lambda: torch.relu(a, out=out)
+            ops["relu"] = lambda: torch.clamp_min(a, 0.0, out=out)
         for op, fn in ops.items():
             print(json.dumps({"lib": "torch", "op": op, "dtype": name, "n": n, "ms": round(median_ms(reps, fn), 6), "reps": reps}), flush=True)
