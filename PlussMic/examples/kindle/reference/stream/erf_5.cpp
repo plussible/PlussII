@@ -1,0 +1,10 @@
+#include <pluss/pluss.h>
+#include <pluss/tils/kit/output.h>
+
+int main() {
+  using pluss::kindle::Stream;
+  pluss::tils::OutputEngine out;
+  const auto data = Stream(pluss::make_series({-1.0, 0.0, 0.5}), std::nullopt, pluss::table::Shelf(pluss::make_note({"first", "second", "third"})));
+  out.writeln(data.erf());
+  return 0;
+}
