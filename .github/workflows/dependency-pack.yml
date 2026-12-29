@@ -171,7 +171,7 @@ jobs:
         run: |
           cmake -S OpenBLAS-0.3.34 -B ob -G Ninja -DCMAKE_BUILD_TYPE=Release -DDYNAMIC_ARCH=ON -DNOFORTRAN=ON -DC_LAPACK=ON \
             -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
-            -DCMAKE_INSTALL_PREFIX="$PWD/ob_install"
+            -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_INSTALL_PREFIX="$PWD/ob_install"
           cmake --build ob --parallel "$(nproc)"
           cmake --install ob
 
