@@ -14,7 +14,13 @@ function optim_vs_matlab(work, outfile)
     A = reshape(rd(['lp_' tag '_A']), n, m)'; b = rd(['lp_' tag '_b']); c = rd(['lp_' tag '_c']);
     reps = 7; if m >= 500, reps = 3; end
     for v = {{'interior-point', 'matlab linprog interior-point', 'lp_ipm_'}, {'dual-simplex-highs', 'matlab linprog dual-simplex', 'lp_simplex_'}}
-      alg = v{1}{1}; opts = optimoptions('linprog', 'Algorithm', alg, quiet{:});
+      alg = v{1}{1};
+      try
+        opts = optimoptions('linprog', 'Algorithm', alg, quiet{:});
+      catch
+        % releases before R2024a have no 'dual-simplex-highs': their 'dual-simplex' is the nearest algorithm
+        alg = 'dual-simplex'; opts = optimoptions('linprog', 'Algorithm', alg, quiet{:});
+      end
       f = @() linprog(c, A, b, [], [], zeros(n,1), 10*ones(n,1), opts);
       [~, fv, flag, o] = f(); it = 0; if isfield(o, 'iterations'), it = o.iterations; end
       emit(v{1}{2}, [v{1}{3} tag], med(f, reps), fv, it, flag == 1);

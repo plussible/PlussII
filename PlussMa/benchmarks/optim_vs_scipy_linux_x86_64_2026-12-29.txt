@@ -1,0 +1,51 @@
+machine: Linux-4.18.0-553.200.1.el8_10.0.1.x86_64-x86_64-with-glibc2.28 x86_64; cores 52; scipy 1.18.1, numpy 2.2.2
+| case | solver | ms | objective | iterations | converged |
+|---|---|---:|---:|---:|---|
+| lp_ipm_50x100 | pluss | 44.55 | -202.1392 | 13 | yes |
+| lp_ipm_50x100 | scipy highs-ipm | 7.23 | -202.1392 | 11 | yes |
+| lp_simplex_50x100 | pluss | 18.01 | -202.1392 | 362 | yes |
+| lp_simplex_50x100 | scipy highs-ds | 4.758 | -202.1392 | 50 | yes |
+| lp_ipm_200x400 | pluss | 244.8 | -846.95245 | 16 | yes |
+| lp_ipm_200x400 | scipy highs-ipm | 95.45 | -846.95245 | 13 | yes |
+| lp_simplex_200x400 | pluss | 896.3 | -846.95245 | 5502 | yes |
+| lp_simplex_200x400 | scipy highs-ds | 48.89 | -846.95245 | 145 | yes |
+| lp_ipm_500x1000 | pluss | 2376 | -2024.3159 | 22 | yes |
+| lp_ipm_500x1000 | scipy highs-ipm | 762.8 | -2024.3159 | 17 | yes |
+| lp_simplex_500x1000 | pluss | 3.392e+04 | -2024.3159 | 38390 | yes |
+| lp_simplex_500x1000 | scipy highs-ds | 380.5 | -2024.3159 | 383 | yes |
+| milp_knapsack_24 | pluss | 4839 | -712 | 1355 | yes |
+| milp_knapsack_24 | scipy highs | 32.65 | -712 | 1 | yes |
+| milp_knapsack_40 | pluss | 1.545e+04 | -1153 | 3777 | yes |
+| milp_knapsack_40 | scipy highs | 36.12 | -1153 | 1 | yes |
+| qp_box_50 | pluss | 2.78 | -19.539796 | 40 | yes |
+| qp_box_50 | scipy L-BFGS-B | 1.536 | -19.539796 | 30 | yes |
+| qp_simplex_50 | pluss | 16.72 | -1.7676766 | 290 | yes |
+| qp_simplex_50 | scipy SLSQP | 2.101 | -1.7675898 | 5 | yes |
+| qp_box_200 | pluss | 16.93 | -89.264092 | 30 | yes |
+| qp_box_200 | scipy L-BFGS-B | 12.32 | -89.264094 | 32 | yes |
+| qp_simplex_200 | pluss | 584.6 | -3.6233912 | 2080 | yes |
+| qp_simplex_200 | scipy SLSQP | 478 | -3.6223854 | 13 | no |
+| roots_illinois_1 | pluss | 0.42 | 4.4408921e-16 | 16 | yes |
+| roots_illinois_1 | scipy brentq loop | 0.01631 | 3.9968029e-15 | 0 | yes |
+| roots_newton_1 | pluss | 0.296 | 2.220446e-16 | 16 | yes |
+| roots_newton_1 | scipy newton | 0.08469 | 2.220446e-16 | 0 | yes |
+| roots_illinois_1000 | pluss | 18.38 | 2.8421709e-13 | 200 | yes |
+| roots_illinois_1000 | scipy brentq loop | 15.58 | 4.4110493e-11 | 0 | yes |
+| roots_newton_1000 | pluss | 1.232 | 5.6843419e-14 | 16 | yes |
+| roots_newton_1000 | scipy newton | 0.3371 | 5.6843419e-14 | 0 | yes |
+| roots_illinois_100000 | pluss | 1090 | 6.2527761e-13 | 200 | yes |
+| roots_illinois_100000 | scipy brentq loop | 1556 | 4.456524e-11 | 0 | yes |
+| roots_newton_100000 | pluss | 69.72 | 1.1368684e-13 | 16 | yes |
+| roots_newton_100000 | scipy newton | 17.45 | 1.1368684e-13 | 0 | yes |
+| rosenbrock_septima_lbfgs_10 | pluss | 43.37 | 1.3619196e-19 | 108 | yes |
+| rosenbrock_septima_lbfgs_10 | scipy L-BFGS-B | 5.299 | 1.0443104e-11 | 88 | yes |
+| rosenbrock_optima_10 | pluss | 21.23 | 1.0601368e-09 | 78 | yes |
+| rosenbrock_optima_10 | scipy BFGS | 10.89 | 3.9865791 | 86 | yes |
+| rosenbrock_septima_lbfgs_100 | pluss | 270.4 | 7.0765405e-19 | 606 | yes |
+| rosenbrock_septima_lbfgs_100 | scipy L-BFGS-B | 40.19 | 9.37774e-10 | 613 | yes |
+| rosenbrock_optima_100 | pluss | 963.8 | 2.4116789e-09 | 512 | yes |
+| rosenbrock_optima_100 | scipy BFGS | 167.4 | 5.8213202e-21 | 651 | yes |
+| ball_constrained_10_optima | pluss | 8.83 | 8.5514332 | 22 | yes |
+| ball_constrained_10_optima | scipy SLSQP | 0.4481 | 8.5514333 | 8 | yes |
+| qp_simplex_50_tight | pluss | 27.83 | -1.7675899 | 490 | yes |
+| qp_simplex_200_tight | pluss | 1072 | -3.6223864 | 3840 | yes |

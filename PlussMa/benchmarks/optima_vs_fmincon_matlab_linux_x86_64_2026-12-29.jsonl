@@ -1,0 +1,44 @@
+{"lib":"matlab fmincon interior-point","case":"hs_6","ms":29.96900,"objective":1.088916868e-17,"iterations":8,"evals":34,"ok":1,"viol":3.34e-09}
+{"lib":"matlab fmincon sqp","case":"hs_6","ms":4.43500,"objective":5.315869595e-17,"iterations":9,"evals":56,"ok":1,"viol":2.28e-11}
+{"lib":"matlab fmincon interior-point","case":"hs_12","ms":11.87000,"objective":-29.999998,"iterations":8,"evals":30,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp","case":"hs_12","ms":2.04300,"objective":-30,"iterations":8,"evals":29,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point","case":"hs_21","ms":7.03200,"objective":-99.95999998,"iterations":11,"evals":39,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp","case":"hs_21","ms":1.12200,"objective":-99.96,"iterations":2,"evals":10,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point","case":"hs_26","ms":17.21000,"objective":1.541084031e-10,"iterations":20,"evals":137,"ok":1,"viol":3.92e-10}
+{"lib":"matlab fmincon sqp","case":"hs_26","ms":4.70400,"objective":8.484544678e-11,"iterations":26,"evals":124,"ok":1,"viol":4.69e-07}
+{"lib":"matlab fmincon interior-point","case":"hs_35","ms":5.50300,"objective":0.1111115111,"iterations":11,"evals":48,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp","case":"hs_35","ms":1.75400,"objective":0.1111111111,"iterations":7,"evals":32,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point","case":"hs_71","ms":5.37800,"objective":17.01402129,"iterations":8,"evals":46,"ok":1,"viol":6.29e-11}
+{"lib":"matlab fmincon sqp","case":"hs_71","ms":1.96000,"objective":17.01401729,"iterations":5,"evals":30,"ok":1,"viol":3.59e-11}
+{"lib":"matlab fmincon interior-point gradient supplied","case":"hs_6","ms":7.97800,"objective":1.722669586e-17,"iterations":8,"evals":16,"ok":1,"viol":3.34e-09}
+{"lib":"matlab fmincon sqp gradient supplied","case":"hs_6","ms":3.90800,"objective":2.546567516e-20,"iterations":9,"evals":45,"ok":1,"viol":2.31e-11}
+{"lib":"matlab fmincon interior-point gradient supplied","case":"hs_12","ms":4.77800,"objective":-29.999998,"iterations":8,"evals":12,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp gradient supplied","case":"hs_12","ms":2.04300,"objective":-30,"iterations":8,"evals":19,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point gradient supplied","case":"hs_21","ms":6.02000,"objective":-99.95999998,"iterations":11,"evals":15,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp gradient supplied","case":"hs_21","ms":1.08600,"objective":-99.96,"iterations":2,"evals":6,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point gradient supplied","case":"hs_26","ms":19.45500,"objective":1.673070752e-10,"iterations":20,"evals":74,"ok":1,"viol":3.55e-10}
+{"lib":"matlab fmincon sqp gradient supplied","case":"hs_26","ms":5.64700,"objective":1.971101933e-12,"iterations":28,"evals":73,"ok":1,"viol":6.57e-07}
+{"lib":"matlab fmincon interior-point gradient supplied","case":"hs_35","ms":5.54500,"objective":0.1111115111,"iterations":11,"evals":12,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp gradient supplied","case":"hs_35","ms":1.77700,"objective":0.1111111111,"iterations":7,"evals":15,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point gradient supplied","case":"hs_71","ms":5.37300,"objective":17.01402129,"iterations":8,"evals":10,"ok":1,"viol":6.22e-11}
+{"lib":"matlab fmincon sqp gradient supplied","case":"hs_71","ms":1.52200,"objective":17.01401729,"iterations":5,"evals":11,"ok":1,"viol":3.53e-11}
+{"lib":"matlab fmincon interior-point","case":"garch11_40","ms":27.22200,"objective":13.76313775,"iterations":56,"evals":248,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp","case":"garch11_40","ms":2.61000,"objective":13.76313647,"iterations":6,"evals":46,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point gradient supplied","case":"garch11_40","ms":20.41300,"objective":13.76313807,"iterations":48,"evals":66,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp gradient supplied","case":"garch11_40","ms":2.23800,"objective":13.76313647,"iterations":6,"evals":31,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point","case":"garch11_200","ms":13.95700,"objective":67.82618543,"iterations":24,"evals":122,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp","case":"garch11_200","ms":6.74100,"objective":67.82618543,"iterations":27,"evals":164,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point gradient supplied","case":"garch11_200","ms":15.79500,"objective":67.82618543,"iterations":29,"evals":49,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp gradient supplied","case":"garch11_200","ms":10.50400,"objective":67.82618543,"iterations":27,"evals":110,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point","case":"garch11_800","ms":19.41600,"objective":342.3006678,"iterations":31,"evals":149,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp","case":"garch11_800","ms":8.14600,"objective":342.3006678,"iterations":19,"evals":136,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point gradient supplied","case":"garch11_800","ms":25.93200,"objective":342.3006678,"iterations":31,"evals":52,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp gradient supplied","case":"garch11_800","ms":22.93400,"objective":342.3006678,"iterations":19,"evals":95,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point","case":"sv_qml_300","ms":17.23000,"objective":644.9353886,"iterations":25,"evals":134,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp","case":"sv_qml_300","ms":6.83400,"objective":644.9353886,"iterations":24,"evals":128,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point","case":"sv_pf_300","ms":793.85100,"objective":258.9488455,"iterations":11,"evals":109,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp","case":"sv_pf_300","ms":737.01000,"objective":251.4212716,"iterations":11,"evals":105,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point","case":"sv_qml_1000","ms":29.91200,"objective":2238.261818,"iterations":31,"evals":186,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp","case":"sv_qml_1000","ms":6.36100,"objective":2238.261818,"iterations":16,"evals":88,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point","case":"sv_pf_1000","ms":2833.70800,"objective":903.8703363,"iterations":16,"evals":121,"ok":1,"viol":0}
+{"lib":"matlab fmincon sqp","case":"sv_pf_1000","ms":2470.51000,"objective":903.4716209,"iterations":8,"evals":104,"ok":1,"viol":0}

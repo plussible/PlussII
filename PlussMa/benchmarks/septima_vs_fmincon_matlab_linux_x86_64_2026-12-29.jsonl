@@ -1,0 +1,12 @@
+{"lib":"matlab fminunc quasi-newton","case":"rosenbrock_10","ms":1362.86,"objective":4.378797127e-10,"iterations":76,"evals":85,"ok":1,"viol":0,"grad":0.000628354}
+{"lib":"matlab fmincon interior-point","case":"rosenbrock_10","ms":579.131,"objective":8.295766475e-16,"iterations":73,"evals":87,"ok":1,"viol":0,"grad":5.80711e-07}
+{"lib":"matlab fminunc quasi-newton","case":"rosenbrock_100","ms":67.293,"objective":1.523492573e-09,"iterations":504,"evals":565,"ok":1,"viol":0,"grad":0.000552068}
+{"lib":"matlab fmincon interior-point","case":"rosenbrock_100","ms":466.229,"objective":4.062968647e-15,"iterations":527,"evals":607,"ok":1,"viol":0,"grad":5.72819e-07}
+{"lib":"matlab fminunc quasi-newton","case":"rosenbrock_1000","ms":2962.85,"objective":785.2986294,"iterations":1001,"evals":1122,"ok":0,"viol":0,"grad":4.01685}
+{"lib":"matlab fmincon interior-point","case":"rosenbrock_1000","ms":5036.01,"objective":790.1941377,"iterations":1000,"evals":1127,"ok":0,"viol":0,"grad":6.06915}
+{"lib":"matlab fmincon interior-point","case":"simplex_ls_50","ms":134.32,"objective":71.92785088,"iterations":18,"evals":19,"ok":1,"viol":0,"grad":47.1936}
+{"lib":"matlab fmincon sqp","case":"simplex_ls_50","ms":109.359,"objective":71.92783768,"iterations":37,"evals":199,"ok":1,"viol":0,"grad":47.1936}
+{"lib":"matlab fmincon interior-point","case":"simplex_ls_200","ms":105.214,"objective":386.133796,"iterations":17,"evals":18,"ok":1,"viol":0,"grad":101.731}
+{"lib":"matlab fmincon sqp","case":"simplex_ls_200","ms":594.251,"objective":386.133783,"iterations":77,"evals":515,"ok":1,"viol":0,"grad":101.731}
+{"lib":"matlab fmincon interior-point","case":"simplex_ls_500","ms":168.281,"objective":899.7930183,"iterations":22,"evals":23,"ok":1,"viol":0,"grad":176.316}
+{"lib":"matlab fmincon sqp","case":"simplex_ls_500","ms":3314.28,"objective":899.7930112,"iterations":109,"evals":890,"ok":1,"viol":0,"grad":176.316}

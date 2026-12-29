@@ -18,7 +18,9 @@ for k = 1:size(F,1)
     t0 = tic; [~,fv,fl,out] = fminsearch(@(x) ff(x), x0, optimset('MaxFunEvals',budget,'MaxIter',1e6,'Display','off')); log1(fid,'fminsearch (unbounded)',nm,s,toc(t0),fv,out.funcCount,fl>0);
     t0 = tic; [~,fv,fl,out] = patternsearch(ff, x0, [],[],[],[], lb, ub, [], optimoptions('patternsearch','MaxFunctionEvaluations',budget,'MaxIterations',1e6,'Display','off')); log1(fid,'patternsearch',nm,s,toc(t0),fv,out.funccount,fl>0);
     t0 = tic; [~,fv,fl,out] = ga(ff, n, [],[],[],[], lb, ub, [], optimoptions('ga','PopulationSize',pop,'MaxGenerations',floor(budget/pop),'Display','off','InitialPopulationMatrix',x0)); log1(fid,'ga',nm,s,toc(t0),fv,out.funccount,fl>0);
-    t0 = tic; [~,fv,fl,out] = particleswarm(ff, n, lb, ub, optimoptions('particleswarm','SwarmSize',pop,'MaxIterations',floor(budget/pop),'MaxStallIterations',1e6,'Display','off','InitialPoints',x0)); log1(fid,'particleswarm',nm,s,toc(t0),fv,out.funccount,fl>0);
+    % releases before R2024b name the starting swarm 'InitialSwarmMatrix' where later ones say 'InitialPoints'
+    try, po = optimoptions('particleswarm','SwarmSize',pop,'MaxIterations',floor(budget/pop),'MaxStallIterations',1e6,'Display','off','InitialPoints',x0); catch, po = optimoptions('particleswarm','SwarmSize',pop,'MaxIterations',floor(budget/pop),'MaxStallIterations',1e6,'Display','off','InitialSwarmMatrix',x0); end
+    t0 = tic; [~,fv,fl,out] = particleswarm(ff, n, lb, ub, po); log1(fid,'particleswarm',nm,s,toc(t0),fv,out.funccount,fl>0);
   end
 end
 fclose(fid);

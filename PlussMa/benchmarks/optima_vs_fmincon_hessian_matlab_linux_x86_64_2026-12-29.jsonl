@@ -1,0 +1,10 @@
+{"lib":"matlab fmincon interior-point (gradient supplied)","case":"hs_6","ms":35.95300,"objective":1.722669586e-17,"iterations":8,"evals":16,"ok":1,"viol":3.34e-09}
+{"lib":"matlab fmincon interior-point (gradient and Hessian supplied)","case":"hs_6","ms":6.22200,"objective":0,"iterations":5,"evals":8,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point (gradient supplied)","case":"hs_12","ms":13.03600,"objective":-29.999998,"iterations":8,"evals":12,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point (gradient and Hessian supplied)","case":"hs_12","ms":5.49400,"objective":-29.999998,"iterations":8,"evals":10,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point (gradient supplied)","case":"hs_21","ms":8.45500,"objective":-99.95999998,"iterations":11,"evals":15,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point (gradient and Hessian supplied)","case":"hs_21","ms":5.48500,"objective":-99.95999998,"iterations":8,"evals":9,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point (gradient supplied)","case":"hs_26","ms":19.71000,"objective":1.673070752e-10,"iterations":20,"evals":74,"ok":1,"viol":3.55e-10}
+{"lib":"matlab fmincon interior-point (gradient and Hessian supplied)","case":"hs_26","ms":9.05300,"objective":2.173929986e-12,"iterations":19,"evals":20,"ok":1,"viol":8.29e-07}
+{"lib":"matlab fmincon interior-point (gradient supplied)","case":"hs_35","ms":6.42800,"objective":0.1111115111,"iterations":11,"evals":12,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point (gradient and Hessian supplied)","case":"hs_35","ms":5.44700,"objective":0.1111111312,"iterations":8,"evals":9,"ok":1,"viol":0}

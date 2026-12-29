@@ -1,0 +1,240 @@
+{"lib":"pluss DFO NelderMead","case":"rastrigin_2","seed":1,"ms":13.4906,"objective":31.8385,"evals":120,"ok":1}
+{"lib":"pluss DFO NelderMead","case":"rastrigin_2","seed":2,"ms":5.11674,"objective":16.9142,"evals":109,"ok":1}
+{"lib":"pluss DFO NelderMead","case":"rastrigin_2","seed":3,"ms":4.66294,"objective":24.8738,"evals":100,"ok":1}
+{"lib":"pluss DFO NelderMead","case":"rastrigin_2","seed":4,"ms":4.96813,"objective":7.95966,"evals":107,"ok":1}
+{"lib":"pluss DFO NelderMead","case":"rastrigin_2","seed":5,"ms":4.98516,"objective":49.7474,"evals":108,"ok":1}
+{"lib":"pluss DFO PatternSearch","case":"rastrigin_2","seed":1,"ms":14.8103,"objective":7.77156e-12,"evals":1145,"ok":1}
+{"lib":"pluss DFO PatternSearch","case":"rastrigin_2","seed":2,"ms":14.7081,"objective":1.51685e-10,"evals":1159,"ok":1}
+{"lib":"pluss DFO PatternSearch","case":"rastrigin_2","seed":3,"ms":14.4771,"objective":7.88258e-11,"evals":1104,"ok":1}
+{"lib":"pluss DFO PatternSearch","case":"rastrigin_2","seed":4,"ms":15.1589,"objective":7.07043e-11,"evals":1173,"ok":1}
+{"lib":"pluss DFO PatternSearch","case":"rastrigin_2","seed":5,"ms":13.6036,"objective":1.00233e-10,"evals":1068,"ok":1}
+{"lib":"pluss DFO DifferentialEvolution","case":"rastrigin_2","seed":1,"ms":195.381,"objective":1.77636e-15,"evals":7100,"ok":1}
+{"lib":"pluss DFO DifferentialEvolution","case":"rastrigin_2","seed":2,"ms":245.896,"objective":0,"evals":9100,"ok":1}
+{"lib":"pluss DFO DifferentialEvolution","case":"rastrigin_2","seed":3,"ms":218.683,"objective":1.77636e-15,"evals":8100,"ok":1}
+{"lib":"pluss DFO DifferentialEvolution","case":"rastrigin_2","seed":4,"ms":246.475,"objective":0,"evals":9100,"ok":1}
+{"lib":"pluss DFO DifferentialEvolution","case":"rastrigin_2","seed":5,"ms":246.766,"objective":1.77636e-15,"evals":9100,"ok":1}
+{"lib":"pluss DFO ParticleSwarm","case":"rastrigin_2","seed":1,"ms":344.307,"objective":1.77636e-15,"evals":13231,"ok":1}
+{"lib":"pluss DFO ParticleSwarm","case":"rastrigin_2","seed":2,"ms":395.955,"objective":1.77636e-15,"evals":15251,"ok":1}
+{"lib":"pluss DFO ParticleSwarm","case":"rastrigin_2","seed":3,"ms":395.105,"objective":0,"evals":15251,"ok":1}
+{"lib":"pluss DFO ParticleSwarm","case":"rastrigin_2","seed":4,"ms":290.639,"objective":1.77636e-15,"evals":11211,"ok":1}
+{"lib":"pluss DFO ParticleSwarm","case":"rastrigin_2","seed":5,"ms":422.613,"objective":1.77636e-15,"evals":16261,"ok":1}
+{"lib":"pluss DFO NelderMead","case":"rastrigin_10","seed":1,"ms":107.292,"objective":82.5811,"evals":1346,"ok":1}
+{"lib":"pluss DFO NelderMead","case":"rastrigin_10","seed":2,"ms":105.218,"objective":74.6215,"evals":1310,"ok":1}
+{"lib":"pluss DFO NelderMead","case":"rastrigin_10","seed":3,"ms":145.351,"objective":77.6063,"evals":1816,"ok":1}
+{"lib":"pluss DFO NelderMead","case":"rastrigin_10","seed":4,"ms":79.0673,"objective":71.6366,"evals":999,"ok":1}
+{"lib":"pluss DFO NelderMead","case":"rastrigin_10","seed":5,"ms":75.2964,"objective":136.308,"evals":933,"ok":1}
+{"lib":"pluss DFO PatternSearch","case":"rastrigin_10","seed":1,"ms":207.86,"objective":5.42709e-10,"evals":8730,"ok":1}
+{"lib":"pluss DFO PatternSearch","case":"rastrigin_10","seed":2,"ms":256.291,"objective":8.2904e-10,"evals":9808,"ok":1}
+{"lib":"pluss DFO PatternSearch","case":"rastrigin_10","seed":3,"ms":204.642,"objective":5.84228e-10,"evals":8716,"ok":1}
+{"lib":"pluss DFO PatternSearch","case":"rastrigin_10","seed":4,"ms":229.245,"objective":4.46722e-10,"evals":9317,"ok":1}
+{"lib":"pluss DFO PatternSearch","case":"rastrigin_10","seed":5,"ms":213.273,"objective":5.52179e-10,"evals":9017,"ok":1}
+{"lib":"pluss DFO DifferentialEvolution","case":"rastrigin_10","seed":1,"ms":558.93,"objective":16.1538,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"rastrigin_10","seed":2,"ms":561.031,"objective":29.449,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"rastrigin_10","seed":3,"ms":558.565,"objective":4.17211,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"rastrigin_10","seed":4,"ms":560.732,"objective":17.3723,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"rastrigin_10","seed":5,"ms":558.858,"objective":19.3201,"evals":20000,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"rastrigin_10","seed":1,"ms":542.969,"objective":4.9748,"evals":20098,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"rastrigin_10","seed":2,"ms":546.255,"objective":0.994959,"evals":20098,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"rastrigin_10","seed":3,"ms":539.413,"objective":1.98992,"evals":20098,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"rastrigin_10","seed":4,"ms":544.632,"objective":4.9748,"evals":20098,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"rastrigin_10","seed":5,"ms":543.819,"objective":2.98489,"evals":20098,"ok":0}
+{"lib":"pluss DFO NelderMead","case":"ackley_10","seed":1,"ms":102.315,"objective":19.5252,"evals":1196,"ok":1}
+{"lib":"pluss DFO NelderMead","case":"ackley_10","seed":2,"ms":145.236,"objective":19.3241,"evals":1676,"ok":1}
+{"lib":"pluss DFO NelderMead","case":"ackley_10","seed":3,"ms":178.156,"objective":19.4377,"evals":2069,"ok":1}
+{"lib":"pluss DFO NelderMead","case":"ackley_10","seed":4,"ms":110.326,"objective":19.1932,"evals":1290,"ok":1}
+{"lib":"pluss DFO NelderMead","case":"ackley_10","seed":5,"ms":444.01,"objective":19.8187,"evals":5083,"ok":1}
+{"lib":"pluss DFO PatternSearch","case":"ackley_10","seed":1,"ms":299.517,"objective":2.21818e-06,"evals":10134,"ok":1}
+{"lib":"pluss DFO PatternSearch","case":"ackley_10","seed":2,"ms":256.137,"objective":2.42751e-06,"evals":8637,"ok":1}
+{"lib":"pluss DFO PatternSearch","case":"ackley_10","seed":3,"ms":248.451,"objective":2.23437e-06,"evals":8609,"ok":1}
+{"lib":"pluss DFO PatternSearch","case":"ackley_10","seed":4,"ms":227.88,"objective":2.04636e-06,"evals":8090,"ok":1}
+{"lib":"pluss DFO PatternSearch","case":"ackley_10","seed":5,"ms":266.69,"objective":2.31935e-06,"evals":8938,"ok":1}
+{"lib":"pluss DFO DifferentialEvolution","case":"ackley_10","seed":1,"ms":671.798,"objective":1.67813e-08,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"ackley_10","seed":2,"ms":669.76,"objective":4.65939e-08,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"ackley_10","seed":3,"ms":670.735,"objective":3.58644e-08,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"ackley_10","seed":4,"ms":668.821,"objective":4.564e-08,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"ackley_10","seed":5,"ms":670.584,"objective":2.26847e-08,"evals":20000,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"ackley_10","seed":1,"ms":639.057,"objective":3.24185e-14,"evals":20098,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"ackley_10","seed":2,"ms":292.647,"objective":2.31685,"evals":9191,"ok":1}
+{"lib":"pluss DFO ParticleSwarm","case":"ackley_10","seed":3,"ms":325.49,"objective":2.31685,"evals":10201,"ok":1}
+{"lib":"pluss DFO ParticleSwarm","case":"ackley_10","seed":4,"ms":643.564,"objective":1.60316e-13,"evals":20098,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"ackley_10","seed":5,"ms":659.572,"objective":4.44089e-16,"evals":20098,"ok":0}
+{"lib":"pluss DFO NelderMead","case":"rosenbrock_10","seed":1,"ms":970.11,"objective":3.54377e-09,"evals":11366,"ok":1}
+{"lib":"pluss DFO NelderMead","case":"rosenbrock_10","seed":2,"ms":755.113,"objective":1.40103e-08,"evals":8834,"ok":1}
+{"lib":"pluss DFO NelderMead","case":"rosenbrock_10","seed":3,"ms":658.541,"objective":3.98658,"evals":7676,"ok":1}
+{"lib":"pluss DFO NelderMead","case":"rosenbrock_10","seed":4,"ms":240.918,"objective":7.39243e-09,"evals":2883,"ok":1}
+{"lib":"pluss DFO NelderMead","case":"rosenbrock_10","seed":5,"ms":788.365,"objective":1.8508e-08,"evals":9286,"ok":1}
+{"lib":"pluss DFO PatternSearch","case":"rosenbrock_10","seed":1,"ms":1905.87,"objective":0.264472,"evals":20000,"ok":0}
+{"lib":"pluss DFO PatternSearch","case":"rosenbrock_10","seed":2,"ms":1920.94,"objective":4.6925,"evals":20000,"ok":0}
+{"lib":"pluss DFO PatternSearch","case":"rosenbrock_10","seed":3,"ms":1906.74,"objective":0.7308,"evals":20000,"ok":0}
+{"lib":"pluss DFO PatternSearch","case":"rosenbrock_10","seed":4,"ms":1919.43,"objective":0.313113,"evals":20000,"ok":0}
+{"lib":"pluss DFO PatternSearch","case":"rosenbrock_10","seed":5,"ms":1927.95,"objective":0.677961,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"rosenbrock_10","seed":1,"ms":618.025,"objective":5.04583,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"rosenbrock_10","seed":2,"ms":619.113,"objective":5.15743,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"rosenbrock_10","seed":3,"ms":614.811,"objective":1.01381e-09,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"rosenbrock_10","seed":4,"ms":619.227,"objective":5.10982,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"rosenbrock_10","seed":5,"ms":620.494,"objective":4.53189,"evals":20000,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"rosenbrock_10","seed":1,"ms":585.201,"objective":0.838627,"evals":20098,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"rosenbrock_10","seed":2,"ms":586.243,"objective":66.3253,"evals":20098,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"rosenbrock_10","seed":3,"ms":584.576,"objective":4.58425,"evals":20098,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"rosenbrock_10","seed":4,"ms":584.019,"objective":79.4154,"evals":20098,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"rosenbrock_10","seed":5,"ms":586.717,"objective":0.00186608,"evals":20098,"ok":0}
+{"lib":"pluss DFO NelderMead","case":"abs_sum_10","seed":1,"ms":1033.54,"objective":0.00012719,"evals":13419,"ok":1}
+{"lib":"pluss DFO NelderMead","case":"abs_sum_10","seed":2,"ms":1544.45,"objective":0.871753,"evals":20000,"ok":0}
+{"lib":"pluss DFO NelderMead","case":"abs_sum_10","seed":3,"ms":477.813,"objective":1.40195,"evals":6156,"ok":1}
+{"lib":"pluss DFO NelderMead","case":"abs_sum_10","seed":4,"ms":1047.72,"objective":0.025125,"evals":13498,"ok":1}
+{"lib":"pluss DFO NelderMead","case":"abs_sum_10","seed":5,"ms":589.269,"objective":1.56645,"evals":7529,"ok":1}
+{"lib":"pluss DFO PatternSearch","case":"abs_sum_10","seed":1,"ms":1034.98,"objective":1.82282,"evals":19669,"ok":1}
+{"lib":"pluss DFO PatternSearch","case":"abs_sum_10","seed":2,"ms":109.847,"objective":9,"evals":5554,"ok":1}
+{"lib":"pluss DFO PatternSearch","case":"abs_sum_10","seed":3,"ms":48.1805,"objective":11,"evals":2291,"ok":1}
+{"lib":"pluss DFO PatternSearch","case":"abs_sum_10","seed":4,"ms":1825.12,"objective":6.41206,"evals":20000,"ok":0}
+{"lib":"pluss DFO PatternSearch","case":"abs_sum_10","seed":5,"ms":1223.2,"objective":8.07643,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"abs_sum_10","seed":1,"ms":535.443,"objective":0.00210487,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"abs_sum_10","seed":2,"ms":532.413,"objective":1.01963e-05,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"abs_sum_10","seed":3,"ms":535.67,"objective":4.46091e-05,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"abs_sum_10","seed":4,"ms":534.674,"objective":3.06091e-05,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"abs_sum_10","seed":5,"ms":534.99,"objective":0.000754423,"evals":20000,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"abs_sum_10","seed":1,"ms":502.565,"objective":0.841082,"evals":20098,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"abs_sum_10","seed":2,"ms":505.943,"objective":1.33164,"evals":20098,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"abs_sum_10","seed":3,"ms":504.552,"objective":0.540208,"evals":20098,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"abs_sum_10","seed":4,"ms":521.714,"objective":1.06199,"evals":20098,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"abs_sum_10","seed":5,"ms":515.713,"objective":1.30939,"evals":20098,"ok":0}
+{"lib":"pluss DFO NelderMead","case":"sphere_30","seed":1,"ms":3691.58,"objective":7.43603,"evals":20000,"ok":0}
+{"lib":"pluss DFO NelderMead","case":"sphere_30","seed":2,"ms":3685.45,"objective":46.5846,"evals":20000,"ok":0}
+{"lib":"pluss DFO NelderMead","case":"sphere_30","seed":3,"ms":3674.31,"objective":6.66644,"evals":20000,"ok":0}
+{"lib":"pluss DFO NelderMead","case":"sphere_30","seed":4,"ms":3709.87,"objective":2.88551,"evals":20000,"ok":0}
+{"lib":"pluss DFO NelderMead","case":"sphere_30","seed":5,"ms":3710.35,"objective":30.1765,"evals":20001,"ok":0}
+{"lib":"pluss DFO PatternSearch","case":"sphere_30","seed":1,"ms":4434.6,"objective":3.62859e-08,"evals":20000,"ok":0}
+{"lib":"pluss DFO PatternSearch","case":"sphere_30","seed":2,"ms":4419.19,"objective":6.19632e-08,"evals":20000,"ok":0}
+{"lib":"pluss DFO PatternSearch","case":"sphere_30","seed":3,"ms":4432.44,"objective":4.87217e-08,"evals":20000,"ok":0}
+{"lib":"pluss DFO PatternSearch","case":"sphere_30","seed":4,"ms":4411.84,"objective":2.72249e-08,"evals":20000,"ok":0}
+{"lib":"pluss DFO PatternSearch","case":"sphere_30","seed":5,"ms":4437.49,"objective":5.21939e-07,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"sphere_30","seed":1,"ms":451.029,"objective":0.00798132,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"sphere_30","seed":2,"ms":450.328,"objective":0.0126827,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"sphere_30","seed":3,"ms":450.459,"objective":0.014871,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"sphere_30","seed":4,"ms":451.57,"objective":0.00969346,"evals":20000,"ok":0}
+{"lib":"pluss DFO DifferentialEvolution","case":"sphere_30","seed":5,"ms":448.691,"objective":0.00872818,"evals":20000,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"sphere_30","seed":1,"ms":409.037,"objective":0.00011935,"evals":20099,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"sphere_30","seed":2,"ms":410.397,"objective":0.000198577,"evals":20099,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"sphere_30","seed":3,"ms":409.234,"objective":0.000938939,"evals":20099,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"sphere_30","seed":4,"ms":410.479,"objective":0.000272145,"evals":20099,"ok":0}
+{"lib":"pluss DFO ParticleSwarm","case":"sphere_30","seed":5,"ms":410.098,"objective":0.00206596,"evals":20099,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"rastrigin_2","seed":1,"ms":129.42,"objective":24.87384542,"evals":56,"ok":1}
+{"lib":"matlab patternsearch","case":"rastrigin_2","seed":1,"ms":1511.88,"objective":1.977589648e-09,"evals":262,"ok":1}
+{"lib":"matlab ga","case":"rastrigin_2","seed":1,"ms":723.759,"objective":2.010215638e-08,"evals":7515,"ok":1}
+{"lib":"matlab particleswarm","case":"rastrigin_2","seed":1,"ms":392.962,"objective":0,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"rastrigin_2","seed":2,"ms":16.144,"objective":33.82832425,"evals":61,"ok":1}
+{"lib":"matlab patternsearch","case":"rastrigin_2","seed":2,"ms":55.49,"objective":2.221227646e-10,"evals":229,"ok":1}
+{"lib":"matlab ga","case":"rastrigin_2","seed":2,"ms":112.01,"objective":1.131317617e-08,"evals":6850,"ok":1}
+{"lib":"matlab particleswarm","case":"rastrigin_2","seed":2,"ms":129.582,"objective":0,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"rastrigin_2","seed":3,"ms":8.853,"objective":12.93443251,"evals":58,"ok":1}
+{"lib":"matlab patternsearch","case":"rastrigin_2","seed":3,"ms":31.992,"objective":1.427714835e-09,"evals":205,"ok":1}
+{"lib":"matlab ga","case":"rastrigin_2","seed":3,"ms":93.125,"objective":2.863003346e-08,"evals":6945,"ok":1}
+{"lib":"matlab particleswarm","case":"rastrigin_2","seed":3,"ms":124.801,"objective":0,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"rastrigin_2","seed":4,"ms":3.326,"objective":9.949560436,"evals":58,"ok":1}
+{"lib":"matlab patternsearch","case":"rastrigin_2","seed":4,"ms":21.579,"objective":2.403552912e-10,"evals":211,"ok":1}
+{"lib":"matlab ga","case":"rastrigin_2","seed":4,"ms":71.797,"objective":6.091269711e-10,"evals":6470,"ok":1}
+{"lib":"matlab particleswarm","case":"rastrigin_2","seed":4,"ms":118.988,"objective":0,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"rastrigin_2","seed":5,"ms":12.804,"objective":16.91420315,"evals":66,"ok":1}
+{"lib":"matlab patternsearch","case":"rastrigin_2","seed":5,"ms":66.802,"objective":1.723140741e-09,"evals":192,"ok":1}
+{"lib":"matlab ga","case":"rastrigin_2","seed":5,"ms":165.205,"objective":4.302407319e-10,"evals":7420,"ok":1}
+{"lib":"matlab particleswarm","case":"rastrigin_2","seed":5,"ms":149.674,"objective":0,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"rastrigin_10","seed":1,"ms":6.922,"objective":127.3539356,"evals":857,"ok":1}
+{"lib":"matlab patternsearch","case":"rastrigin_10","seed":1,"ms":90.2,"objective":8.619323921e-09,"evals":3397,"ok":1}
+{"lib":"matlab ga","case":"rastrigin_10","seed":1,"ms":208.763,"objective":7.889477985e-06,"evals":19105,"ok":0}
+{"lib":"matlab particleswarm","case":"rastrigin_10","seed":1,"ms":120.427,"objective":2.984877624,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"rastrigin_10","seed":2,"ms":6.459,"objective":136.3083807,"evals":1113,"ok":1}
+{"lib":"matlab patternsearch","case":"rastrigin_10","seed":2,"ms":91.991,"objective":5.545885529e-09,"evals":3623,"ok":1}
+{"lib":"matlab ga","case":"rastrigin_10","seed":2,"ms":214.109,"objective":0.9949703283,"evals":19105,"ok":0}
+{"lib":"matlab particleswarm","case":"rastrigin_10","seed":2,"ms":118.822,"objective":5.969754343,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"rastrigin_10","seed":3,"ms":4.339,"objective":112.4295903,"evals":641,"ok":1}
+{"lib":"matlab patternsearch","case":"rastrigin_10","seed":3,"ms":97.913,"objective":1.094232971e-08,"evals":3837,"ok":1}
+{"lib":"matlab ga","case":"rastrigin_10","seed":3,"ms":207.323,"objective":0.9949623054,"evals":19105,"ok":0}
+{"lib":"matlab particleswarm","case":"rastrigin_10","seed":3,"ms":116.312,"objective":4.974795285,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"rastrigin_10","seed":4,"ms":7.751,"objective":86.56089581,"evals":1355,"ok":1}
+{"lib":"matlab patternsearch","case":"rastrigin_10","seed":4,"ms":80.835,"objective":6.554074616e-09,"evals":3274,"ok":1}
+{"lib":"matlab ga","case":"rastrigin_10","seed":4,"ms":207.548,"objective":8.094858501e-06,"evals":19105,"ok":0}
+{"lib":"matlab particleswarm","case":"rastrigin_10","seed":4,"ms":118.984,"objective":10.9469421,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"rastrigin_10","seed":5,"ms":6.9,"objective":87.55586696,"evals":1335,"ok":1}
+{"lib":"matlab patternsearch","case":"rastrigin_10","seed":5,"ms":84.261,"objective":1.082122481e-08,"evals":3510,"ok":1}
+{"lib":"matlab ga","case":"rastrigin_10","seed":5,"ms":205.92,"objective":1.099992933e-05,"evals":19105,"ok":0}
+{"lib":"matlab particleswarm","case":"rastrigin_10","seed":5,"ms":117.636,"objective":4.974795285,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"ackley_10","seed":1,"ms":25.777,"objective":19.79281246,"evals":943,"ok":1}
+{"lib":"matlab patternsearch","case":"ackley_10","seed":1,"ms":101.98,"objective":9.240690541e-05,"evals":3102,"ok":1}
+{"lib":"matlab ga","case":"ackley_10","seed":1,"ms":277.67,"objective":0.0006461285704,"evals":19105,"ok":0}
+{"lib":"matlab particleswarm","case":"ackley_10","seed":1,"ms":151.465,"objective":1.523807258e-08,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"ackley_10","seed":2,"ms":7.206,"objective":19.8098576,"evals":653,"ok":1}
+{"lib":"matlab patternsearch","case":"ackley_10","seed":2,"ms":80.495,"objective":8.082218634e-05,"evals":3066,"ok":1}
+{"lib":"matlab ga","case":"ackley_10","seed":2,"ms":239.843,"objective":0.0006249509229,"evals":19105,"ok":0}
+{"lib":"matlab particleswarm","case":"ackley_10","seed":2,"ms":134.664,"objective":1.649276715e-09,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"ackley_10","seed":3,"ms":6.413,"objective":19.67953161,"evals":657,"ok":1}
+{"lib":"matlab patternsearch","case":"ackley_10","seed":3,"ms":82.143,"objective":7.745911534e-05,"evals":3173,"ok":1}
+{"lib":"matlab ga","case":"ackley_10","seed":3,"ms":237.205,"objective":0.0002160861613,"evals":19105,"ok":0}
+{"lib":"matlab particleswarm","case":"ackley_10","seed":3,"ms":133.241,"objective":8.556952924e-09,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"ackley_10","seed":4,"ms":14.866,"objective":19.51381459,"evals":1909,"ok":1}
+{"lib":"matlab patternsearch","case":"ackley_10","seed":4,"ms":85.026,"objective":5.948172726e-05,"evals":3322,"ok":1}
+{"lib":"matlab ga","case":"ackley_10","seed":4,"ms":237.079,"objective":0.0005757002575,"evals":19105,"ok":0}
+{"lib":"matlab particleswarm","case":"ackley_10","seed":4,"ms":133.102,"objective":3.936989845e-09,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"ackley_10","seed":5,"ms":7.174,"objective":19.55301827,"evals":900,"ok":1}
+{"lib":"matlab patternsearch","case":"ackley_10","seed":5,"ms":81.899,"objective":7.506135456e-05,"evals":3248,"ok":1}
+{"lib":"matlab ga","case":"ackley_10","seed":5,"ms":238.712,"objective":0.001672066521,"evals":19105,"ok":0}
+{"lib":"matlab particleswarm","case":"ackley_10","seed":5,"ms":134.848,"objective":2.050650538e-08,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"rosenbrock_10","seed":1,"ms":15.896,"objective":2.283960253,"evals":2379,"ok":1}
+{"lib":"matlab patternsearch","case":"rosenbrock_10","seed":1,"ms":493.01,"objective":4.039144739,"evals":20000,"ok":0}
+{"lib":"matlab ga","case":"rosenbrock_10","seed":1,"ms":211.138,"objective":0.1408893514,"evals":19105,"ok":0}
+{"lib":"matlab particleswarm","case":"rosenbrock_10","seed":1,"ms":123.171,"objective":7.666872339,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"rosenbrock_10","seed":2,"ms":21.044,"objective":9.545328756,"evals":4142,"ok":1}
+{"lib":"matlab patternsearch","case":"rosenbrock_10","seed":2,"ms":518.022,"objective":0.2719726214,"evals":20000,"ok":0}
+{"lib":"matlab ga","case":"rosenbrock_10","seed":2,"ms":211.035,"objective":5.982366247,"evals":19105,"ok":0}
+{"lib":"matlab particleswarm","case":"rosenbrock_10","seed":2,"ms":124.947,"objective":4.570227704,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"rosenbrock_10","seed":3,"ms":9.141,"objective":9.002739181,"evals":1776,"ok":1}
+{"lib":"matlab patternsearch","case":"rosenbrock_10","seed":3,"ms":492.156,"objective":0.08018449022,"evals":20000,"ok":0}
+{"lib":"matlab ga","case":"rosenbrock_10","seed":3,"ms":229.748,"objective":5.423359742,"evals":19105,"ok":0}
+{"lib":"matlab particleswarm","case":"rosenbrock_10","seed":3,"ms":124.208,"objective":3.998769922,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"rosenbrock_10","seed":4,"ms":43.265,"objective":8.211130137,"evals":8716,"ok":1}
+{"lib":"matlab patternsearch","case":"rosenbrock_10","seed":4,"ms":397.503,"objective":92.26249979,"evals":20000,"ok":0}
+{"lib":"matlab ga","case":"rosenbrock_10","seed":4,"ms":210.156,"objective":2.885503696,"evals":19105,"ok":0}
+{"lib":"matlab particleswarm","case":"rosenbrock_10","seed":4,"ms":125.864,"objective":4.289832821,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"rosenbrock_10","seed":5,"ms":15.721,"objective":88.58784878,"evals":3015,"ok":1}
+{"lib":"matlab patternsearch","case":"rosenbrock_10","seed":5,"ms":397.495,"objective":4.681745362,"evals":20000,"ok":0}
+{"lib":"matlab ga","case":"rosenbrock_10","seed":5,"ms":211.857,"objective":2.831489016,"evals":19105,"ok":0}
+{"lib":"matlab particleswarm","case":"rosenbrock_10","seed":5,"ms":125.084,"objective":4.44221751,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"abs_sum_10","seed":1,"ms":15.244,"objective":41.86368548,"evals":2018,"ok":1}
+{"lib":"matlab patternsearch","case":"abs_sum_10","seed":1,"ms":48.624,"objective":7.070970212,"evals":2123,"ok":1}
+{"lib":"matlab ga","case":"abs_sum_10","seed":1,"ms":203.498,"objective":0.8372416539,"evals":19105,"ok":0}
+{"lib":"matlab particleswarm","case":"abs_sum_10","seed":1,"ms":127.725,"objective":9,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"abs_sum_10","seed":2,"ms":9.079,"objective":23.2108882,"evals":1845,"ok":1}
+{"lib":"matlab patternsearch","case":"abs_sum_10","seed":2,"ms":50.134,"objective":5.838319537,"evals":2129,"ok":1}
+{"lib":"matlab ga","case":"abs_sum_10","seed":2,"ms":144.035,"objective":7.07718013,"evals":13500,"ok":1}
+{"lib":"matlab particleswarm","case":"abs_sum_10","seed":2,"ms":126.434,"objective":11,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"abs_sum_10","seed":3,"ms":9.581,"objective":15.46321222,"evals":2016,"ok":1}
+{"lib":"matlab patternsearch","case":"abs_sum_10","seed":3,"ms":57.57,"objective":1.854693995,"evals":2494,"ok":1}
+{"lib":"matlab ga","case":"abs_sum_10","seed":3,"ms":202.688,"objective":1.173388561,"evals":19105,"ok":0}
+{"lib":"matlab particleswarm","case":"abs_sum_10","seed":3,"ms":125.16,"objective":11,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"abs_sum_10","seed":4,"ms":5.979,"objective":14.86736909,"evals":1221,"ok":1}
+{"lib":"matlab patternsearch","case":"abs_sum_10","seed":4,"ms":410.757,"objective":2.772174102,"evals":20000,"ok":0}
+{"lib":"matlab ga","case":"abs_sum_10","seed":4,"ms":203.197,"objective":0.6562824285,"evals":19105,"ok":0}
+{"lib":"matlab particleswarm","case":"abs_sum_10","seed":4,"ms":130.498,"objective":9,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"abs_sum_10","seed":5,"ms":4.598,"objective":21.61931228,"evals":936,"ok":1}
+{"lib":"matlab patternsearch","case":"abs_sum_10","seed":5,"ms":27.064,"objective":4.462382407,"evals":1041,"ok":1}
+{"lib":"matlab ga","case":"abs_sum_10","seed":5,"ms":203.685,"objective":4.574359009,"evals":19105,"ok":0}
+{"lib":"matlab particleswarm","case":"abs_sum_10","seed":5,"ms":117.883,"objective":2.663545744,"evals":20100,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"sphere_30","seed":1,"ms":130.454,"objective":20.2933402,"evals":20000,"ok":0}
+{"lib":"matlab patternsearch","case":"sphere_30","seed":1,"ms":317.674,"objective":1.281325806e-07,"evals":20000,"ok":0}
+{"lib":"matlab ga","case":"sphere_30","seed":1,"ms":318.266,"objective":0.2063093075,"evals":19210,"ok":0}
+{"lib":"matlab particleswarm","case":"sphere_30","seed":1,"ms":195.909,"objective":0.005658950538,"evals":20200,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"sphere_30","seed":2,"ms":130.526,"objective":28.49075424,"evals":20000,"ok":0}
+{"lib":"matlab patternsearch","case":"sphere_30","seed":2,"ms":324.919,"objective":1.277523987e-06,"evals":20000,"ok":0}
+{"lib":"matlab ga","case":"sphere_30","seed":2,"ms":321.353,"objective":0.2153246484,"evals":19210,"ok":0}
+{"lib":"matlab particleswarm","case":"sphere_30","seed":2,"ms":173.489,"objective":0.002859922829,"evals":20200,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"sphere_30","seed":3,"ms":128.456,"objective":5.947015201,"evals":20000,"ok":0}
+{"lib":"matlab patternsearch","case":"sphere_30","seed":3,"ms":321.471,"objective":8.379503569e-08,"evals":20000,"ok":0}
+{"lib":"matlab ga","case":"sphere_30","seed":3,"ms":320.405,"objective":0.5698908001,"evals":19210,"ok":0}
+{"lib":"matlab particleswarm","case":"sphere_30","seed":3,"ms":174.198,"objective":0.002814646893,"evals":20200,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"sphere_30","seed":4,"ms":128.647,"objective":11.35858422,"evals":20001,"ok":0}
+{"lib":"matlab patternsearch","case":"sphere_30","seed":4,"ms":315.705,"objective":9.617624807e-08,"evals":20000,"ok":0}
+{"lib":"matlab ga","case":"sphere_30","seed":4,"ms":319.809,"objective":0.4384258198,"evals":19210,"ok":0}
+{"lib":"matlab particleswarm","case":"sphere_30","seed":4,"ms":172.568,"objective":0.0002120839103,"evals":20200,"ok":0}
+{"lib":"matlab fminsearch (unbounded)","case":"sphere_30","seed":5,"ms":128.923,"objective":13.31819313,"evals":20000,"ok":0}
+{"lib":"matlab patternsearch","case":"sphere_30","seed":5,"ms":323.515,"objective":3.643824893e-07,"evals":20000,"ok":0}
+{"lib":"matlab ga","case":"sphere_30","seed":5,"ms":320.802,"objective":0.2675930545,"evals":19210,"ok":0}
+{"lib":"matlab particleswarm","case":"sphere_30","seed":5,"ms":174.788,"objective":0.0007390968682,"evals":20200,"ok":0}

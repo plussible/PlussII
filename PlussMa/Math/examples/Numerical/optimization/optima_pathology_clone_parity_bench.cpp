@@ -49,7 +49,7 @@ Series make_vec2(double x0, double x1) {
 
 double scalar_or_nan(const Series& x) {
   if (!x.defined() || x.numel() != 1) return std::numeric_limits<double>::quiet_NaN();
-  return x.to(pluss::pCPU, ScalarType::Float64).item<double>();
+  return x.to(pluss::pCPU, ScalarType::Float64).reshape({1}).items<double>()[0];
 }
 
 const char* to_string(OptimaExitFlag flag) {
