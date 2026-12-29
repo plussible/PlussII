@@ -1469,26 +1469,15 @@ PLUSS_SHELF_FLOAT_UNARY(sigmoid)
 
 // The cube root keeps the sign, so a negative number has a real root. It is built from the logarithm of the size, which reads a
 // whole-number column as Float64 first.
-Shelf Shelf::cbrt() const {
-  PLUSS_CHECK(kind() == ShelfKind::Series, "Shelf::cbrt is only valid for Series payload");
-  return sign().mul(abs().log().div(3.0).exp());
-}
-
-Shelf Shelf::exp2() const {
-  PLUSS_CHECK(kind() == ShelfKind::Series, "Shelf::exp2 is only valid for Series payload");
-  return rpow(2.0);
-}
-
-// ln(p / (1 - p)); a value outside 0 .. 1 gives NaN and 0 or 1 give infinity, as the logarithm does.
+// The cube root, `2^x` and the part after the point are Series functions; the Shelf applies them to its cells and keeps the mask.
+PLUSS_SHELF_FLOAT_UNARY(cbrt)
+PLUSS_SHELF_FLOAT_UNARY(exp2)
+PLUSS_SHELF_FLOAT_UNARY(frac)
+// ln(p / (1 - p)); a value outside 0 .. 1 gives NaN and 0 or 1 give infinity, as the logarithm does. Series::logit clamps by an eps, so
+// it would turn a value outside 0 .. 1 into infinity; this keeps the NaN.
 Shelf Shelf::logit() const {
   PLUSS_CHECK(kind() == ShelfKind::Series, "Shelf::logit is only valid for Series payload");
   return astype(pluss::codem::ScalarType::Float64).div(rsub(1.0)).log();
-}
-
-// The part after the point, with the sign of the value: -2.5 gives -0.5.
-Shelf Shelf::frac() const {
-  PLUSS_CHECK(kind() == ShelfKind::Series, "Shelf::frac is only valid for Series payload");
-  return sub(trunc());
 }
 #undef PLUSS_SHELF_FLOAT_UNARY
 
