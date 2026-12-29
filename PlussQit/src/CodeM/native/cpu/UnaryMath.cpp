@@ -5,6 +5,7 @@
 #include "CodeM/core/Half.h"
 #include "CodeM/core/Float8.h"
 #include "CodeM/core/Complex.h"
+#include "CodeM/native/cpu/HwyDispatch.h"
 #include "MSharp/Parallel.h"
 
 #include <cmath>
@@ -111,7 +112,7 @@ static bool vector_math_(const Series& a, Series& out, Vv&& vv) {
 #define PLUSS_VV_(T, VV)
 #endif
 
-#define DEFINE_UNARY(name, VVD, VVF, EXPR_D, EXPR_F) \
+#define DEFINE_UNARY(name, VVD, VVF, EXPR_D, EXPR_F, HWYK) \
   void name(const Series& a, Series& out) { \
     switch (a.scalar_type()) { \
       case ScalarType::Float64: \
@@ -119,6 +120,7 @@ static bool vector_math_(const Series& a, Series& out, Vv&& vv) {
         unary_apply<double>(a, out, [](double x) { return (EXPR_D); }); \
         return; \
       case ScalarType::Float32: \
+        PLUSS_HWY_UNARY(float, HWYK, kComputeBound) \
         PLUSS_VV_(float, VVF) \
         unary_apply<float>(a, out, [](float x) { return static_cast<float>(EXPR_F); }); \
         return; \
@@ -185,6 +187,7 @@ void exp(const Series& a, Series& out) {
       return;
     }
     case ScalarType::Float32: {
+      PLUSS_HWY_UNARY(float, exp, kComputeBound)
       if (fast_contiguous_unary_ok_(a, out)) {
         const auto n = a.numel();
         auto* op = reinterpret_cast<float*>(out.raw_data());
@@ -243,10 +246,10 @@ void exp(const Series& a, Series& out) {
   throw_error("exp: dtype not implemented");
 }
 
-DEFINE_UNARY(log, vvlog, vvlogf, std::log(x), std::log(x))
-DEFINE_UNARY(sin, vvsin, vvsinf, std::sin(x), std::sin(x))
-DEFINE_UNARY(cos, vvcos, vvcosf, std::cos(x), std::cos(x))
-DEFINE_UNARY(tanh, vvtanh, vvtanhf, std::tanh(x), std::tanh(x))
+DEFINE_UNARY(log, vvlog, vvlogf, std::log(x), std::log(x), log)
+DEFINE_UNARY(sin, vvsin, vvsinf, std::sin(x), std::sin(x), sin)
+DEFINE_UNARY(cos, vvcos, vvcosf, std::cos(x), std::cos(x), cos)
+DEFINE_UNARY(tanh, vvtanh, vvtanhf, std::tanh(x), std::tanh(x), tanh)
 
 #undef DEFINE_UNARY
 

@@ -1,4 +1,5 @@
 #include "CodeM/native/cpu/UnaryBasicOps.h"
+#include "CodeM/native/cpu/HwyDispatch.h"
 #include "CodeM/core/Complex.h"
 #include "CodeM/core/Errors.h"
 #include "CodeM/core/SeriesIterator.h"
@@ -70,8 +71,8 @@ static bool unary_integral_identity_(const Series& a, Series& out) {
 
 void sqrt(const Series& a, Series& out) {
   switch (a.scalar_type()) {
-    case ScalarType::Float64: unary_loop<double>(a,out,[](double x){ return std::sqrt(x); }); return;
-    case ScalarType::Float32: unary_loop<float>(a,out,[](float x){ return std::sqrt(x); }); return;
+    case ScalarType::Float64: PLUSS_HWY_UNARY(double, sqrt, kMemoryBound) unary_loop<double>(a,out,[](double x){ return std::sqrt(x); }); return;
+    case ScalarType::Float32: PLUSS_HWY_UNARY(float, sqrt, kMemoryBound) unary_loop<float>(a,out,[](float x){ return std::sqrt(x); }); return;
     case ScalarType::Float16: unary_half_loop<Float16>(a,out,[](float x){ return std::sqrt(x); }, float16_to_float, float16_from_float); return;
     case ScalarType::BFloat16: unary_half_loop<BFloat16>(a,out,[](float x){ return std::sqrt(x); }, bfloat16_to_float, bfloat16_from_float); return;
     case ScalarType::Complex64: unary_loop<Complex64>(a,out,[](Complex64 x){ return std::sqrt(x); }); return;

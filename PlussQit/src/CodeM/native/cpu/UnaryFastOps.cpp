@@ -4,6 +4,7 @@
 #include "CodeM/core/Float8.h"
 #include "CodeM/core/Half.h"
 #include "CodeM/core/SeriesIterator.h"
+#include "CodeM/native/cpu/HwyDispatch.h"
 #include "MSharp/Parallel.h"
 
 #include <algorithm>
@@ -61,8 +62,8 @@ static void relu_loop(const Series& a, Series& out) {
 
 void relu(const Series& a, Series& out) {
   switch (a.scalar_type()) {
-    case ScalarType::Float64: relu_loop<double>(a, out); return;
-    case ScalarType::Float32: relu_loop<float>(a, out); return;
+    case ScalarType::Float64: PLUSS_HWY_UNARY(double, relu, kMemoryBound) relu_loop<double>(a, out); return;
+    case ScalarType::Float32: PLUSS_HWY_UNARY(float, relu, kMemoryBound) relu_loop<float>(a, out); return;
     case ScalarType::Float16: {
       SeriesIterator it = SeriesIterator::unary(a, out);
       auto* op = reinterpret_cast<Float16*>(out.raw_data());

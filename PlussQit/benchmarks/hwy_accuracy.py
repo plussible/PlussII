@@ -30,6 +30,9 @@ NP = {
 }
 
 
+WORST = []
+
+
 def ulp_f32(ref64, got32):
     """Error in float32 ULPs of got32 against the float64 reference ref64 (arrays)."""
     ref32 = ref64.astype(np.float32)
@@ -56,6 +59,13 @@ def f32_region(fn, x, h, l, s):
         bad = ~np.isfinite(got[ok])  # a finite answer is required here
         err = np.where(bad, np.inf, err)
         out[name] = err
+    # The inputs where the shipped kernel is worst, when it is not within 0.6 ULP.
+    e = out["ship"]
+    if e.size and np.max(e) > 0.6:
+        idx = np.where(ok)[0]
+        for k in np.argsort(-e)[:4]:
+            i = idx[k]
+            WORST.append(f"    worst {fn} f32: x={float(x[i])!r} shipped={float(s[i])!r} libm={float(l[i])!r} reference={float(ref[i])!r} -> {e[k]:.3f} ULP")
     return out, int((~ok).sum())
 
 
@@ -114,6 +124,9 @@ for fn, dt, region, count in rows:
     note = f"{skipped} skipped" if skipped else ""
     print(f"{fn:6} {dt:4} {region:14} {res['hwy'].size:6d} | {hm:9.2f} {hp:9.2f} {hb:8d} | {lm:9.2f} {lp:10.2f} | {sm:9.2f} {sp:9.2f} {sb:7d} | {note}")
 
+print()
+print("Inputs where the shipped kernel is worst (only rows above 0.6 ULP):")
+print("\n".join(WORST) if WORST else "  none")
 print()
 print("Special values where the shipped kernel and the C library give different answers (float64 repeats the C library):")
 print("\n".join(special_lines) if special_lines else "  none")

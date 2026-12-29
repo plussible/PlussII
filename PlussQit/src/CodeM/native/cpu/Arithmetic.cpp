@@ -6,6 +6,7 @@
 #include "CodeM/core/SeriesIterator.h"
 #include "CodeM/native/cpu/ElementwiseOps.h"
 #include "CodeM/native/cpu/TernaryApply.h"
+#include "CodeM/native/cpu/HwyDispatch.h"
 #include "MSharp/Parallel.h"
 
 #include <cmath>
@@ -91,6 +92,12 @@ static bool try_accelerate_add_(const Series& a, const Series& b, Series& out) {
     return true;
   }
 #endif
+#if defined(PLUSS_HAS_HWY) && PLUSS_HAS_HWY
+  if constexpr (std::is_same_v<T, float> || std::is_same_v<T, double>) {
+    return hwy_dispatch::binary<T>(
+        a, b, out, [](const T* x, const T* y, T* o, std::size_t n) { hwy_kernels::add(x, y, o, n); }, hwy_dispatch::kMemoryBound);
+  }
+#endif
   (void)a; (void)b; (void)out;
   return false;
 }
@@ -129,6 +136,12 @@ static bool try_accelerate_mul_(const Series& a, const Series& b, Series& out) {
       vDSP_vmulD(ap + b0, 1, bp + b0, 1, op + b0, 1, static_cast<vDSP_Length>(b1 - b0));
     });
     return true;
+  }
+#endif
+#if defined(PLUSS_HAS_HWY) && PLUSS_HAS_HWY
+  if constexpr (std::is_same_v<T, float> || std::is_same_v<T, double>) {
+    return hwy_dispatch::binary<T>(
+        a, b, out, [](const T* x, const T* y, T* o, std::size_t n) { hwy_kernels::mul(x, y, o, n); }, hwy_dispatch::kMemoryBound);
   }
 #endif
   (void)a; (void)b; (void)out;
@@ -210,8 +223,8 @@ static void unary_half_apply(const Series& a, Series& out, Op&& op, FromF32&& fr
   void name(const Series& a, const Series& b, const Series& out_) { \
     auto& out = const_cast<Series&>(out_); \
     switch (a.scalar_type()) { \
-      case ScalarType::Float64: binary_apply<double>(a,b,out,[](double x,double y){ return (double)(x OP y); }); return; \
-      case ScalarType::Float32: binary_apply<float>(a,b,out,[](float x,float y){ return (float)(x OP y); }); return; \
+      case ScalarType::Float64: PLUSS_HWY_BINARY(double, name) binary_apply<double>(a,b,out,[](double x,double y){ return (double)(x OP y); }); return; \
+      case ScalarType::Float32: PLUSS_HWY_BINARY(float, name) binary_apply<float>(a,b,out,[](float x,float y){ return (float)(x OP y); }); return; \
       case ScalarType::Float16: binary_half_apply<Float16>(a,b,out,[](float x,float y){ return (float)(x OP y); }, float16_from_float, float16_to_float); return; \
       case ScalarType::BFloat16: binary_half_apply<BFloat16>(a,b,out,[](float x,float y){ return (float)(x OP y); }, bfloat16_from_float, bfloat16_to_float); return; \
       case ScalarType::Complex64: binary_apply<Complex64>(a,b,out,[](Complex64 x, Complex64 y){ return x OP y; }); return; \
@@ -364,8 +377,8 @@ DISPATCH_SCALAR_I64(mod_i64, %)
 
 void neg(const Series& a, Series& out) {
   switch (a.scalar_type()) {
-    case ScalarType::Float64: unary_apply<double>(a, out, [](double x) { return -x; }); return;
-    case ScalarType::Float32: unary_apply<float>(a, out, [](float x) { return -x; }); return;
+    case ScalarType::Float64: PLUSS_HWY_UNARY(double, neg, kMemoryBound) unary_apply<double>(a, out, [](double x) { return -x; }); return;
+    case ScalarType::Float32: PLUSS_HWY_UNARY(float, neg, kMemoryBound) unary_apply<float>(a, out, [](float x) { return -x; }); return;
     case ScalarType::Float16:
       unary_half_apply<Float16>(a, out, [](float x) { return -x; }, float16_from_float, float16_to_float);
       return;
@@ -505,8 +518,8 @@ static T iabs(T x) { return x < 0 ? (T)(-x) : x; }
 
 void abs(const Series& a, Series& out) {
   switch (a.scalar_type()) {
-    case ScalarType::Float64: unary_apply<double>(a,out,[](double x){ return std::fabs(x); }); return;
-    case ScalarType::Float32: unary_apply<float>(a,out,[](float x){ return std::fabs(x); }); return;
+    case ScalarType::Float64: PLUSS_HWY_UNARY(double, abs, kMemoryBound) unary_apply<double>(a,out,[](double x){ return std::fabs(x); }); return;
+    case ScalarType::Float32: PLUSS_HWY_UNARY(float, abs, kMemoryBound) unary_apply<float>(a,out,[](float x){ return std::fabs(x); }); return;
     case ScalarType::Float16: unary_half_apply<Float16>(a,out,[](float x){ return std::fabs(x); }, float16_from_float, float16_to_float); return;
     case ScalarType::BFloat16: unary_half_apply<BFloat16>(a,out,[](float x){ return std::fabs(x); }, bfloat16_from_float, bfloat16_to_float); return;
     case ScalarType::Int8: unary_apply<std::int8_t>(a,out,[](std::int8_t x){ return iabs(x); }); return;
