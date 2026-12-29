@@ -714,6 +714,15 @@ r = run("run", "--target", "src/two.cpp", "one.cpp", cwd=many)
 check("run --target takes the files of the targets, in the order written", r.returncode == 0 and r.stdout.split() == ["two", "one"], r)
 r = run("run", "--target", "one", "two", "--parallel", cwd=many)
 check("run --parallel keeps each program's output whole, in the order written", r.returncode == 0 and r.stdout.index("== one") < r.stdout.index("== two") and "two (exit code 0)" in r.stdout, r)
+# an optimisation level in CXXFLAGS (conda sets -O2) does not override the profile's
+envo = found / "envopt"
+write(envo, "plussmap.toml", '[project]\nname = "envopt"\n[executables]\nfolder = "src"\nmain = []\n')
+write(envo, "src/main.cpp", "int main() {}\n")
+r = subprocess.run([PLUSS, "build", "--profile", "release", "--verbose"], cwd=envo, env=dict(ENV, CXXFLAGS="-O1 -DENVFLAG=1"), capture_output=True, text=True, timeout=600)
+compile_lines = [l for l in (r.stdout + r.stderr).splitlines() if "main.cpp" in l and "-O3" in l]
+check("CXXFLAGS' optimisation level is left out and the profile's is used", r.returncode == 0 and compile_lines and all("-O1" not in l.split() for l in compile_lines) and "-DENVFLAG=1" in compile_lines[0], r)
+check("it says so", "CXXFLAGS has -O1" in r.stderr, r)
+
 # a generator that gets one more input in the list is rerun, and then follows that input
 gen = found / "genin"
 def gen_project(inputs):

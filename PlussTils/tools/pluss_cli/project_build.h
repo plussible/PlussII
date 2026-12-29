@@ -831,13 +831,13 @@ class Planner {
     Flags flags;
     flags.cxx = {"-std=" + (target.standard.empty() ? project_.standard : target.standard)};
     flags.cxx.insert(flags.cxx.end(), shared.begin(), shared.end());
-    for (const auto& word : native::words_of_variable("CXXFLAGS")) flags.cxx.push_back(word);
+    for (const auto& word : native::compile_words_of_variable("CXXFLAGS")) flags.cxx.push_back(word);
     for (const auto& item : all.objcxx_flags) flags.objcxx.push_back(expand(item));
     for (const auto& item : own.objcxx_flags) flags.objcxx.push_back(expand(item));
     for (const auto& item : all.cuda_flags) flags.cuda.push_back(expand(item));
     for (const auto& item : own.cuda_flags) flags.cuda.push_back(expand(item));
     flags.c = shared;
-    for (const auto& word : native::words_of_variable("CFLAGS")) flags.c.push_back(word);
+    for (const auto& word : native::compile_words_of_variable("CFLAGS")) flags.c.push_back(word);
     return flags;
   }
 

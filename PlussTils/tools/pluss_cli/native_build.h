@@ -520,6 +520,23 @@ inline std::vector<std::string> words_of_variable(const char* name) {
   return words;
 }
 
+// The words of CXXFLAGS (or CFLAGS) for a compile, without an optimisation level (-O0, -O1, -O2, -O3, -Os, -Og, -Oz, -Ofast): the
+// build's profile sets that, and a level from the environment (conda sets -O2) would otherwise come last and win. Said once.
+inline std::vector<std::string> compile_words_of_variable(const char* name) {
+  std::vector<std::string> words;
+  static bool said = false;
+  for (const auto& word : words_of_variable(name)) {
+    const bool level = word.size() >= 2 && word.compare(0, 2, "-O") == 0 &&
+                       (word.size() == 2 || word == "-Ofast" || (word.size() == 3 && std::string("0123sgz").find(word[2]) != std::string::npos));
+    if (!level) { words.push_back(word); continue; }
+    if (!said) {
+      said = true;
+      std::cerr << "pluss: note: " << name << " has " << word << ", which is left out: the build's profile sets the optimisation level (--profile, or a [profile.name] with flags)\n";
+    }
+  }
+  return words;
+}
+
 // A command's arguments written to a file the tool reads instead (@file). Forward slashes need no escaping.
 inline std::vector<std::string> in_response_file(const std::vector<std::string>& command, const fs::path& file) {
   std::ofstream out(file, std::ios::binary | std::ios::trunc);
@@ -764,7 +781,7 @@ class Builder {
     if (options_.type == "Release") flags_.insert(flags_.end(), {"-O3", "-DNDEBUG"});
     else if (options_.type == "Debug") flags_.push_back("-g");
     else flags_.insert(flags_.end(), {"-O2", "-g", "-DNDEBUG"});
-    for (const auto& word : words_of_variable("CXXFLAGS")) flags_.push_back(word);
+    for (const auto& word : compile_words_of_variable("CXXFLAGS")) flags_.push_back(word);
     for (const auto& definition : sdk_.definitions) flags_.push_back("-D" + definition);
     for (const auto& include : sdk_.includes) flags_.insert(flags_.end(), {"-isystem", include});
     std::string identity = options_.compiler + "\n" + compiler_version + "\n" + sdk_.stamp;

@@ -15,7 +15,7 @@ pluss help environment
 | Variable | Meaning | When to set it |
 |---|---|---|
 | `CXX` | the C++ compiler (on Windows `clang++`) | a compiler other than the one found first. `--compiler` on the command line wins over it, and it wins over `compiler` in `plussmap.toml` |
-| `CXXFLAGS`, `LDFLAGS` | words added to every compile, or every link | a switch you want everywhere |
+| `CXXFLAGS`, `LDFLAGS` | words added to every compile, or every link; an optimisation level in `CXXFLAGS` (`-O2` and the like) is left out, because the profile sets it (`--profile`, or a `[profile.name]` with `flags`), and `pluss` says so once | a switch you want everywhere |
 | `PLUSS_CACHE_DIR` | where builds, documentation and kept failures are stored; by default the system's cache folder for the user | a disk with room, or a clean slate |
 | `PLUSS_DEPS` | a folder of third-party libraries, used instead of the project's `[pack]` | libraries you built yourself |
 | `CMAKE_PREFIX_PATH` | where libraries installed elsewhere are, such as an environment's folder | libraries found by `pkg-config` or by name |
