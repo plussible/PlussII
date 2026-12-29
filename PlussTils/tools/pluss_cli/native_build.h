@@ -554,6 +554,19 @@ inline std::vector<std::string> dependencies_in(const std::string& text) {
   return files;
 }
 
+// Moves a file into place. On Windows a file that was just written can be held for a moment by a scanner or an indexer, and the
+// move is refused; it is tried again a few times before it is called a failure.
+inline std::error_code move_into_place(const fs::path& from, const fs::path& to) {
+  std::error_code ec;
+  for (int attempt = 0; attempt < 40; ++attempt) {
+    ec.clear();
+    fs::rename(from, to, ec);
+    if (!ec) return ec;
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+  }
+  return ec;
+}
+
 // What built things were made from, and whether they still are. Shared by the program builder and the project builder, with
 // each file looked at once per run however many objects include it.
 class Records {
@@ -611,14 +624,15 @@ class Records {
         fs::create_directories(sets_, ec);
         const fs::path staged = sets_ / (name + "." + digest(built.string()) + ".tmp");
         std::ofstream(staged, std::ios::binary | std::ios::trunc) << shared;
-        fs::rename(staged, set, ec);
+        ec = move_into_place(staged, set);
       }
       own += "set\t" + name + "\n";
     }
     const fs::path staged(key_of(built).string() + ".tmp");
     std::ofstream(staged, std::ios::binary | std::ios::trunc) << own;
     std::error_code ec;
-    fs::rename(staged, key_of(built), ec);
+    ec = move_into_place(staged, key_of(built));
+    if (ec) std::cerr << "pluss: note: could not save what " + built.filename().string() + " was made from (" + ec.message() + "), so it is made again next time\n";
     forget(key_of(built).string());
   }
 
@@ -812,7 +826,11 @@ class Builder {
           fs::remove(compile.object, ignored);
           continue;
         }
-        fs::rename(staged, compile.object, ignored);
+        if (const auto moved = move_into_place(staged, compile.object); moved) {
+          compile.failed = true;
+          compile.output = "could not put " + compile.object.string() + " in place: " + moved.message() + "\n";
+          continue;
+        }
         records_.forget(compile.object.string());
         records_.remember(compile.object, compile.source, dependencies_in(text_of(listed)), started);
       }
