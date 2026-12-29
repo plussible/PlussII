@@ -84,6 +84,9 @@ started = time.time()
 r = run("build", "--build-dir", build_dir, "--verbose", cwd=wide)
 first = time.time() - started
 check("a project of %d libraries and %d programs builds" % (LIBS, PROGRAMS), r.returncode == 0 and compiled(r) >= LIBS + PROGRAMS, r)
+for line in r.stderr.splitlines():
+    if "was written while" in line:
+        print("note  " + line, flush=True)
 found = [p for p in pathlib.Path(build_dir).rglob("prog5*") if p.is_file() and os.access(p, os.X_OK) and p.suffix in ("", ".exe")]
 r5 = subprocess.run([str(found[0])], capture_output=True, text=True) if found else None
 check("a program of the project prints what its libraries compute", r5 is not None and r5.stdout.strip() == str(triangular(5 % LIBS)), r5)

@@ -598,6 +598,7 @@ class Records {
       const auto written = fs::last_write_time(file, ec);
       if (!ec && written > started) {
         out += "0\t0\tchanged\t" + file + "\n";
+        std::cerr << "pluss: note: " + file + " was written while " + built.filename().string() + " was being made, so it is made again next time\n";
         continue;
       }
       out += now.time + "\t" + now.size + "\t" + digest_of(file) + "\t" + file + "\n";
