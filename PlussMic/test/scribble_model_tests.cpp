@@ -1573,6 +1573,78 @@ void test_slot_kind_policy() {
                      "Only needs a real kind");
 }
 
+// The element-wise maths of a Shelf on a Slot: the same results as the Shelf, a null stays null, a mixed Slot is refused without a
+// policy, and with Policy::series_only the text cells pass through unchanged.
+void test_slot_elementwise_maths() {
+  namespace P = pluss::scribble::Policy;
+  const auto f = [](double v) { return pluss::scribble::SlotValue(pluss::make_series(v)); };
+  const auto nt = [](const char* s) { return pluss::scribble::SlotValue(pluss::make_note(s)); };
+  const pluss::scribble::SlotValue null = pluss::series::null;
+  const auto& only = P::series_only;
+  const std::vector<double> values{0.25, 0.5, 0.75};
+  const auto plain = Slot({f(values[0]), null, f(values[1]), f(values[2])});
+  const auto mixed = Slot({f(values[0]), nt("x"), f(values[1]), null, f(values[2])});
+  const auto check = [&](const char* name, const auto& call, const auto& with_policy, double (*reference)(double)) {
+    const auto got = call(plain);
+    expect(is_null_value(slot_cell(got, 1)), std::string("Slot::") + name + " keeps a null cell null");
+    const std::vector<double> at{values[0], 0.0, values[1], values[2]};
+    for (std::size_t i : {std::size_t{0}, std::size_t{2}, std::size_t{3}}) {
+      const double want = reference(at[i]);
+      const double have = to_f64(slot_cell(got, static_cast<std::int64_t>(i)));
+      expect((std::isnan(want) && std::isnan(have)) || std::abs(have - want) <= 1e-12 * std::max(1.0, std::abs(want)),
+             std::string("Slot::") + name + " should match the standard library");
+    }
+    expect_pluss_error([&] { (void)call(mixed); }, std::string("Slot::") + name + " refuses a mixed Slot without a policy");
+    const auto kept = with_policy(mixed);
+    expect(to_string_value(slot_cell(kept, 1)) == "x" && is_null_value(slot_cell(kept, 3)),
+           std::string("Slot::") + name + " with series_only passes text through and keeps the null");
+    const double kept_first = to_f64(slot_cell(kept, 0)), plain_first = to_f64(slot_cell(got, 0));
+    expect((std::isnan(kept_first) && std::isnan(plain_first)) || std::abs(kept_first - plain_first) <= 1e-15,
+           std::string("Slot::") + name + " with series_only matches the plain result on the number cells");
+  };
+    check("sqrt", [&](const Slot& s) { return s.sqrt(); }, [&](const Slot& s) { return s.sqrt(only); }, [](double x) { return std::sqrt(x); });
+    check("sin", [&](const Slot& s) { return s.sin(); }, [&](const Slot& s) { return s.sin(only); }, [](double x) { return std::sin(x); });
+    check("cos", [&](const Slot& s) { return s.cos(); }, [&](const Slot& s) { return s.cos(only); }, [](double x) { return std::cos(x); });
+    check("tan", [&](const Slot& s) { return s.tan(); }, [&](const Slot& s) { return s.tan(only); }, [](double x) { return std::tan(x); });
+    check("asin", [&](const Slot& s) { return s.asin(); }, [&](const Slot& s) { return s.asin(only); }, [](double x) { return std::asin(x); });
+    check("acos", [&](const Slot& s) { return s.acos(); }, [&](const Slot& s) { return s.acos(only); }, [](double x) { return std::acos(x); });
+    check("atan", [&](const Slot& s) { return s.atan(); }, [&](const Slot& s) { return s.atan(only); }, [](double x) { return std::atan(x); });
+    check("sinh", [&](const Slot& s) { return s.sinh(); }, [&](const Slot& s) { return s.sinh(only); }, [](double x) { return std::sinh(x); });
+    check("cosh", [&](const Slot& s) { return s.cosh(); }, [&](const Slot& s) { return s.cosh(only); }, [](double x) { return std::cosh(x); });
+    check("tanh", [&](const Slot& s) { return s.tanh(); }, [&](const Slot& s) { return s.tanh(only); }, [](double x) { return std::tanh(x); });
+    check("floor", [&](const Slot& s) { return s.floor(); }, [&](const Slot& s) { return s.floor(only); }, [](double x) { return std::floor(x); });
+    check("ceil", [&](const Slot& s) { return s.ceil(); }, [&](const Slot& s) { return s.ceil(only); }, [](double x) { return std::ceil(x); });
+    check("trunc", [&](const Slot& s) { return s.trunc(); }, [&](const Slot& s) { return s.trunc(only); }, [](double x) { return std::trunc(x); });
+    check("sign", [&](const Slot& s) { return s.sign(); }, [&](const Slot& s) { return s.sign(only); }, [](double x) { return static_cast<double>((x > 0) - (x < 0)); });
+    check("log10", [&](const Slot& s) { return s.log10(); }, [&](const Slot& s) { return s.log10(only); }, [](double x) { return std::log10(x); });
+    check("log2", [&](const Slot& s) { return s.log2(); }, [&](const Slot& s) { return s.log2(only); }, [](double x) { return std::log2(x); });
+    check("log1p", [&](const Slot& s) { return s.log1p(); }, [&](const Slot& s) { return s.log1p(only); }, [](double x) { return std::log1p(x); });
+    check("expm1", [&](const Slot& s) { return s.expm1(); }, [&](const Slot& s) { return s.expm1(only); }, [](double x) { return std::expm1(x); });
+    check("asinh", [&](const Slot& s) { return s.asinh(); }, [&](const Slot& s) { return s.asinh(only); }, [](double x) { return std::asinh(x); });
+    check("acosh", [&](const Slot& s) { return s.acosh(); }, [&](const Slot& s) { return s.acosh(only); }, [](double x) { return std::acosh(x); });
+    check("atanh", [&](const Slot& s) { return s.atanh(); }, [&](const Slot& s) { return s.atanh(only); }, [](double x) { return std::atanh(x); });
+    check("reciprocal", [&](const Slot& s) { return s.reciprocal(); }, [&](const Slot& s) { return s.reciprocal(only); }, [](double x) { return 1.0 / x; });
+    check("erf", [&](const Slot& s) { return s.erf(); }, [&](const Slot& s) { return s.erf(only); }, [](double x) { return std::erf(x); });
+    check("erfc", [&](const Slot& s) { return s.erfc(); }, [&](const Slot& s) { return s.erfc(only); }, [](double x) { return std::erfc(x); });
+    check("lgamma", [&](const Slot& s) { return s.lgamma(); }, [&](const Slot& s) { return s.lgamma(only); }, [](double x) { return std::lgamma(x); });
+    check("sigmoid", [&](const Slot& s) { return s.sigmoid(); }, [&](const Slot& s) { return s.sigmoid(only); }, [](double x) { return 1.0 / (1.0 + std::exp(-x)); });
+    check("cbrt", [&](const Slot& s) { return s.cbrt(); }, [&](const Slot& s) { return s.cbrt(only); }, [](double x) { return std::cbrt(x); });
+    check("exp2", [&](const Slot& s) { return s.exp2(); }, [&](const Slot& s) { return s.exp2(only); }, [](double x) { return std::exp2(x); });
+    check("logit", [&](const Slot& s) { return s.logit(); }, [&](const Slot& s) { return s.logit(only); }, [](double x) { return std::log(x / (1.0 - x)); });
+    check("frac", [&](const Slot& s) { return s.frac(); }, [&](const Slot& s) { return s.frac(only); }, [](double x) { return x - std::trunc(x); });
+  // A text-only Slot is refused, and an all-null Slot gives nulls like an all-null Shelf.
+  expect_pluss_error([&] { (void)Slot({nt("a"), nt("b")}).sqrt(); }, "Slot::sqrt refuses text");
+  expect(is_null_value(slot_cell(Slot({null, null}).cbrt(), 0)), "all-null Slot cbrt gives null");
+  // A whole-number Slot is read as Float64.
+  expect(std::abs(to_f64(slot_cell(Slot({f(4.0), f(9.0)}).sqrt(), 1)) - 3.0) < 1e-12, "Slot::sqrt of whole numbers");
+  // mad: the median of the distances from the median, on the numbers of a mixed Slot with series_only.
+  const auto spread = Slot({f(1.0), f(2.0), f(3.0), f(4.0), f(100.0)});
+  expect(std::abs(spread.mad().to_dbl() - 1.0) < 1e-12, "Slot::mad is not moved by one extreme value");
+  expect(std::abs(Slot({f(1.0), nt("x"), f(2.0), null, f(3.0), f(4.0), f(100.0)}).mad(only).to_dbl() - 1.0) < 1e-12,
+         "Slot::mad with series_only reads the number cells");
+  expect_pluss_error([&] { (void)Slot({f(1.0), nt("x")}).mad(); }, "Slot::mad refuses a mixed Slot without a policy");
+}
+
 void test_slot_shelf_view_cache() {
   // A Slot built from a Shelf keeps that Shelf as its view; changing a Shelf
   // handed out by tabelize() in place must not change the Slot, and push_ must
@@ -1756,6 +1828,7 @@ int main() {
     test_window_1d_parity();
     test_slot_methods();
     test_slot_kind_policy();
+    test_slot_elementwise_maths();
     test_slot_shelf_view_cache();
     test_slot_kind_policy_accessors();
     test_slot_value_cells();

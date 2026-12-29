@@ -591,6 +591,13 @@ StreamValue Stream::median() const try {
   pluss::mic::rethrow_as(e, "Stream");
 }
 
+StreamValue Stream::mad() const try {
+  PLUSS_CHECK(defined(), "Stream: undefined handle");
+  return StreamValue(Stream::from_shelf(to_shelf().mad().shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
+}
+
 Stream Stream::percentiles(pluss::msharp::RangeView::Double points,
                            std::int64_t min_count) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");

@@ -1532,6 +1532,12 @@ SlotValue Slot::mean() const try {
   pluss::mic::rethrow_as(e, "Slot");
 }
 
+SlotValue Slot::mad() const try {
+  return SlotValue(slot_value_from_shelf_payload(slot_numeric_shelf(*this, "Slot::mad").mad().shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
+}
+
 SlotValue Slot::median() const try {
   return SlotValue(slot_value_from_shelf_payload(slot_numeric_shelf(*this, "Slot::median").median().shelf()));
 } catch (const pluss::Error& e) {
@@ -1653,6 +1659,46 @@ Slot Slot::exp() const try {
 } catch (const pluss::Error& e) {
   pluss::mic::rethrow_as(e, "Slot");
 }
+
+// The element-wise maths of a Shelf, one method each. Every non-null cell must be a number; a null stays null and a whole-number
+// slot is read as Float64. The Policy::Kinds overloads are in SlotKindPolicy.inc.
+#define PLUSS_SLOT_MATH(method)                                                                           \
+  Slot Slot::method() const try {                                                                         \
+    return slot_from_numeric_shelf(slot_numeric_shelf(*this, "Slot::" #method).method());                \
+  } catch (const pluss::Error& e) {                                                                       \
+    pluss::mic::rethrow_as(e, "Slot");                                                                    \
+  }
+PLUSS_SLOT_MATH(sqrt)
+PLUSS_SLOT_MATH(sin)
+PLUSS_SLOT_MATH(cos)
+PLUSS_SLOT_MATH(tan)
+PLUSS_SLOT_MATH(asin)
+PLUSS_SLOT_MATH(acos)
+PLUSS_SLOT_MATH(atan)
+PLUSS_SLOT_MATH(sinh)
+PLUSS_SLOT_MATH(cosh)
+PLUSS_SLOT_MATH(tanh)
+PLUSS_SLOT_MATH(floor)
+PLUSS_SLOT_MATH(ceil)
+PLUSS_SLOT_MATH(trunc)
+PLUSS_SLOT_MATH(sign)
+PLUSS_SLOT_MATH(log10)
+PLUSS_SLOT_MATH(log2)
+PLUSS_SLOT_MATH(log1p)
+PLUSS_SLOT_MATH(expm1)
+PLUSS_SLOT_MATH(asinh)
+PLUSS_SLOT_MATH(acosh)
+PLUSS_SLOT_MATH(atanh)
+PLUSS_SLOT_MATH(reciprocal)
+PLUSS_SLOT_MATH(erf)
+PLUSS_SLOT_MATH(erfc)
+PLUSS_SLOT_MATH(lgamma)
+PLUSS_SLOT_MATH(sigmoid)
+PLUSS_SLOT_MATH(cbrt)
+PLUSS_SLOT_MATH(exp2)
+PLUSS_SLOT_MATH(logit)
+PLUSS_SLOT_MATH(frac)
+#undef PLUSS_SLOT_MATH
 
 Slot Slot::add(double other) const try {
   return slot_from_shelf(slot_arith_shelf(*this, "Slot::add").add(other));

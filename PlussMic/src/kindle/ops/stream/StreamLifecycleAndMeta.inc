@@ -305,6 +305,47 @@ Stream Stream::exp() const try {
   pluss::mic::rethrow_as(e, "Stream");
 }
 
+// The element-wise maths of a Shelf, one method each: the result has the length and the label of the stream, a null stays null, and a
+// whole-number stream is read as Float64.
+#define PLUSS_STREAM_MATH(method)                                                                                  \
+  Stream Stream::method() const try {                                                                              \
+    PLUSS_CHECK(defined(), "Stream: undefined handle");                                                           \
+    return unary_stream_same_label(*this, [](const pluss::table::Shelf& t) { return t.method(); });               \
+  } catch (const pluss::Error& e) {                                                                                \
+    pluss::mic::rethrow_as(e, "Stream");                                                                           \
+  }
+PLUSS_STREAM_MATH(sqrt)
+PLUSS_STREAM_MATH(sin)
+PLUSS_STREAM_MATH(cos)
+PLUSS_STREAM_MATH(tan)
+PLUSS_STREAM_MATH(asin)
+PLUSS_STREAM_MATH(acos)
+PLUSS_STREAM_MATH(atan)
+PLUSS_STREAM_MATH(sinh)
+PLUSS_STREAM_MATH(cosh)
+PLUSS_STREAM_MATH(tanh)
+PLUSS_STREAM_MATH(floor)
+PLUSS_STREAM_MATH(ceil)
+PLUSS_STREAM_MATH(trunc)
+PLUSS_STREAM_MATH(sign)
+PLUSS_STREAM_MATH(log10)
+PLUSS_STREAM_MATH(log2)
+PLUSS_STREAM_MATH(log1p)
+PLUSS_STREAM_MATH(expm1)
+PLUSS_STREAM_MATH(asinh)
+PLUSS_STREAM_MATH(acosh)
+PLUSS_STREAM_MATH(atanh)
+PLUSS_STREAM_MATH(reciprocal)
+PLUSS_STREAM_MATH(erf)
+PLUSS_STREAM_MATH(erfc)
+PLUSS_STREAM_MATH(lgamma)
+PLUSS_STREAM_MATH(sigmoid)
+PLUSS_STREAM_MATH(cbrt)
+PLUSS_STREAM_MATH(exp2)
+PLUSS_STREAM_MATH(logit)
+PLUSS_STREAM_MATH(frac)
+#undef PLUSS_STREAM_MATH
+
 Stream Stream::add(double other) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) { return t.add(other); });

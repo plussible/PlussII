@@ -225,6 +225,60 @@ TEST_CASE("clip: a lower end above the upper end is refused by Stream and Slot, 
   REQUIRE(slot_pinned.as_series().host<double>()[2] == 2.0);
 }
 
+TEST_CASE("The element-wise maths of a Shelf is on Stream", "[stream][maths]") {
+  const std::vector<double> values{0.25, 0.5, 0.75};
+  const auto check = [&](const char* name, const auto& call, double (*reference)(double)) {
+    const auto got = call(numbers<Stream>({values[0], values[1], values[2]})).as_series().template host<double>();
+    for (std::size_t i = 0; i < values.size(); ++i) {
+      const double want = reference(values[i]);
+      INFO(name);
+      REQUIRE(((std::isnan(want) && std::isnan(got[i])) || std::abs(got[i] - want) <= 1e-12 * std::max(1.0, std::abs(want))));
+    }
+  };
+  check("sqrt", [](const Stream& s) { return s.sqrt(); }, [](double x) { return std::sqrt(x); });
+  check("sin", [](const Stream& s) { return s.sin(); }, [](double x) { return std::sin(x); });
+  check("cos", [](const Stream& s) { return s.cos(); }, [](double x) { return std::cos(x); });
+  check("tan", [](const Stream& s) { return s.tan(); }, [](double x) { return std::tan(x); });
+  check("asin", [](const Stream& s) { return s.asin(); }, [](double x) { return std::asin(x); });
+  check("acos", [](const Stream& s) { return s.acos(); }, [](double x) { return std::acos(x); });
+  check("atan", [](const Stream& s) { return s.atan(); }, [](double x) { return std::atan(x); });
+  check("sinh", [](const Stream& s) { return s.sinh(); }, [](double x) { return std::sinh(x); });
+  check("cosh", [](const Stream& s) { return s.cosh(); }, [](double x) { return std::cosh(x); });
+  check("tanh", [](const Stream& s) { return s.tanh(); }, [](double x) { return std::tanh(x); });
+  check("floor", [](const Stream& s) { return s.floor(); }, [](double x) { return std::floor(x); });
+  check("ceil", [](const Stream& s) { return s.ceil(); }, [](double x) { return std::ceil(x); });
+  check("trunc", [](const Stream& s) { return s.trunc(); }, [](double x) { return std::trunc(x); });
+  check("sign", [](const Stream& s) { return s.sign(); }, [](double x) { return static_cast<double>((x > 0) - (x < 0)); });
+  check("log10", [](const Stream& s) { return s.log10(); }, [](double x) { return std::log10(x); });
+  check("log2", [](const Stream& s) { return s.log2(); }, [](double x) { return std::log2(x); });
+  check("log1p", [](const Stream& s) { return s.log1p(); }, [](double x) { return std::log1p(x); });
+  check("expm1", [](const Stream& s) { return s.expm1(); }, [](double x) { return std::expm1(x); });
+  check("asinh", [](const Stream& s) { return s.asinh(); }, [](double x) { return std::asinh(x); });
+  check("acosh", [](const Stream& s) { return s.acosh(); }, [](double x) { return std::acosh(x); });
+  check("atanh", [](const Stream& s) { return s.atanh(); }, [](double x) { return std::atanh(x); });
+  check("reciprocal", [](const Stream& s) { return s.reciprocal(); }, [](double x) { return 1.0 / x; });
+  check("erf", [](const Stream& s) { return s.erf(); }, [](double x) { return std::erf(x); });
+  check("erfc", [](const Stream& s) { return s.erfc(); }, [](double x) { return std::erfc(x); });
+  check("lgamma", [](const Stream& s) { return s.lgamma(); }, [](double x) { return std::lgamma(x); });
+  check("sigmoid", [](const Stream& s) { return s.sigmoid(); }, [](double x) { return 1.0 / (1.0 + std::exp(-x)); });
+  check("cbrt", [](const Stream& s) { return s.cbrt(); }, [](double x) { return std::cbrt(x); });
+  check("exp2", [](const Stream& s) { return s.exp2(); }, [](double x) { return std::exp2(x); });
+  check("logit", [](const Stream& s) { return s.logit(); }, [](double x) { return std::log(x / (1.0 - x)); });
+  check("frac", [](const Stream& s) { return s.frac(); }, [](double x) { return x - std::trunc(x); });
+  // A null stays null, a whole-number stream is read as Float64, and text is refused with Stream's own name.
+  const auto whole = Stream(pluss::make_series(std::vector<std::int64_t>{4, 9, 16}), pluss::make_series(std::vector<bool>{true, false, true}));
+  const auto roots = whole.sqrt();
+  REQUIRE(roots.as_series().host<double>()[0] == 2.0);
+  REQUIRE(roots.as_series().host<double>()[2] == 4.0);
+  REQUIRE(roots.nnull() == 1);
+  const auto message = failure_of([] { (void)words<Stream>({"a", "b"}).sigmoid(); });
+  REQUIRE(message == "Stream::sigmoid is only valid for Series payload");
+  REQUIRE(failure_of([] { (void)Stream().cbrt(); }).rfind("Stream: undefined handle", 0) == 0);
+  // mad: the median of the distances from the median.
+  const auto spread = numbers<Stream>({1.0, 2.0, 3.0, 4.0, 100.0}).mad();
+  REQUIRE(spread.as_series().host<double>()[0] == 1.0);
+}
+
 TEST_CASE("Errors that never went through another layer are unchanged", "[stream][slot][errors]") {
   const auto stream_undefined = failure_of([] { (void)Stream().abs(); });
   REQUIRE(stream_undefined.rfind("Stream: undefined handle", 0) == 0);
