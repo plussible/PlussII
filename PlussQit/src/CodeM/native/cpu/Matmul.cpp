@@ -4,6 +4,7 @@
 #include "CodeM/core/ScalarType.h"
 #include "CodeM/core/SeriesIterator.h"
 #include "CodeM/native/cpu/BlasGemm.h"
+#include "MSharp/Parallel.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -14,26 +15,36 @@
 namespace pluss::codem::native::cpu {
 namespace {
 
+// The product when no BLAS library is linked: rows of C are independent, so blocks of rows run on separate threads, and
+// within a row the loop order i-k-j walks B and C along their rows. Each entry of C still adds its products in the order
+// k = 0, 1, ..., K - 1, so the result is the same as the plain triple loop.
+template <class T>
+static void naive_matmul_rows(const T* A, const T* B, T* C, std::int64_t M, std::int64_t N, std::int64_t K) {
+  const std::int64_t work_per_row = std::max<std::int64_t>(1, N * K);
+  std::int64_t grain = std::max<std::int64_t>(1, (1LL << 16) / work_per_row);  // rows per block: about 64K multiply-adds
+  // Below about four million multiply-adds a thread costs more than it saves.
+  if (M * N * K < (1LL << 22)) grain = M;
+  pluss::msharp::parallel_for(0, M, grain, [&](std::int64_t r0, std::int64_t r1) {
+    for (std::int64_t i = r0; i < r1; ++i) {
+      T* c = C + i * N;
+      for (std::int64_t j = 0; j < N; ++j) c[j] = T(0);
+      for (std::int64_t k = 0; k < K; ++k) {
+        const T a = A[i * K + k];
+        const T* b = B + k * N;
+        for (std::int64_t j = 0; j < N; ++j) c[j] += a * b[j];
+      }
+    }
+  });
+}
+
 static void naive_matmul_f64(const double* A, const double* B, double* C,
                              std::int64_t M, std::int64_t N, std::int64_t K) {
-  for (std::int64_t i=0;i<M;++i) {
-    for (std::int64_t j=0;j<N;++j) {
-      double acc = 0.0;
-      for (std::int64_t k=0;k<K;++k) acc += A[i*K + k] * B[k*N + j];
-      C[i*N + j] = acc;
-    }
-  }
+  naive_matmul_rows<double>(A, B, C, M, N, K);
 }
 
 static void naive_matmul_f32(const float* A, const float* B, float* C,
                              std::int64_t M, std::int64_t N, std::int64_t K) {
-  for (std::int64_t i=0;i<M;++i) {
-    for (std::int64_t j=0;j<N;++j) {
-      float acc = 0.0f;
-      for (std::int64_t k=0;k<K;++k) acc += A[i*K + k] * B[k*N + j];
-      C[i*N + j] = acc;
-    }
-  }
+  naive_matmul_rows<float>(A, B, C, M, N, K);
 }
 
 // Integer matmul: i-k-j loop (rows of B are walked contiguously) with a

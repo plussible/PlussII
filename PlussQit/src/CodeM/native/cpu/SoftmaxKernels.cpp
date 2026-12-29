@@ -79,6 +79,59 @@ static bool rows_fast_(const T* ap, T* op, std::int64_t outer, std::int64_t dsiz
 }
 #endif
 
+
+#if !(defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1))
+// Rows over the last dimension for builds without a platform vector library: each row is one maximum, one pass of exp
+// and sum, one logarithm and one pass over the output; rows are split over threads.
+// mode 0: softmax, 1: log_softmax, 2: logsumexp (one value per row in `op`). A row whose maximum is not finite takes
+// the scalar rule, so infinite and NaN rows behave as in the scalar code.
+template <class T>
+static bool rows_fast_(const T* ap, T* op, std::int64_t outer, std::int64_t dsize, int mode) {
+  if (dsize < 2 || dsize > (1LL << 30)) return false;
+  auto body = [&](std::int64_t r0, std::int64_t r1) {
+    std::vector<T> tmp((std::size_t)dsize);
+    for (std::int64_t r = r0; r < r1; ++r) {
+      const T* x = ap + r * dsize;
+      T lane[8];
+      for (int k = 0; k < 8; ++k) lane[k] = -std::numeric_limits<T>::infinity();
+      std::int64_t d = 0;
+      for (; d + 8 <= dsize; d += 8) {
+        for (int k = 0; k < 8; ++k) lane[k] = x[d + k] > lane[k] ? x[d + k] : lane[k];
+      }
+      T mx = lane[0];
+      for (int k = 1; k < 8; ++k) mx = lane[k] > mx ? lane[k] : mx;
+      for (; d < dsize; ++d) mx = x[d] > mx ? x[d] : mx;
+      T* o = (mode == 2) ? nullptr : op + r * dsize;
+      T lse;
+      if (!std::isfinite(mx)) {
+        const T shift = (mode == 2 && std::isinf(mx)) ? T(0) : mx;  // logsumexp: an infinite maximum must not make inf - inf
+        T sum = 0;
+        for (std::int64_t i = 0; i < dsize; ++i) sum += std::exp(x[i] - shift);
+        lse = shift + std::log(sum);
+      } else {
+        T sum = 0;
+        for (std::int64_t i = 0; i < dsize; ++i) { tmp[(std::size_t)i] = std::exp(x[i] - mx); sum += tmp[(std::size_t)i]; }
+        lse = mx + std::log(sum);
+      }
+      if (mode == 2) { op[r] = lse; continue; }
+      if (mode == 1) {
+        for (std::int64_t i = 0; i < dsize; ++i) o[i] = x[i] - lse;
+      } else if (std::isfinite(mx)) {
+        // exp(x - lse) = exp(x - mx) / sum: the exponentials are already in tmp
+        const T inv = T(1) / std::exp(lse - mx);
+        for (std::int64_t i = 0; i < dsize; ++i) o[i] = tmp[(std::size_t)i] * inv;
+      } else {
+        for (std::int64_t i = 0; i < dsize; ++i) o[i] = std::exp(x[i] - lse);
+      }
+    }
+  };
+  const std::int64_t grain = std::max<std::int64_t>(1, (1LL << 15) / dsize);
+  if (outer * dsize < (1LL << 15)) body(0, outer);
+  else pluss::msharp::parallel_for(0, outer, grain, [&](std::int64_t r0, std::int64_t r1) { body(r0, r1); });
+  return true;
+}
+#endif
+
 template <class T, class AccT>
 static Series softmax_impl_contig(const Series& a, std::int64_t dim, bool is_log,
                                   AccT (*to_acc)(T), T (*from_acc)(AccT)) {
@@ -98,6 +151,10 @@ static Series softmax_impl_contig(const Series& a, std::int64_t dim, bool is_log
   const T* ap = reinterpret_cast<const T*>(aa.raw_data());
   T* op = reinterpret_cast<T*>(out.raw_data());
 #if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
+  if constexpr (std::is_same_v<T, AccT> && (std::is_same_v<T, float> || std::is_same_v<T, double>)) {
+    if (inner == 1 && rows_fast_<T>(ap, op, outer, dsize, is_log ? 1 : 0)) return out;
+  }
+#else
   if constexpr (std::is_same_v<T, AccT> && (std::is_same_v<T, float> || std::is_same_v<T, double>)) {
     if (inner == 1 && rows_fast_<T>(ap, op, outer, dsize, is_log ? 1 : 0)) return out;
   }
@@ -274,6 +331,13 @@ Series logsumexp(const Series& a, std::int64_t dim, bool keepdim) {
   };
 
 #if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
+  if (inner == 1) {
+    if (aa.scalar_type() == ScalarType::Float32 &&
+        rows_fast_<float>(reinterpret_cast<const float*>(aa.raw_data()), reinterpret_cast<float*>(out.raw_data()), outer, dsize, 2)) return out;
+    if (aa.scalar_type() == ScalarType::Float64 &&
+        rows_fast_<double>(reinterpret_cast<const double*>(aa.raw_data()), reinterpret_cast<double*>(out.raw_data()), outer, dsize, 2)) return out;
+  }
+#else
   if (inner == 1) {
     if (aa.scalar_type() == ScalarType::Float32 &&
         rows_fast_<float>(reinterpret_cast<const float*>(aa.raw_data()), reinterpret_cast<float*>(out.raw_data()), outer, dsize, 2)) return out;

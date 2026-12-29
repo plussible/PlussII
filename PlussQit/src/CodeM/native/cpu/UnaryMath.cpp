@@ -10,6 +10,7 @@
 #include <cmath>
 #include <algorithm>
 #include <limits>
+#include <type_traits>
 #if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
 #include <Accelerate/Accelerate.h>
 #endif
@@ -18,12 +19,18 @@ namespace pluss::codem::native::cpu {
 
 template <class Fn>
 static inline void for_each_chunk_(std::int64_t n, Fn&& fn) {
+#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
   constexpr std::int64_t kParallelThreshold = (1LL << 20); // 1M elems
+  constexpr std::int64_t kMinGrain = 1LL << 17;
+#else
+  constexpr std::int64_t kParallelThreshold = (1LL << 14); // the loops are scalar here: a block of 8K elements is worth a thread
+  constexpr std::int64_t kMinGrain = 1LL << 13;
+#endif
   if (n < kParallelThreshold) {
     fn(0, n);
     return;
   }
-  const std::int64_t grain = std::max<std::int64_t>(1LL << 17, n / 32);
+  const std::int64_t grain = std::max<std::int64_t>(kMinGrain, n / 32);
   pluss::msharp::parallel_for(0, n, grain, [&](std::int64_t b0, std::int64_t b1) { fn(b0, b1); });
 }
 

@@ -92,6 +92,9 @@ class ParallelRuntime final {
     std::lock_guard<std::recursive_mutex> call_lock(call_mu_);
     LoopActive loop_active;
 
+    // Only as many workers as there are other blocks to take are woken: waking every worker of a many-core machine for a
+    // call of a few blocks costs more than the call.
+    const std::int64_t helpers = std::min<std::int64_t>(static_cast<std::int64_t>(workers_.size()), num_blocks - 1);
     {
       std::lock_guard<std::mutex> lock(mu_);
       begin_ = begin;
@@ -99,12 +102,14 @@ class ParallelRuntime final {
       grain_ = grain;
       num_blocks_ = num_blocks;
       next_block_.store(0, std::memory_order_release);
-      remaining_.store(static_cast<std::int64_t>(workers_.size()) + 1, std::memory_order_release);
+      wanted_ = helpers;
+      claimed_ = 0;
+      remaining_.store(helpers + 1, std::memory_order_release);
       fn_ = fn;
       ++generation_;
     }
 
-    cv_start_.notify_all();
+    for (std::int64_t i = 0; i < helpers; ++i) cv_start_.notify_one();
 
     // The calling thread runs blocks too, as a worker: a parallel_for inside one of its blocks must run there, not
     // start a second run over the state the workers are still reading.
@@ -113,6 +118,15 @@ class ParallelRuntime final {
       parallel_worker_flag() = true;
       run_blocks_();
       parallel_worker_flag() = was_worker;
+    }
+    {
+      // Every block is taken by now. A worker that has not joined yet will not: its place is cancelled, so this call does
+      // not wait for it, and one that wakes late finds the places gone.
+      std::lock_guard<std::mutex> lock(mu_);
+      if (claimed_ < wanted_) {
+        remaining_.fetch_sub(wanted_ - claimed_, std::memory_order_acq_rel);
+        wanted_ = claimed_;
+      }
     }
     if (remaining_.fetch_sub(1, std::memory_order_acq_rel) == 1) {
       std::lock_guard<std::mutex> lock(mu_);
@@ -145,6 +159,8 @@ class ParallelRuntime final {
       cv_start_.wait(lock, [&] { return stop_ || generation_ != seen_generation; });
       if (stop_) break;
       seen_generation = generation_;
+      if (claimed_ >= wanted_) continue;  // this call has all the workers it asked for
+      ++claimed_;
       lock.unlock();
 
       run_blocks_();
@@ -172,6 +188,8 @@ class ParallelRuntime final {
   std::int64_t end_ = 0;
   std::int64_t grain_ = 1;
   std::int64_t num_blocks_ = 0;
+  std::int64_t wanted_ = 0;   // workers asked to join the current call (under mu_)
+  std::int64_t claimed_ = 0;  // workers that have joined it (under mu_)
   std::atomic<std::int64_t> next_block_{0};
   std::atomic<std::int64_t> remaining_{0};
 };
