@@ -472,6 +472,19 @@ bool copy_peer(void* dst, std::int32_t dst_device, const void* src, std::int32_t
     if (cudaSetDevice(dst_device) == cudaSuccess) ok = cudaMemcpy(dst, src, nbytes, cudaMemcpyDefault) == cudaSuccess;
     if (!ok) (void)cudaGetLastError();
   }
+  if (ok && cudaSetDevice(dst_device) == cudaSuccess) {
+    // The copy of managed memory can leave the pages where they were and map them; have them on the destination device
+    // in one piece now, rather than moved by faults, a page at a time, when the first kernel reads them.
+#if defined(CUDART_VERSION) && CUDART_VERSION >= 13000
+    cudaMemLocation where{};
+    where.type = cudaMemLocationTypeDevice;
+    where.id = dst_device;
+    (void)cudaMemPrefetchAsync(dst, nbytes, where, 0, nullptr);
+#else
+    (void)cudaMemPrefetchAsync(dst, nbytes, dst_device, nullptr);
+#endif
+    (void)cudaGetLastError();
+  }
   if (cudaSetDevice(dst_device) == cudaSuccess) (void)cudaDeviceSynchronize();
   (void)cudaSetDevice(previous);
   return ok;
