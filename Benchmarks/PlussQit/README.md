@@ -1,8 +1,8 @@
 # PlussQit benchmarks
 
-- [Series against torch and numpy](SERIES_BENCHMARKING.md): elementwise, reduction, cumulative, sort, matmul and fft workloads (2026-12-15). Programs: [`series_bench.cpp`](../../PlussQit/benchmarks/series_bench.cpp), [`series_bench.py`](../../PlussQit/benchmarks/series_bench.py).
+- [Series against torch and numpy](SERIES_BENCHMARKING.md): elementwise, reduction, cumulative, sort, matmul and fft workloads (2026-12-28, run on the cluster). Programs: [`series_bench.cpp`](../../PlussQit/benchmarks/series_bench.cpp), [`series_bench.py`](../../PlussQit/benchmarks/series_bench.py).
 
-- [Series against MATLAB](SERIES_MATLAB_BENCHMARKING.md): the same operations in MATLAB R2025b (2026-12-15). Programs: [`series_vs_matlab.m`](../../PlussQit/benchmarks/series_vs_matlab.m), [`series_vs_matlab.py`](../../PlussQit/benchmarks/series_vs_matlab.py).
+- [Series against MATLAB](SERIES_MATLAB_BENCHMARKING.md): the same operations in MATLAB R2023a (2026-12-28, run on the cluster). Programs: [`series_vs_matlab.m`](../../PlussQit/benchmarks/series_vs_matlab.m), [`series_vs_matlab.py`](../../PlussQit/benchmarks/series_vs_matlab.py).
 
 - [Timeline and Duration against numpy and pandas](TIMELINE_DURATION_CORRECTNESS.md): accuracy of 89 methods over tensors of rank 0 to 3 (10 043 cases over 14 zones). Programs: [`diff/timeline_diff.cpp`](../../PlussQit/benchmarks/diff/timeline_diff.cpp), [`diff/timeline_diff.py`](../../PlussQit/benchmarks/diff/timeline_diff.py).
 - [Time zones in Timeline](TIMEZONE_DATABASE.md): the IANA database behind `Timeline` zones, with the readings the old four-zone engine got wrong.
