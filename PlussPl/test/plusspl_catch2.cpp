@@ -9,6 +9,7 @@
 #include <sstream>
 #include <limits>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -910,6 +911,23 @@ TEST_CASE("PlussPl heatmap mask hides the cells where the mask is zero and leave
   REQUIRE(svg.find(">3<") != std::string::npos);      // a kept cell is annotated
   REQUIRE(svg.find(">4<") == std::string::npos);      // the masked cell is not
   REQUIRE(svg.find("rgb(0,0,0)") == std::string::npos); // and is not drawn as a black cell
+}
+
+TEST_CASE("PlussPl heatmap colour scale follows the finite cells wherever the masked ones sit", "[plusspl][render][flash]") {
+  // A masked cell has no value: it must not move the ends of the scale, whether it comes first or last in the grid.
+  const auto colours = [](std::vector<double> cells, std::vector<double> keep) {
+    auto fig = pluss::pl::studio("masked-scale");
+    auto z = pluss::make_series(std::move(cells)).reshape({2, 2});
+    auto axis = pluss::make_series(std::vector<double>{0, 1});
+    pluss::pl::flash::HeatmapOptions options;
+    options.mask = pluss::make_series(std::move(keep)).reshape({2, 2});
+    pluss::pl::flash::heatmap(fig.pane2("m"), axis, axis, z, options);
+    const auto svg = fig.to_svg();
+    std::set<std::string> found;
+    for (auto at = svg.find("rgb("); at != std::string::npos; at = svg.find("rgb(", at + 4)) found.insert(svg.substr(at, svg.find(')', at) - at + 1));
+    return found;
+  };
+  REQUIRE(colours({9, 2, 3, 4}, {0, 1, 1, 1}) == colours({2, 3, 4, 9}, {1, 1, 1, 0}));
 }
 
 TEST_CASE("PlussPl palette lookups reject unknown names and an empty blend", "[plusspl][flash][validation]") {

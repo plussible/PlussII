@@ -4042,11 +4042,20 @@ struct ScalarVertex2d {
 
 [[nodiscard]] Range1d surface_color_range(const Pane& pane, const Trace& trace, const SurfaceGrid& grid) {
   const auto& values = grid.color.has_value() ? *grid.color : grid.z;
-  const auto [min_it, max_it] = std::minmax_element(values.begin(), values.end());
-  if (min_it == values.end() || max_it == values.end()) {
+  // A missing value (a masked cell) has no place on the scale, so the range follows the finite values only. Letting the standard
+  // library compare a NaN would give a range that depends on where the NaN sits and on which library is in use.
+  double lo = std::numeric_limits<double>::infinity();
+  double hi = -std::numeric_limits<double>::infinity();
+  for (const double value : values) {
+    if (std::isfinite(value)) {
+      lo = std::min(lo, value);
+      hi = std::max(hi, value);
+    }
+  }
+  if (lo > hi) {
     return trace.color_limits().value_or(Range1d{0.0, 1.0});
   }
-  return color_range_for(pane, trace, *min_it, *max_it);
+  return color_range_for(pane, trace, lo, hi);
 }
 
 [[nodiscard]] Range1d contour_color_range(const Pane& pane, const Trace& trace, const std::vector<double>& levels) {
