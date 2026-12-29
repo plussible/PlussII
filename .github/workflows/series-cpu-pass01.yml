@@ -57,7 +57,9 @@ jobs:
         run: tool/pluss run --target plussqit_codem_vector_math_tests --release --build-dir build_cpu
       - name: Measure Series, direct BLAS, NumPy and Torch
         run: |
-          python PlussQit/benchmarks/run_series_cpu.py results --cli tool/pluss --revision "$GITHUB_SHA" --build-dir build_cpu
+          cli=tool/pluss
+          if [ "$RUNNER_OS" = Windows ]; then cli=tool/pluss.exe; fi
+          python PlussQit/benchmarks/run_series_cpu.py results --cli "$cli" --revision "$GITHUB_SHA" --build-dir build_cpu
       - name: Summarize results
         if: always()
         run: |
@@ -71,7 +73,8 @@ jobs:
               for row in data['cases']:
                   if row['n'] not in (1000,1048576) and not row['k']:
                       continue
-                  med = [round(statistics.median(pair[0] for pair in runs),3) for runs in row['times'].values()]
+                  med = [round(statistics.median(pair[0] for pair in row["times"][name]), 3)
+                         for name in ("current", "torch", "numpy") if name in row["times"]]
                   summary.append(f"{row['bits']} {row['op']} {row['m']}x{row['n']} " + "/".join(map(str,med)))
               print("::notice::" + "%0A".join(summary))
               with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
