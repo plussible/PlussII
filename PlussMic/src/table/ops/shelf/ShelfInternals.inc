@@ -550,7 +550,12 @@ pluss::msharp::intrusive_ptr<detail::ShelfImpl> clone_impl(const detail::ShelfIm
 }
 
 pluss::Series scalar_like_column(const pluss::Series& reference, double value) {
-  return pluss::series::full({reference.numel()}, value, reference.scalar_type());
+  // A whole-number column keeps its type for a whole-number scalar; a scalar with a fraction (or that is NaN or infinite) needs
+  // Float64, or it would be cut to a whole number before it is used (a power of 0.5 on whole numbers would become a power of 0).
+  const auto type = reference.scalar_type();
+  const bool whole_type = reference.dtype().is_integral() || type == pluss::codem::ScalarType::Bool;
+  const bool whole_value = std::isfinite(value) && value == std::floor(value);
+  return pluss::series::full({reference.numel()}, value, whole_type && !whole_value ? pluss::codem::ScalarType::Float64 : type);
 }
 
 pluss::Series apply_math_series_series(

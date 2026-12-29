@@ -1749,6 +1749,11 @@ void test_shelf_elementwise_maths() {
   const auto integers = Shelf(pluss::make_series(std::vector<std::int64_t>{4, 9}));
   near(integers.sqrt().as_series().host<double>()[1], 3.0, 1e-12,
        "Shelf::sqrt should read integer columns as Float64");
+  // A scalar with a fraction is not cut to a whole number because the column holds whole numbers.
+  near(integers.pow(0.5).as_series().host<double>()[1], 3.0, 1e-12, "Shelf::pow(0.5) of a whole-number column should be a square root");
+  near(integers.rpow(0.5).as_series().host<double>()[0], std::pow(0.5, 4.0), 1e-12, "Shelf::rpow(0.5) of a whole-number column should keep the base");
+  near(integers.add(0.5).as_series().host<double>()[0], 4.5, 1e-12, "Shelf::add(0.5) of a whole-number column should keep the fraction");
+  near(integers.pow(2.0).as_series().host<double>()[1], 81.0, 1e-12, "Shelf::pow(2.0) of a whole-number column should be the square");
 }
 
 void test_grouped_sum_is_compensated() {
