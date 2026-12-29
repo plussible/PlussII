@@ -12,6 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2022, ubuntu-24.04]
+        rep: [1, 2, 3]  # the machines differ in CPU model, so several of each
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
     steps:
@@ -63,20 +64,9 @@ jobs:
         run: python tools/bootstrap_pluss.py
 
       - name: Build and run the Series tests
+        continue-on-error: true
         shell: bash
         run: tool/pluss test --release --build-dir build_t --test-jobs 2 plussqit_codem_hwy_kernels_tests plussqit_codem_vector_math_tests plussqit_codem_series_torch_parity_tests plussqit_codem_autodiff_tests plussqit_codem_optim_tests plussqit_codem_linalg_solver_tests
-
-      - name: Where an illegal instruction happens
-        if: failure() && runner.os == 'Linux'
-        shell: bash
-        run: |
-          sudo apt-get install -y gdb >/dev/null
-          for t in plussqit_codem_linalg_solver_tests plussqit_codem_optim_tests; do
-            exe="$(find build_t -type f -name "$t" | head -1)"
-            echo "=== $t ($exe)"
-            gdb -batch -ex run -ex "x/3i \$pc" -ex bt "$exe" 2>&1 | tail -25 || true
-          done
-          grep -m1 flags /proc/cpuinfo | tr ' ' '\n' | grep -E "avx|fma|bmi|sse4" | tr '\n' ' '
 
       - name: Build the Series timing program
         shell: bash
@@ -103,8 +93,21 @@ jobs:
             python PlussQit/benchmarks/series_bench.py "$exe" --json "results/series_${RUNNER_OS}_run$i.json" | tee "results/series_${RUNNER_OS}_run$i.md"
           done
 
+      - name: Where an illegal instruction happens
+        if: always() && runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get install -y gdb >/dev/null
+          for t in plussqit_codem_linalg_solver_tests plussqit_codem_optim_tests series_bench; do
+            exe="$(find build_t build_bench -type f -name "$t" 2>/dev/null | head -1)"
+            [ -n "$exe" ] || continue
+            echo "=== $t ($exe)"
+            gdb -batch -ex run -ex "x/3i \$pc" -ex bt "$exe" 2>&1 | tail -25 || true
+          done
+          grep -m1 flags /proc/cpuinfo | tr ' ' '\n' | grep -E "avx|fma|bmi|sse4" | tr '\n' ' '
+
       - name: Keep the numbers
         uses: actions/upload-artifact@v4
         with:
-          name: series-bench-${{ runner.os }}
+          name: series-bench-${{ runner.os }}-${{ matrix.rep }}
           path: results

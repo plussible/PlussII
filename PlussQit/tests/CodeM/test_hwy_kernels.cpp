@@ -101,7 +101,7 @@ void check_unary_exact(const char* name, VecFn kernel, ScalarFn scalar) {
 // not a number, infinite or zero, and for every special input.
 template <class Kernel, class LibmF, class RefD>
 void check_maths(const char* name, Kernel kernel, LibmF libm_f, RefD ref_d, const std::vector<std::pair<double, double>>& ranges,
-                 double bound, bool log_scale = false) {
+                 double bound, bool log_scale = false, double libm_beyond = std::numeric_limits<double>::infinity()) {
   std::mt19937_64 g(99);
   std::vector<float> x;
   for (auto [lo, hi] : ranges) {
@@ -120,7 +120,8 @@ void check_maths(const char* name, Kernel kernel, LibmF libm_f, RefD ref_d, cons
     for (std::size_t i = offset; i < x.size(); ++i) {
       const float lib = libm_f(x[i]);
       const double exact = ref_d(static_cast<double>(x[i]));
-      const bool plain_case = std::isnan(lib) || std::isinf(lib) || lib == 0.0f || std::isnan(exact);
+      // beyond `libm_beyond` the kernel hands the value to the C library, so it must give that library's answer exactly
+      const bool plain_case = std::isnan(lib) || std::isinf(lib) || lib == 0.0f || std::isnan(exact) || std::fabs(x[i]) > libm_beyond;
       if (plain_case) {
         if (!same(y[i], lib)) {
           if (bad_special++ == 0) std::cerr << name << ": x=" << x[i] << " got " << y[i] << " want " << lib << "\n";
@@ -202,7 +203,7 @@ int main() {
     check_maths("sin", [](auto... p) { hk::sin(p...); }, [](float x) { return std::sin(x); }, [](double x) { return std::sin(x); }, R{{-4, 4}, {-50000, 50000}}, bound);
     check_maths("cos", [](auto... p) { hk::cos(p...); }, [](float x) { return std::cos(x); }, [](double x) { return std::cos(x); }, R{{-4, 4}, {-50000, 50000}}, bound);
     check_maths("tanh", [](auto... p) { hk::tanh(p...); }, [](float x) { return std::tanh(x); }, [](double x) { return std::tanh(x); }, R{{-1, 1}, {-12, 12}}, bound);
-    check_maths("sinh", [](auto... p) { hk::sinh(p...); }, [](float x) { return std::sinh(x); }, [](double x) { return std::sinh(x); }, R{{-1, 1}, {-100, 100}}, 1.6);  // beyond 88 the C library answers, and its own error there is up to 1.5
+    check_maths("sinh", [](auto... p) { hk::sinh(p...); }, [](float x) { return std::sinh(x); }, [](double x) { return std::sinh(x); }, R{{-1, 1}, {-100, 100}}, 1.2, false, 88.0);
     check_series();
   } catch (const std::exception& e) {
     std::cerr << "exception: " << e.what() << "\n";
