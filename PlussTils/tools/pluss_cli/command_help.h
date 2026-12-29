@@ -191,6 +191,33 @@ EXAMPLE
 
   pluss package --out ../releases --suffix preview
 )"},
+    {"cache",
+     "  pluss cache [clean [--older-than days] [--dry-run]] list the build cache, or remove the old build folders\n",
+     R"(pluss cache - see what the build cache holds, and remove the old
+
+USAGE
+  pluss cache
+  pluss cache clean [--older-than days] [--dry-run] [--yes]
+
+  pluss builds into a cache folder of its own, one build folder for each project and way of building, and for the
+  programs run with pluss run file.cpp. They hold only what can be built again, and they grow. `pluss cache` lists
+  them with their size, when each was last used and what it is for. `pluss cache clean` removes the ones not used for
+  30 days (--older-than days changes that; 0 means every one, and asks first). A folder used within the last hour is
+  never removed. The downloads of dependencies and of the third-party packs are left alone.
+
+OPTIONS
+  --older-than days     remove build folders not used for this many days (default 30; 0: all, after asking)
+  --dry-run             list what would be removed, and remove nothing
+  --yes                 do not ask before removing every build folder (--older-than 0)
+
+EXIT CODE
+  0 done; 1 a folder could not be removed, or you did not confirm; 2 the command line is wrong.
+
+EXAMPLE
+  pluss cache
+  pluss cache clean --dry-run
+  pluss cache clean --older-than 7
+)"},
     {"install",
      "  pluss install --prefix folder [name ...]           put the project's libraries and headers in a folder others can use\n",
      R"(pluss install - put the libraries of a project where other projects find them

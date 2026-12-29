@@ -714,6 +714,41 @@ r = run("run", "--target", "src/two.cpp", "one.cpp", cwd=many)
 check("run --target takes the files of the targets, in the order written", r.returncode == 0 and r.stdout.split() == ["two", "one"], r)
 r = run("run", "--target", "one", "two", "--parallel", cwd=many)
 check("run --parallel keeps each program's output whole, in the order written", r.returncode == 0 and r.stdout.index("== one") < r.stdout.index("== two") and "two (exit code 0)" in r.stdout, r)
+# pluss cache: the build folders are listed, and the old ones are removed (in a cache of its own, never the user's)
+sandbox = found / "cache"
+shop = found / "cache project"
+write(shop, "plussmap.toml", '[project]\nname = "cachey"\n[executables]\nfolder = "src"\nmain = []\n')
+write(shop, "src/main.cpp", "int main() {}\n")
+write(sandbox / "sources", "kept.txt", "a download\n")
+cache_env = dict(ENV, PLUSS_CACHE_DIR=str(sandbox))
+def in_cache(*words, stdin=None):
+    return subprocess.run([PLUSS, *words], cwd=shop, env=cache_env, capture_output=True, text=True, input=stdin, timeout=600)
+r = in_cache("build")
+check("a build in the cache marks its folder as used", r.returncode == 0 and len(list((sandbox / "built").glob("*/.used"))) == 1, r)
+r = in_cache("cache")
+check("pluss cache lists the build folder and what it is for", r.returncode == 0 and "1 build folder" in r.stdout and "plussmap.toml" in r.stdout, r)
+r = in_cache("cache", "clean")
+check("pluss cache clean leaves a folder used just now", r.returncode == 0 and len(list((sandbox / "built").glob("*"))) == 1, r)
+old = time.time() - 40 * 86400
+for entry in (sandbox / "built").glob("*"):
+    for sign in [entry / ".used", entry / "state" / "times", entry]:
+        if sign.exists(): os.utime(sign, (old, old))
+r = in_cache("cache", "clean", "--dry-run")
+check("--dry-run says what would go and removes nothing", r.returncode == 0 and "would remove 1 build folder" in r.stdout and len(list((sandbox / "built").glob("*"))) == 1, r)
+r = in_cache("cache", "clean")
+check("a folder not used for 30 days is removed, and the downloads stay", r.returncode == 0 and "removed 1 build folder" in r.stdout and not list((sandbox / "built").glob("*")) and (sandbox / "sources" / "kept.txt").is_file(), r)
+r = in_cache("build")
+r = in_cache("cache", "clean", "--older-than", "0", stdin="")
+for entry in (sandbox / "built").glob("*"):
+    for sign in [entry / ".used", entry / "state" / "times", entry]:
+        if sign.exists(): os.utime(sign, (old, old))
+r = in_cache("cache", "clean", "--older-than", "0", stdin="")
+check("--older-than 0 asks first, and an empty answer removes nothing", r.returncode == 1 and len(list((sandbox / "built").glob("*"))) == 1, r)
+r = in_cache("cache", "clean", "--older-than", "0", "--yes")
+check("--yes removes every build folder", r.returncode == 0 and not list((sandbox / "built").glob("*")), r)
+r = in_cache("cache", "clean", "--older-than", "many")
+check("a days value that is no number is refused", r.returncode == 2, r)
+
 # a file trusted by its time and size is still read when it could have changed unseen
 fresh = found / "settle"
 write(fresh, "plussmap.toml", '[project]\nname = "settle"\n[executables]\nfolder = "src"\nmain = []\n')

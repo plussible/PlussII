@@ -21,6 +21,7 @@
 #define PLUSS_BUILD_REVISION ""
 #endif
 #include "native_build.h"
+#include "cache_command.h"
 #include "install_command.h"
 #include "package_command.h"
 #include "package_finder.h"
@@ -466,10 +467,11 @@ bool is_source(std::string_view arg) {
 // process exits unexpectedly, unlike a lock directory that can outlive its owner.
 class WorkLock {
  public:
-  explicit WorkLock(const fs::path& work) {
+  explicit WorkLock(const fs::path& work, const std::string& what = {}) {
     std::error_code ec;
     fs::create_directories(work, ec);
     if (ec) return;
+    if (!what.empty()) pluss_cli::cache::mark_used(work, what);
     const fs::path path = work / "lock.file";
 #if defined(_WIN32)
     handle_ = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE,
@@ -935,7 +937,7 @@ std::vector<Built> build_native(const fs::path& prefix, const std::vector<BuildR
   const NativeToolchain& toolchain = native_toolchain(prefix);
   const BuildRequest& first = requests.front();
   const fs::path work = !first.build_dir.empty() ? first.build_dir / first.type : cache_root() / "native" / hash_hex(slashes(prefix) + "|" + PLUSS_VERSION_STRING + "|" + first.type);
-  const WorkLock lock(work);
+  const WorkLock lock(work, "programs run with pluss run file.cpp (" + first.type + ")");
   std::vector<Built> built(requests.size());
   if (!lock.acquired()) {
     for (auto& one : built) one = {.stage = "build", .output = "could not lock the build cache at " + work.string()};
@@ -1017,7 +1019,7 @@ Built build_program(const fs::path& prefix, const BuildRequest& request, bool ca
   // precompiled header of <pluss/pluss.h>, so only the first program pays for parsing the headers.
   const fs::path work = !request.build_dir.empty() ? request.build_dir / type : cache_root() / "run" / hash_hex(slashes(prefix) + "|" + PLUSS_VERSION_STRING + "|" + type);
   const fs::path build = work / "build";
-  const WorkLock lock(work);
+  const WorkLock lock(work, "programs run with pluss run file.cpp (" + type + ")");
   if (!lock.acquired()) return {.stage = "build", .output = "could not lock the build cache at " + work.string()};
   if (clean) {
     std::error_code ignored;
@@ -1651,7 +1653,7 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     std::error_code ec;
     const fs::path inside = loaded.root.lexically_relative(options.build);
     if (!inside.empty() && *inside.begin() != "..") { std::cerr << "pluss: the build folder must not be the project or hold it\n"; return 2; }
-    const WorkLock lock(build ? fs::temp_directory_path() / "pluss-project-locks" / hash_hex(slashes(options.build)) : work);
+    const WorkLock lock(build ? fs::temp_directory_path() / "pluss-project-locks" / hash_hex(slashes(options.build)) : work, build ? std::string() : slashes(file) + " (" + profile + ")");
     if (!lock.acquired()) { std::cerr << "pluss: could not lock the build folder " << options.build.string() << "\n"; return 1; }
     if (clean && fs::exists(options.build, ec)) {
       // Only a folder pluss itself built into is deleted.
@@ -3279,6 +3281,9 @@ int main(int argc, char** argv) {
   return command_ask(args);
 #endif
   if (std::string topic; pluss_cli::help::asked(command, args, topic)) return help({topic});
+  if (command == "cache") {
+    return pluss_cli::cache::command(cache_root(), args);
+  }
   if (command == "chronicle") {
     return pluss_cli::failure::command(cache_root() / "chronicle", args, std::string(PLUSS_VERSION_STRING) + " " + PLUSS_RELEASE_CHANNEL);
   }

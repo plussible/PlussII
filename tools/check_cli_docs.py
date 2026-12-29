@@ -19,7 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 API = os.path.join(ROOT, "PlussTils", "docs", "sphinx", "api")
 SOURCES = os.path.join(ROOT, "PlussTils", "tools", "pluss_cli")
 
-COMMANDS = ["run", "build", "package", "install", "test", "check", "update", "doc", "ask", "chronicle", "new", "init",
+COMMANDS = ["run", "build", "package", "install", "cache", "test", "check", "update", "doc", "ask", "chronicle", "new", "init",
             "kernel", "setup", "doctor", "version", "help"]
 KERNEL = ["install", "check", "list", "rename", "remove", "clean", "prepare", "purge"]
 # Words that appear in help text but are not options of that command.
