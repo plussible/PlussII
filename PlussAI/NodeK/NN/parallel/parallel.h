@@ -278,6 +278,27 @@ class DataParallel {
     sync();
   }
 
+  // One optimizer for each replica, each built on its own replica's parameters with the same options. A step then
+  // combines the gradients so that every replica holds the combined gradient (one all-reduce over a flat buffer when the
+  // replicas sit on distinct CUDA devices, else over the peer link), and every replica applies its optimizer on its own
+  // device. No parameters travel between devices after the update, which is most of the traffic of the other form.
+  // The replicas must start with equal values (the constructor copies the primary's into the others) and the optimizers
+  // must start in the same state, as a new optimizer does.
+  DataParallel(std::vector<Module*> replicas, std::vector<optim::Optimizer*> optimizers, DataParallelOptions options = {})
+      : replicas_(std::move(replicas)), optimizer_(nullptr), optimizers_(std::move(optimizers)), options_(options) {
+    PLUSS_CHECK(!replicas_.empty(), "pluss::nn::parallel::DataParallel: at least one replica is needed");
+    PLUSS_CHECK(optimizers_.size() == replicas_.size(),
+                "pluss::nn::parallel::DataParallel: " + std::to_string(optimizers_.size()) + " optimizers for " +
+                    std::to_string(replicas_.size()) + " replicas; each replica needs its own");
+    PLUSS_CHECK(options_.workers >= 0, "pluss::nn::parallel::DataParallel: workers must be 0 (all threads) or more");
+    for (std::size_t i = 0; i < replicas_.size(); ++i) {
+      PLUSS_CHECK(replicas_[i] != nullptr, "pluss::nn::parallel::DataParallel: replica " + std::to_string(i) + " is empty");
+      PLUSS_CHECK(optimizers_[i] != nullptr, "pluss::nn::parallel::DataParallel: optimizer " + std::to_string(i) + " is empty");
+    }
+    check_replicas_();
+    sync();
+  }
+
   [[nodiscard]] std::int64_t size() const noexcept { return static_cast<std::int64_t>(replicas_.size()); }
   [[nodiscard]] Module& primary() noexcept { return *replicas_.front(); }
 
@@ -362,14 +383,31 @@ class DataParallel {
     }
 
     const bool mean = options_.reduction == LossReduction::Mean;
-    const std::vector<Series> combined = reduce_(grads, weights, mean);
-    if (options_.buffers == BufferPolicy::Average && replicas > 1) average_buffers_(weights);
-    {
-      const auto on_primary = detail::guard_for(anchor_(*replicas_.front()));
-      optimizer_->step(combined);
-    }
+    if (!optimizers_.empty()) {
+      std::vector<std::vector<Series>> each = reduce_each_(grads, weights, mean);
+      if (options_.buffers == BufferPolicy::Average && replicas > 1) average_buffers_(weights);
+      auto apply = [&](std::int64_t r) {
+        const auto on_device = detail::guard_for(anchor_(*replicas_[static_cast<std::size_t>(r)]));
+        optimizers_[static_cast<std::size_t>(r)]->step(each[static_cast<std::size_t>(r)]);
+      };
+      if (replicas == 1) {
+        apply(0);
+      } else {
+        pluss::tils::ParforOptions parfor_options;
+        parfor_options.workers = options_.workers;
+        pluss::tils::parfor(replicas, apply, parfor_options);
+      }
+      sync_buffers_();
+    } else {
+      const std::vector<Series> combined = reduce_(grads, weights, mean);
+      if (options_.buffers == BufferPolicy::Average && replicas > 1) average_buffers_(weights);
+      {
+        const auto on_primary = detail::guard_for(anchor_(*replicas_.front()));
+        optimizer_->step(combined);
+      }
 
-    sync();
+      sync();
+    }
 
     double weight_sum = 0.0;
     for (const double w : weights) weight_sum += w;
@@ -429,6 +467,74 @@ class DataParallel {
       seen.push_back(a.device_index());
     }
     return replicas_.size() > 1;
+  }
+
+  // The buffers of the primary (running statistics of a normalization layer) go to the other replicas.
+  void sync_buffers_() {
+    const auto source = replicas_.front()->buffers();
+    if (source.empty()) return;
+    for (std::size_t r = 1; r < replicas_.size(); ++r) {
+      const auto target = replicas_[r]->buffers();
+      for (std::size_t k = 0; k < source.size(); ++k) copy_(*source[k], *target[k]);
+    }
+  }
+
+  // The combined gradient of every replica, each on its own replica's device. Replicas on distinct CUDA devices combine
+  // by one all-reduce over a flat buffer of all their gradients, as an all-reduce of a few large blocks is what a
+  // device link does well; otherwise the sum is made on the primary and sent to the others.
+  std::vector<std::vector<Series>> reduce_each_(std::vector<std::vector<Series>>& grads, const std::vector<double>& weights,
+                                                bool mean) {
+    const std::size_t replicas = grads.size();
+    const std::size_t count = grads.front().size();
+    double weight_sum = 0.0;
+    for (const double w : weights) weight_sum += w;
+    bool flat_ok = replicas > 1 && count > 0 && distinct_devices_() && pluss::cuda::collective_available() &&
+                   options_.reduce != Reduce::Peer;
+    if (options_.reduce == Reduce::Peer && replicas > 1 && distinct_devices_() && pluss::cuda::collective_available()) {
+      flat_ok = true;  // with an optimizer for each replica the all-reduce is the better way, whatever the default says
+    }
+    if (flat_ok) {
+      for (const auto& pack : grads) {
+        for (std::size_t k = 0; k < count; ++k) {
+          if (!pack[k].defined() || pack[k].scalar_type() != grads.front()[0].scalar_type() ||
+              pack[k].sizes() != grads.front()[k].sizes()) {
+            flat_ok = false;
+          }
+        }
+      }
+    }
+    if (flat_ok) {
+      std::vector<Series> flats(replicas, pluss::series::undefined());
+      for (std::size_t r = 0; r < replicas; ++r) {
+        const auto on_device = detail::guard_for(grads[r][0]);
+        std::vector<Series> rest;
+        rest.reserve(count - 1);
+        for (std::size_t k = 1; k < count; ++k) rest.push_back(grads[r][k].detach().contiguous().reshape({-1}));
+        const Series flat = grads[r][0].detach().contiguous().reshape({-1}).unite(rest, 0, true);
+        const double w = mean ? weights[r] / weight_sum : 1.0;
+        flats[r] = flat.mul(detail::scalar_like(w, flat));
+      }
+      pluss::cuda::all_reduce(flats);
+      std::vector<std::vector<Series>> out(replicas);
+      for (std::size_t r = 0; r < replicas; ++r) {
+        const auto on_device = detail::guard_for(flats[r]);
+        std::int64_t at = 0;
+        out[r].reserve(count);
+        for (std::size_t k = 0; k < count; ++k) {
+          const std::int64_t n = grads[r][k].numel();
+          out[r].push_back(flats[r].slice(0, at, at + n).contiguous().reshape(grads[r][k].sizes()));
+          at += n;
+        }
+      }
+      return out;
+    }
+    const std::vector<Series> sum = mean ? average(grads, weights) : total(grads);
+    std::vector<std::vector<Series>> out(replicas);
+    for (std::size_t r = 0; r < replicas; ++r) {
+      const Series like = anchor_(*replicas_[r]);
+      for (std::size_t k = 0; k < sum.size(); ++k) out[r].push_back(sum[k].defined() ? detail::place_like(sum[k], like) : sum[k]);
+    }
+    return out;
   }
 
   // The combined gradients, on the primary's device.
@@ -539,6 +645,7 @@ class DataParallel {
   std::vector<Module*> replicas_;
   std::vector<double> speeds_;
   optim::Optimizer* optimizer_;
+  std::vector<optim::Optimizer*> optimizers_;
   DataParallelOptions options_;
 };
 

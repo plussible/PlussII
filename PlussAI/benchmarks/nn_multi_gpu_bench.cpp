@@ -101,7 +101,7 @@ double read_loss(const Series& s) { return s.to(pluss::pCPU, ScalarType::Float64
 // One run: a fresh team of `replicas` models (replica r on device r when `gpu`), 5 warm-up steps, then `steps` timed.
 template <class Net>
 double one_run(const Spec& spec, bool gpu, std::int64_t replicas, par::Reduce reduce, int steps, double* loss_out,
-               par::Shards shards = par::Shards::Equal, const std::vector<double>& weights = {}) {
+               par::Shards shards = par::Shards::Equal, const std::vector<double>& weights = {}, bool own = false) {
   const Config cfg = Config{}.with_dtype(ScalarType::Float32).with_platform(gpu ? pluss::pCUDA : pluss::pCPU);
   std::vector<Net> nets;
   for (std::int64_t r = 0; r < replicas; ++r) {
@@ -121,7 +121,17 @@ double one_run(const Spec& spec, bool gpu, std::int64_t replicas, par::Reduce re
   team.reduce = reduce;
   team.shards = shards;
   team.weights = weights;
-  par::DataParallel dp(modules, optimizer, team);
+  std::vector<std::unique_ptr<pluss::nn::optim::Adam>> extra;
+  std::vector<pluss::nn::optim::Optimizer*> every{&optimizer};
+  if (own) {
+    for (std::int64_t r = 1; r < replicas; ++r) {
+      extra.push_back(std::make_unique<pluss::nn::optim::Adam>(nets[static_cast<std::size_t>(r)]->parameters(), options));
+      every.push_back(extra.back().get());
+    }
+  }
+  auto dp_owner = own ? std::make_unique<par::DataParallel>(modules, every, team)
+                      : std::make_unique<par::DataParallel>(modules, optimizer, team);
+  par::DataParallel& dp = *dp_owner;
   const Series x = pluss::series::randn(spec.x_shape, cfg, 7ULL);
   const Series y = pluss::series::randn({spec.x_shape[0], 1}, cfg, 8ULL);
   auto loss = [&](std::int64_t r, const std::vector<Series>& shard) {
@@ -170,16 +180,23 @@ void report(const Spec& spec, bool gpu, std::int64_t max_replicas, int runs, int
   std::cout << "  replicas  reduce  ms/step  steps/s  speed-up  loss after the last step\n";
   double base = 0.0;
   for (std::int64_t replicas = 1; replicas <= max_replicas; replicas *= 2) {
-    for (const par::Reduce reduce : {par::Reduce::Peer, par::Reduce::Collective}) {
-      if (replicas == 1 && reduce == par::Reduce::Collective) continue;
+    struct Way {
+      par::Reduce reduce;
+      bool own;
+      const char* label;
+    };
+    for (const Way way : {Way{par::Reduce::Peer, false, "peer"}, Way{par::Reduce::Collective, false, "collective"},
+                          Way{par::Reduce::Collective, true, "own optimizers"}}) {
+      const par::Reduce reduce = way.reduce;
+      if (replicas == 1 && way.reduce == par::Reduce::Collective) continue;
       if (!gpu && reduce == par::Reduce::Collective) continue;
       if (reduce == par::Reduce::Collective && !pluss::cuda::collective_available()) continue;
       std::vector<double> times;
       double loss = 0.0;
-      for (int run = 0; run < runs; ++run) times.push_back(one_run<Net>(spec, gpu, replicas, reduce, steps, &loss));
+      for (int run = 0; run < runs; ++run) times.push_back(one_run<Net>(spec, gpu, replicas, reduce, steps, &loss, par::Shards::Equal, {}, way.own));
       const double ms = median(times);
       if (replicas == 1) base = ms;
-      std::cout << "  " << std::setw(8) << replicas << std::setw(8) << (reduce == par::Reduce::Peer ? "peer" : "collective") << std::fixed
+      std::cout << "  " << std::setw(8) << replicas << std::setw(16) << way.label << std::fixed
                 << std::setprecision(2) << std::setw(9) << ms << std::setw(9) << 1e3 / ms << "   x" << std::setw(5) << base / ms
                 << std::setprecision(5) << std::setw(14) << loss << "\n";
     }

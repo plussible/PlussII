@@ -123,7 +123,7 @@ std::unique_ptr<pluss::nn::optim::Optimizer> make_optimizer(pluss::nn::Module& m
 template <class Net>
 double compare(ScalarType type, std::vector<std::int64_t> x_shape, std::int64_t replicas, int steps, Kind kind,
                par::Reduce reduce = par::Reduce::Peer, par::Shards shards = par::Shards::Equal,
-               std::vector<double> weights = {}) {
+               std::vector<double> weights = {}, bool own_optimizers = false) {
   const Config cfg = gpu(type);
   Net single(cfg);
   std::vector<Net> copies;
@@ -140,7 +140,15 @@ double compare(ScalarType type, std::vector<std::int64_t> x_shape, std::int64_t 
   options.reduce = reduce;
   options.shards = shards;
   options.weights = std::move(weights);
-  par::DataParallel dp(modules, *many_optimizer, options);
+  std::vector<std::unique_ptr<pluss::nn::optim::Optimizer>> own;
+  std::vector<pluss::nn::optim::Optimizer*> own_pointers;
+  if (own_optimizers) {
+    for (std::int64_t r = 1; r < replicas; ++r) own.push_back(make_optimizer(*copies[static_cast<std::size_t>(r)].get(), kind));
+    own_pointers.push_back(many_optimizer.get());
+    for (auto& o : own) own_pointers.push_back(o.get());
+  }
+  par::DataParallel dp = own_optimizers ? par::DataParallel(modules, own_pointers, options)
+                                        : par::DataParallel(modules, *many_optimizer, options);
 
   for (int s = 0; s < steps; ++s) {
     const Series x = data(x_shape, 100 + static_cast<std::uint64_t>(s), cfg);
@@ -447,4 +455,46 @@ TEST_CASE("cuda_adam_update_is_the_adam_formula") {
     const Series expected = before[k].sub(grads[k].div(grads[k].abs().add(o.epsilon)).mul(o.learning_rate));
     CHECK(distance(params[k]->detach(), expected) < 1e-12);
   }
+}
+
+TEST_CASE("multi_gpu_an_optimizer_for_each_replica_equals_one_gpu") {
+  if (devices() < 2) return;
+  const auto mlp64 = compare<Mlp>(ScalarType::Float64, {12, 4}, 2, 4, Kind::Adam, par::Reduce::Auto, par::Shards::Equal, {}, true);
+  CHECK(mlp64 < 1e-12);
+  const auto mlp32 = compare<Mlp>(ScalarType::Float32, {12, 4}, 2, 4, Kind::Adam, par::Reduce::Peer, par::Shards::Equal, {}, true);
+  CHECK(mlp32 < 1e-5);
+  const auto uneven = compare<Mlp>(ScalarType::Float64, {13, 4}, 2, 3, Kind::Sgd, par::Reduce::Collective, par::Shards::Equal, {}, true);
+  CHECK(uneven < 1e-12);
+  const auto lstm = compare<LstmNet>(ScalarType::Float64, {6, 5, 1}, 2, 3, Kind::Adam, par::Reduce::Auto, par::Shards::Equal, {}, true);
+  CHECK(lstm < 1e-11);
+}
+
+TEST_CASE("an_optimizer_for_each_replica_equals_one_optimizer_on_the_cpu") {
+  const Config cfg = Config{}.with_dtype(ScalarType::Float64).with_platform(pluss::pCPU);
+  Mlp single(cfg), a(cfg), b(cfg);
+  pluss::nn::optim::AdamOptions o{};
+  o.learning_rate = 0.01;
+  pluss::nn::optim::Adam single_optimizer(single->parameters(), o), first(a->parameters(), o), second(b->parameters(), o);
+  a->restore(single->snapshot());
+  std::vector<pluss::nn::Module*> modules{a.get(), b.get()};
+  std::vector<pluss::nn::optim::Optimizer*> optimizers{&first, &second};
+  par::DataParallel dp(modules, optimizers);
+  for (int s = 0; s < 4; ++s) {
+    const Series x = data({12, 4}, 100 + static_cast<std::uint64_t>(s), cfg);
+    const Series y = data({12, 1}, 200 + static_cast<std::uint64_t>(s), cfg);
+    single_optimizer.clear();
+    mse(single->forward(x), y).reverse();
+    single_optimizer.step();
+    dp.step(x, y, [&](std::int64_t r, const std::vector<Series>& shard) {
+      return mse((r == 0 ? a : b)->forward(shard[0]), shard[1]);
+    });
+  }
+  const auto ps = single->parameters();
+  const auto pa = a->parameters();
+  const auto pb = b->parameters();
+  for (std::size_t k = 0; k < ps.size(); ++k) {
+    CHECK(pa[k]->detach().sub(ps[k]->detach()).abs().max().item<double>() < 1e-12);
+    CHECK(pb[k]->detach().sub(ps[k]->detach()).abs().max().item<double>() < 1e-12);
+  }
+  CHECK(throws([&] { par::DataParallel bad(modules, std::vector<pluss::nn::optim::Optimizer*>{&first}); }));
 }
