@@ -5,6 +5,9 @@ description: >
   gcc-toolset-13; CC and CXX are set for later steps. git must already be installed (the checkout needs it).
 
 inputs:
+  toolset:
+    description: Version of gcc-toolset to use
+    default: '13'
   bison:
     description: Also build a current bison (only the third-party libraries need it)
     default: 'false'
@@ -17,10 +20,10 @@ runs:
       run: |
         dnf install -y dnf-plugins-core epel-release
         dnf config-manager --set-enabled powertools
-        dnf install -y gcc-toolset-13-gcc gcc-toolset-13-gcc-c++ gcc-toolset-13-binutils \
+        dnf install -y gcc-toolset-${{ inputs.toolset }}-gcc gcc-toolset-${{ inputs.toolset }}-gcc-c++ gcc-toolset-${{ inputs.toolset }}-binutils \
           make ninja-build pkgconf-pkg-config flex m4 nasm zip unzip tar xz curl which diffutils patch findutils \
           autoconf automake libtool perl-core kernel-headers python3.11 python3.11-pip python3.11-pyyaml
-        toolset=/opt/rh/gcc-toolset-13/root/usr/bin
+        toolset=/opt/rh/gcc-toolset-${{ inputs.toolset }}/root/usr/bin
         echo "$toolset" >> "$GITHUB_PATH"
         echo "CC=$toolset/gcc" >> "$GITHUB_ENV"
         echo "CXX=$toolset/g++" >> "$GITHUB_ENV"
@@ -39,6 +42,6 @@ runs:
         echo "9bba0214ccf7f1079c5d59210045227bcf619519840ebfa80cd3849cff5a5bf2  bison-3.8.2.tar.xz" | sha256sum -c -
         tar -xf bison-3.8.2.tar.xz
         cd bison-3.8.2
-        CC=/opt/rh/gcc-toolset-13/root/usr/bin/gcc ./configure --prefix=/usr/local --disable-nls > configure.log
+        CC=/opt/rh/gcc-toolset-${{ inputs.toolset }}/root/usr/bin/gcc ./configure --prefix=/usr/local --disable-nls > configure.log
         make -j"$(nproc)" > make.log
         make install > install.log
