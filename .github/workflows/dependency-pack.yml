@@ -85,7 +85,9 @@ jobs:
         shell: bash
         run: |
           pack="plussii-${PACK}-${{ matrix.name }}"
-          test -f "$pack/include/cblas.h" && test -f "$pack/lib/libopenblas.a"
+          find "$pack/include" -name 'cblas*.h' | head
+          test -f "$pack/include/openblas/cblas.h"
+          test -f "$pack/lib/libopenblas.a"
           cat > blas_check.cpp <<'EOF2'
           #include <cblas.h>
           #include <chrono>
@@ -107,7 +109,7 @@ jobs:
           }
           EOF2
           sed -i 's/^          //' blas_check.cpp
-          g++ -O2 blas_check.cpp -I"$pack/include" "$pack/lib/libopenblas.a" -lpthread -o blas_check
+          g++ -O2 blas_check.cpp -I"$pack/include/openblas" "$pack/lib/libopenblas.a" -lpthread -o blas_check
           ./blas_check
           ls "$pack/licenses" | grep -i openblas
 
