@@ -461,7 +461,7 @@ Table 26 says how close each model is to the best possible loss and Table 27 whe
 
 ## Performance
 
-Tables in this part say how long Ice takes to train, not whether it is right. The numbers are on one machine on the day they were taken (every library at its own default number of threads, TensorFlow's GPU hidden); the same model, data, batch size and optimizer are used in all three, and the time is the whole training run (Table 28). Layer-level timings are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md).
+Tables in this part say how long Ice takes to train, not whether it is right. These tables were measured on an Apple laptop; Ice training on a Linux cluster node (used by that run alone, with no CPU BLAS linked in that build) is in Tables 4 and 5 of [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md#on-a-cluster-node-linux-x86-64). The numbers are on one machine on the day they were taken (every library at its own default number of threads, TensorFlow's GPU hidden); the same model, data, batch size and optimizer are used in all three, and the time is the whole training run (Table 28). Layer-level timings are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md).
 
 **Table 28. Performance: training time of a two-layer network, in seconds**
 

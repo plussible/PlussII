@@ -1,0 +1,70 @@
+| case | library | fit ms | predict ms | quality | measure | vs MATLAB quality |
+|---|---|---:|---:|---:|---|---|
+| linear_reg | pluss classic | 20.09 | 0.5084 | 0.99917 | test R2 | same |
+| linear_reg | matlab | 28.53 | 1.84 | 0.99917 | test R2 |  |
+| linear_reg | sklearn | 7.527 | 0.1715 | 0.99917 | test R2 |  |
+| logistic_clf | pluss classic | 90.38 | 0.6635 | 0.7682 | test accuracy | same |
+| logistic_clf | matlab | 103.4 | 1.338 | 0.7682 | test accuracy |  |
+| logistic_clf | sklearn | 25.77 | 0.249 | 0.7684 | test accuracy |  |
+| tree_clf | pluss classic | 227.9 | 0.9655 | 0.8772 | test accuracy | same |
+| tree_clf | matlab | 57.56 | 5.118 | 0.8794 | test accuracy |  |
+| tree_clf | sklearn | 593.5 | 0.8322 | 0.8784 | test accuracy |  |
+| tree_reg | pluss classic | 244.1 | 1.62 | 0.70613 | test R2 | differs |
+| tree_reg | matlab | 620.6 | 3.151 | 0.72681 | test R2 |  |
+| tree_reg | sklearn | 404.9 | 1.385 | 0.70658 | test R2 |  |
+| forest_clf | pluss classic | 745.9 | 8.988 | 0.9502 | test accuracy | differs |
+| forest_clf | matlab | 3612 | 161.9 | 0.9376 | test accuracy |  |
+| forest_clf | sklearn n_jobs=-1 | 307.2 | 28.75 | 0.9476 | test accuracy |  |
+| forest_clf | sklearn n_jobs=1 | 7157 | 69.4 | 0.9476 | test accuracy |  |
+| forest_reg | pluss classic | 681 | 12.27 | 0.90149 | test R2 | same |
+| forest_reg | matlab | 3123 | 189.3 | 0.90279 | test R2 |  |
+| forest_reg | sklearn n_jobs=-1 | 652.2 | 29.6 | 0.90625 | test R2 |  |
+| forest_reg | sklearn n_jobs=1 | 2.421e+04 | 145 | 0.90625 | test R2 |  |
+| boost_clf | pluss classic | 1709 | 7.745 | 0.8938 | test accuracy | same |
+| boost_clf | matlab | 1155 | 87.07 | 0.8892 | test accuracy |  |
+| boost_clf | sklearn GradientBoosting | 1.239e+04 | 8.044 | 0.8938 | test accuracy |  |
+| boost_clf | sklearn HistGradientBoosting | 330.1 | 3.231 | 0.9472 | test accuracy |  |
+| boost_reg | pluss classic | 1455 | 7.158 | 0.95956 | test R2 | differs |
+| boost_reg | matlab | 1069 | 41.43 | 0.97285 | test R2 |  |
+| boost_reg | sklearn GradientBoosting | 1.215e+04 | 8.738 | 0.95956 | test R2 |  |
+| boost_reg | sklearn HistGradientBoosting | 308.3 | 3.294 | 0.9826 | test R2 |  |
+| adaboost_clf | pluss classic | 843.7 | 3.934 | 0.8086 | test accuracy | differs |
+| adaboost_clf | matlab | 776.3 | 49.77 | 0.9188 | test accuracy |  |
+| adaboost_clf | sklearn | 2649 | 16.49 | 0.8032 | test accuracy |  |
+| bagging_clf | pluss classic | 2279 | 5.559 | 0.9376 | test accuracy | same |
+| bagging_clf | matlab | 1778 | 80.09 | 0.9332 | test accuracy |  |
+| bagging_clf | sklearn n_jobs=-1 | 646.5 | 30.48 | 0.9338 | test accuracy |  |
+| bagging_clf | sklearn n_jobs=1 | 1.81e+04 | 43.69 | 0.9338 | test accuracy |  |
+| knn_clf | pluss classic | 4.271 | 2991 | 0.9376 | test accuracy | same |
+| knn_clf | matlab | 10.88 | 31.67 | 0.9376 | test accuracy |  |
+| knn_clf | sklearn | 6.261 | 26.12 | 0.9376 | test accuracy |  |
+| knn_reg | pluss classic | 1.273 | 3096 | 0.76058 | test R2 |  |
+| knn_reg | sklearn | 5.782 | 23.36 | 0.76058 | test R2 |  |
+| bayes_clf | pluss classic | 5.37 | 1.503 | 0.7978 | test accuracy | same |
+| bayes_clf | matlab | 25.29 | 6 | 0.7978 | test accuracy |  |
+| bayes_clf | sklearn | 5.783 | 1.309 | 0.7978 | test accuracy |  |
+| svm_clf | pluss classic | 209.1 | 63.66 | 0.963 | test accuracy | same |
+| svm_clf | matlab | 64.06 | 2.162 | 0.966 | test accuracy |  |
+| svm_clf | sklearn | 49.23 | 30.03 | 0.963 | test accuracy |  |
+| kmeans | pluss classic | 736 | 3.491 | 7.9646e+05 | inertia (lower is better) | same |
+| kmeans | matlab | 110.9 | 4.433 | 7.9646e+05 | inertia (lower is better) |  |
+| kmeans | sklearn | 220.6 | 1.122 | 7.9646e+05 | inertia (lower is better) |  |
+| pca | pluss classic | 22.76 | 1.62 | 0.76498 | variance kept by 5 components | same |
+| pca | matlab | 10.94 | 1.34 | 0.76498 | variance kept by 5 components |  |
+| pca | sklearn | 2.079 | 0.5646 | 0.76498 | variance kept by 5 components |  |
+| standard_scaler | pluss classic | 4.375 | 1.004 | 0 | max |diff| vs sklearn |  |
+| standard_scaler | matlab | 2.57 | 1.873 | 0 | fit and transform are one call |  |
+| standard_scaler | sklearn | 9.425 | 2.054 | 0 | max |diff| vs sklearn |  |
+| minmax_scaler | pluss classic | 7.203 | 1.763 | 2.2204e-16 | max |diff| vs sklearn |  |
+| minmax_scaler | matlab | 1.649 | 1.281 | 0 | fit and transform are one call |  |
+| minmax_scaler | sklearn | 6.608 | 1.843 | 0 | max |diff| vs sklearn |  |
+| robust_scaler | pluss classic | 91.64 | 1.011 | 1.4211e-14 | max |diff| vs sklearn |  |
+| robust_scaler | sklearn | 28.92 | 2.006 | 0 | max |diff| vs sklearn |  |
+| maxabs_scaler | pluss classic | 4.015 | 0.862 | 0 | max |diff| vs sklearn |  |
+| maxabs_scaler | sklearn | 4.424 | 1.461 | 0 | max |diff| vs sklearn |  |
+| quantile_map | pluss classic | 262.5 | 232.1 | 0.015801 | max |diff| vs sklearn |  |
+| quantile_map | sklearn | 123.8 | 109.2 | 0 | max |diff| vs sklearn |  |
+| power_map | pluss classic | 1.375e+04 | 46.55 | 5.6793e-07 | max |diff| vs sklearn |  |
+| power_map | sklearn | 993.7 | 25.86 | 0 | max |diff| vs sklearn |  |
+| polynomial_lift | pluss classic | 46.02 | 48.44 | 0 | max |diff| vs sklearn |  |
+| polynomial_lift | sklearn | 27.36 | 26.65 | 0 | max |diff| vs sklearn |  |

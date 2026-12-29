@@ -1,0 +1,39 @@
+hardware threads: 52
+
+Accuracy: largest parameter difference after 5 Adam steps, and largest loss difference, against one device
+  model       type     replicas  parameters  loss
+  mlp       float64       2      1.39e-16  2.22e-16
+  mlp       float32       2      2.98e-08  1.19e-07
+  conv      float64       2      5.55e-17  4.44e-16
+  conv      float32       2      2.98e-08  2.38e-07
+  lstm      float64       2      5.55e-17  2.22e-16
+  lstm      float32       2      2.98e-08  0.00e+00
+  mlp       float64       4      1.67e-16  2.22e-16
+  mlp       float32       4      8.94e-08  1.19e-07
+  conv      float64       4      6.25e-17  8.88e-16
+  conv      float32       4      2.98e-08  2.38e-07
+  lstm      float64       4      1.11e-16  2.22e-16
+  lstm      float32       4      2.98e-08  0.00e+00
+  mlp odd   float64       4      2.36e-16  4.44e-16
+
+Performance: time of one data-parallel training step (the last column is the speed-up over 1 replica)
+mlp 64-64-64-1, batch 256, 40 steps per run, best of 5
+  replicas  ms/step  steps/s  loss after the last step
+         1     7.34   136.20       0.66588   x1.00
+         2     3.78   264.56       0.66588   x1.94
+         4     2.27   440.64       0.66588   x3.24
+mlp 64-256-256-1, batch 1024, 20 steps per run, best of 5
+  replicas  ms/step  steps/s  loss after the last step
+         1   328.63     3.04       0.84837   x1.00
+         2   163.65     6.11       0.84837   x2.01
+         4    81.26    12.31       0.84837   x4.04
+mlp 64-512-512-1, batch 2048, 8 steps per run, best of 5
+  replicas  ms/step  steps/s  loss after the last step
+         1  3533.96     0.28       0.94318   x1.00
+         2  1783.16     0.56       0.94318   x1.98
+         4   639.25     1.56       0.94318   x5.53
+conv 1->8 channels 3x3 on 16x16, batch 64, 20 steps per run, best of 5
+  replicas  ms/step  steps/s  loss after the last step
+         1     6.85   146.02       0.02873   x1.00
+         2     5.35   186.80       0.02873   x1.28
+         4     3.08   324.91       0.02873   x2.23

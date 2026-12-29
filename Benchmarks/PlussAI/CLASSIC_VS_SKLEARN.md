@@ -9,9 +9,10 @@ scikit-learn: the **same data, the same settings, the same score**, side by side
 
 The `lymph` interface over the same engine has [its own report](LYMPH_REPORT.md).
 
-> Read this first: these are dated measurements on one laptop, not guarantees. Quality columns are reproducible anywhere.
-> Time columns depend on the machine and its load; ratios near 1 are ties. The commands to re-run everything are in
-> [section 5](#5-how-to-reproduce).
+> Read this first: these are dated measurements on one machine, not guarantees. Quality columns are reproducible anywhere.
+> Section 2 (time) was measured on a cluster node allocated whole to the run, on Linux; the quality tables of section 1 were
+> produced on an Apple laptop and agree with the Linux run to the digits shown, except where section 2 prints a different
+> score. The commands to re-run everything are in [section 5](#5-how-to-reproduce).
 
 ## How the comparison was made
 
@@ -26,13 +27,15 @@ The `lymph` interface over the same engine has [its own report](LYMPH_REPORT.md)
   5 000 rows, 20 features (10 informative, 4 redundant), two classes. Kernel machine: 2 000 and 1 000 rows. Clustering:
   20 000 rows, 10 features, 8 centres. Preprocessing: 50 000 rows by 12 columns, 4 skewed and 4 on a different scale.
 
-| Item | Value |
+Quality (section 1): Apple M1 Pro, 10 cores, macOS 27.2.1, Release (Apple clang 21, arm64), scikit-learn 1.8.0, 2026-12-15.
+
+| Item (section 2, speed) | Value |
 |---|---|
-| Date | 2026-12-15 |
-| Machine | Apple M1 Pro, 10 cores, 16 GB, macOS 27.2.1 |
-| Build | Release, Apple clang 21, arm64, CPU only |
-| Reference library | scikit-learn 1.8.0, numpy 2.4.3, scipy 1.17.1 (OpenBLAS, 10 threads) |
-| Load | other jobs were running (load average 3 to 7), so small time differences are noise |
+| Date | 2026-12-28, source revision `1863a152f` |
+| Machine | a university-cluster compute node used exclusively by this run: two Intel Xeon Gold 5320, 52 cores (one thread each), Rocky Linux 8.10 |
+| Build | Release (`-O3`), conda-forge GCC 13.2.0, x86-64, CPU only; no CPU BLAS is linked on Linux in this revision |
+| Reference library | scikit-learn 1.10.0, numpy 2.2.6 (OpenBLAS limited to 32 threads, OpenMP 52) |
+| Load | none besides the benchmark (load average 0.65 before the run), so the time columns carry no noise from other work |
 
 ## 1. Quality: do the numbers match?
 
@@ -104,49 +107,50 @@ boosters must reach scikit-learn's level).
 
 ## 2. Speed
 
-Median of 3 to 7 fits (3 for the slow ensembles) and the same number of predicts, after one warm-up. Milliseconds, one
-machine, one day, a loaded machine. For models with an `n_jobs` option the scikit-learn column is the all-cores run.
+Median of 3 to 7 fits (3 for the slow ensembles) and the same number of predicts, after one warm-up. Milliseconds, on the
+machine above. For models with an `n_jobs` option the scikit-learn column is the all-cores run. "classic is faster" means the
+scikit-learn time divided by the classic time is at least 1.1; between 0.91 and 1.1 is level.
 
 | model | classic fit ms | scikit-learn fit ms | fit: classic is | classic predict ms | scikit-learn predict ms | predict: classic is |
 |---|---:|---:|---|---:|---:|---|
-| linear_reg | 1.621 | 7.992 (sklearn) | 4.9x faster | 0.2827 | 0.06696 | 4.2x slower |
-| logistic_clf | 10.03 | 14.69 (sklearn) | 1.5x faster | 0.3083 | 0.101 | 3.1x slower |
-| tree_clf | 150.4 | 411.9 (sklearn) | 2.7x faster | 0.8531 | 0.5151 | 1.7x slower |
-| tree_reg | 163.7 | 311.3 (sklearn) | 1.9x faster | 1.013 | 0.8631 | 1.2x slower |
-| forest_clf | 1128 | 711.2 (sklearn n_jobs=-1) | 1.6x slower | 14.67 | 26.18 | 1.8x faster |
-| forest_reg | 1337 | 2661 (sklearn n_jobs=-1) | 2.0x faster | 21.49 | 24.97 | 1.2x faster |
-| boost_clf | 1524 | 9693 (sklearn GradientBoosting) | 6.4x faster | 6.74 | 5.262 | 1.3x slower |
-| boost_reg | 1449 | 9457 (sklearn GradientBoosting) | 6.5x faster | 4.232 | 6.542 | 1.5x faster |
-| adaboost_clf | 820.8 | 1955 (sklearn) | 2.4x faster | 2.436 | 8.528 | 3.5x faster |
-| bagging_clf | 2251 | 1868 (sklearn n_jobs=-1) | 1.2x slower | 8.105 | 38.67 | 4.8x faster |
-| knn_clf | 3.008 | 3.601 (sklearn) | 1.2x faster | 2024 | 66.49 | 30.4x slower |
-| knn_reg | 1.626 | 2.88 (sklearn) | 1.8x faster | 2143 | 66.56 | 32.2x slower |
-| bayes_clf | 4.462 | 4.136 (sklearn) | 1.1x slower | 0.7653 | 1.314 | 1.7x faster |
-| svm_clf | 36.05 | 37.55 (sklearn) | level | 20.12 | 28.27 | 1.4x faster |
-| kmeans | 534.2 | 33.69 (sklearn) | 15.9x slower | 1.558 | 0.4694 | 3.3x slower |
-| pca | 3.896 | 1.112 (sklearn) | 3.5x slower | 0.6465 | 0.6998 | 1.1x faster |
-| standard_scaler | 7.093 | 4.565 (sklearn) | 1.6x slower | 1.878 | 1.022 | 1.8x slower |
-| minmax_scaler | 9.757 | 2.684 (sklearn) | 3.6x slower | 3.343 | 1.142 | 2.9x slower |
-| robust_scaler | 138.1 | 20.48 (sklearn) | 6.7x slower | 1.723 | 1.144 | 1.5x slower |
-| maxabs_scaler | 5.101 | 2.071 (sklearn) | 2.5x slower | 1.631 | 0.8462 | 1.9x slower |
-| quantile_map | 519.5 | 87.84 (sklearn) | 5.9x slower | 473.7 | 75.81 | 6.2x slower |
-| power_map | 7051 | 370.5 (sklearn) | 19.0x slower | 21.88 | 14.88 | 1.5x slower |
-| polynomial_lift | 15.09 | 21.61 (sklearn) | 1.4x faster | 15.08 | 22 | 1.5x faster |
+| linear_reg | 20.09 | 7.527 (sklearn) | 2.7x slower | 0.5084 | 0.1715 | 3.0x slower |
+| logistic_clf | 90.38 | 25.77 (sklearn) | 3.5x slower | 0.6635 | 0.249 | 2.7x slower |
+| tree_clf | 227.9 | 593.5 (sklearn) | 2.6x faster | 0.9655 | 0.8322 | 1.2x slower |
+| tree_reg | 244.1 | 404.9 (sklearn) | 1.7x faster | 1.62 | 1.385 | 1.2x slower |
+| forest_clf | 745.9 | 307.2 (sklearn n_jobs=-1) | 2.4x slower | 8.988 | 28.75 | 3.2x faster |
+| forest_reg | 681 | 652.2 (sklearn n_jobs=-1) | level | 12.27 | 29.6 | 2.4x faster |
+| boost_clf | 1709 | 1.239e+04 (sklearn GradientBoosting) | 7.3x faster | 7.745 | 8.044 | level |
+| boost_reg | 1455 | 1.215e+04 (sklearn GradientBoosting) | 8.4x faster | 7.158 | 8.738 | 1.2x faster |
+| adaboost_clf | 843.7 | 2649 (sklearn) | 3.1x faster | 3.934 | 16.49 | 4.2x faster |
+| bagging_clf | 2279 | 646.5 (sklearn n_jobs=-1) | 3.5x slower | 5.559 | 30.48 | 5.5x faster |
+| knn_clf | 4.271 | 6.261 (sklearn) | 1.5x faster | 2991 | 26.12 | 114.5x slower |
+| knn_reg | 1.273 | 5.782 (sklearn) | 4.5x faster | 3096 | 23.36 | 132.5x slower |
+| bayes_clf | 5.37 | 5.783 (sklearn) | level | 1.503 | 1.309 | 1.1x slower |
+| svm_clf | 209.1 | 49.23 (sklearn) | 4.2x slower | 63.66 | 30.03 | 2.1x slower |
+| kmeans | 736 | 220.6 (sklearn) | 3.3x slower | 3.491 | 1.122 | 3.1x slower |
+| pca | 22.76 | 2.079 (sklearn) | 10.9x slower | 1.62 | 0.5646 | 2.9x slower |
+| standard_scaler | 4.375 | 9.425 (sklearn) | 2.2x faster | 1.004 | 2.054 | 2.0x faster |
+| minmax_scaler | 7.203 | 6.608 (sklearn) | level | 1.763 | 1.843 | level |
+| robust_scaler | 91.64 | 28.92 (sklearn) | 3.2x slower | 1.011 | 2.006 | 2.0x faster |
+| maxabs_scaler | 4.015 | 4.424 (sklearn) | 1.1x faster | 0.862 | 1.461 | 1.7x faster |
+| quantile_map | 262.5 | 123.8 (sklearn) | 2.1x slower | 232.1 | 109.2 | 2.1x slower |
+| power_map | 1.375e+04 | 993.7 (sklearn) | 13.8x slower | 46.55 | 25.86 | 1.8x slower |
+| polynomial_lift | 46.02 | 27.36 (sklearn) | 1.7x slower | 48.44 | 26.65 | 1.8x slower |
 
 Summary:
 
-- **Faster fits:** linear and logistic regression, decision trees (2.7x and 1.9x), random-forest regression (2.0x),
-  gradient boosting (6.4x and 6.5x against `GradientBoosting`; about level with `HistGradientBoosting` at 2.7 s and 3.3 s),
-  AdaBoost (2.4x), neighbour fit, polynomial expansion. The kernel machine and Gaussian Bayes are level.
-- **Faster predicts:** random forests, boosting regression, AdaBoost (3.5x), bagging (4.8x), Bayes, the kernel machine.
+- **Faster fits:** gradient boosting against `GradientBoosting` (7.3x classification, 8.4x regression; `HistGradientBoosting` fits 5.2x and 4.7x faster than classic), AdaBoost (3.1x), decision trees (2.6x and 1.7x), neighbour fit (1.5x and 4.5x), the standard scaler (2.2x) and the max-abs scaler (1.1x). Gaussian Bayes, forest regression and the min-max scaler are level.
+- **Faster predicts:** random forests (3.2x and 2.4x), AdaBoost (4.2x), bagging (5.5x), boosting regression (1.2x), and the standard, robust and max-abs scalers (2.1x, 2.0x, 1.7x).
 - **Slower, and known:**
-  - Neighbour prediction is about 30x slower (2.0 s against 66 ms for 5 000 queries on 20 000 rows).
-  - k-means fit is 16x slower for the identical inertia.
-  - PCA fit is 3.5x slower; the scalers are 1.6x to 6.7x slower; the quantile map 5.9x and the power map about 19x slower.
-  - Tiny predicts (linear, logistic) cost 0.3 ms against 0.07 to 0.1 ms: a fixed per-call cost.
-  - Random-forest classification fit is 1.6x slower than the all-cores run (but 4x faster than the one-core run, 1.1 s against 5.0 s).
+  - Matrix-product work: linear regression 2.7x, logistic regression 3.5x, PCA 11x, the kernel machine 4.2x (2.1x predict), k-means 3.3x for the identical inertia.
+  - Neighbour prediction is 114x slower (3.0 s against 26 ms for 5 000 queries on 20 000 rows).
+  - Random-forest classification fit 2.4x and bagging fit 3.6x slower than the all-cores run (classification is 9.6x faster than the one-core run, 0.75 s against 7.2 s).
+  - The robust scaler 3.1x, the quantile map 2.1x, the power map 14x (13.8 s against 0.99 s), polynomial expansion 1.7x.
+  - Tiny predicts (linear, logistic): 0.5 to 0.7 ms against 0.17 to 0.25 ms.
 
-Speed parity is not claimed. The slower rows are a work list, not hidden.
+Speed parity is not claimed. The Apple laptop measurement that [the benchmark notes](CLASSIC_SKLEARN_BENCHMARKING.md) keep
+as an earlier measurement ran matrix products through Apple's Accelerate; this Linux build links no CPU BLAS, and the matrix-product rows
+above are where that shows.
 
 ## 3. Differences that are conventions, not errors
 

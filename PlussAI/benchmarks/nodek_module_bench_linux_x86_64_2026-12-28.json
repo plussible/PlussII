@@ -1,0 +1,127 @@
+{
+ "threads": {
+  "torch": 52
+ },
+ "results": [
+  {
+   "item": "linear 512 x 1024 -> 1024",
+   "nodek_forward_ms": 1734.51,
+   "torch_forward_ms": 0.381991034373641,
+   "nodek_ms": 5042.1201,
+   "nodek_total_ms": 5052.7300000000005,
+   "nodek_build_ms": 10.6099,
+   "torch_ms": 2.4684349773451686,
+   "tf_ms": 11.128528974950314
+  },
+  {
+   "item": "conv2d 3x3, 16 -> 32 channels, 8 x 64 x 64",
+   "nodek_forward_ms": 6.033860000000001,
+   "torch_forward_ms": 0.18492003437131643,
+   "nodek_ms": 36.968654,
+   "nodek_total_ms": 37.125,
+   "nodek_build_ms": 0.15634599999999998,
+   "torch_ms": 1.3436980079859495,
+   "tf_ms": 7.1052429266273975
+  },
+  {
+   "item": "layer_norm 64 x 128 x 512",
+   "nodek_forward_ms": 0.42713,
+   "torch_forward_ms": 0.05234999116510153,
+   "nodek_ms": 3.768846,
+   "nodek_total_ms": 3.7769,
+   "nodek_build_ms": 0.008053999999999999,
+   "torch_ms": 2.7624599169939756,
+   "tf_ms": 37.5624360749498
+  },
+  {
+   "item": "gelu 256 x 4096",
+   "nodek_forward_ms": 0.42715,
+   "torch_forward_ms": 0.03018905408680439,
+   "nodek_ms": 1.858473,
+   "nodek_total_ms": 1.9025100000000001,
+   "nodek_build_ms": 0.044037,
+   "torch_ms": 0.8849600562825799,
+   "tf_ms": 4.689506953582168
+  },
+  {
+   "item": "cross_entropy 4096 x 1000",
+   "nodek_forward_ms": 32.9223,
+   "torch_forward_ms": 0.12257497292011976,
+   "nodek_ms": 92.7875,
+   "nodek_total_ms": 92.7875,
+   "nodek_build_ms": 0.0,
+   "torch_ms": 2.6488640578463674,
+   "tf_ms": 4.240510985255241
+  },
+  {
+   "item": "LSTM 50 steps, batch 32, 64 -> 128",
+   "nodek_forward_ms": 185.04000000000002,
+   "torch_forward_ms": 2.238356973975897,
+   "nodek_ms": 642.554221,
+   "nodek_total_ms": 643.5269999999999,
+   "nodek_build_ms": 0.9727790000000001,
+   "torch_ms": 5.247036926448345,
+   "tf_ms": 179.1214100085199
+  },
+  {
+   "item": "multi-head attention 64 x 16 x 256, 8 heads",
+   "nodek_forward_ms": 474.868,
+   "torch_forward_ms": 2.7892659418284893,
+   "nodek_ms": 1511.5787999999998,
+   "nodek_total_ms": 1514.1299999999999,
+   "nodek_build_ms": 2.5512,
+   "torch_ms": 6.820639013312757,
+   "tf_ms": 58.384813950397074
+  },
+  {
+   "item": "transformer encoder layer 64 x 16 x 256, 8 heads, ff 1024",
+   "nodek_forward_ms": 1204.2900000000002,
+   "torch_forward_ms": 5.971085047349334,
+   "nodek_ms": 4221.0527999999995,
+   "nodek_total_ms": 4234.07,
+   "nodek_build_ms": 13.017199999999999,
+   "torch_ms": 11.56866003293544,
+   "tf_ms": 54.015796980820596
+  },
+  {
+   "item": "SGD momentum 0.9, 12 steps over 2 x 1M values",
+   "nodek_forward_ms": 88.30250000000001,
+   "torch_forward_ms": 16.946300980634987,
+   "nodek_ms": 88.30250000000001,
+   "nodek_total_ms": 88.30250000000001,
+   "nodek_build_ms": 0.0,
+   "torch_ms": 50.37901399191469,
+   "tf_ms": 83.26104795560241
+  },
+  {
+   "item": "Adam, 12 steps over 2 x 1M values",
+   "nodek_forward_ms": 194.834,
+   "torch_forward_ms": 38.53935201186687,
+   "nodek_ms": 194.834,
+   "nodek_total_ms": 194.834,
+   "nodek_build_ms": 0.0,
+   "torch_ms": 40.240602917037904,
+   "tf_ms": 162.8314070403576
+  },
+  {
+   "item": "AdamW, 12 steps over 2 x 1M values",
+   "nodek_forward_ms": 193.49099999999999,
+   "torch_forward_ms": 24.882333003915846,
+   "nodek_ms": 193.49099999999999,
+   "nodek_total_ms": 193.49099999999999,
+   "nodek_build_ms": 0.0,
+   "torch_ms": 42.39360289648175,
+   "tf_ms": 176.5565520618111
+  },
+  {
+   "item": "RMSprop, 12 steps over 2 x 1M values",
+   "nodek_forward_ms": 166.989,
+   "torch_forward_ms": 36.083957995288074,
+   "nodek_ms": 166.989,
+   "nodek_total_ms": 166.989,
+   "nodek_build_ms": 0.0,
+   "torch_ms": 59.51969395391643,
+   "tf_ms": 114.79343299288303
+  }
+ ]
+}

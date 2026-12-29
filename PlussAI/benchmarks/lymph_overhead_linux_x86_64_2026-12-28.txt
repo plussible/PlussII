@@ -1,0 +1,24 @@
+| model | rows | classic fit ms | lymph fit ms | fit overhead ms | classic predict ms | lymph predict ms | predict overhead ms | frame build ms | same predictions |
+|---|---|---|---|---|---|---|---|---|---|
+| linear_regression | 1000 | 0.866 | 1.208 | +0.342 | 0.040 | 0.198 | +0.158 | 0.077 | yes |
+| logistic_regression | 1000 | 8.677 | 9.053 | +0.376 | 0.064 | 0.221 | +0.158 | 0.081 | yes |
+| decision_tree_classifier | 1000 | 8.555 | 8.762 | +0.207 | 0.083 | 0.239 | +0.156 | 0.079 | yes |
+| decision_tree_regressor | 1000 | 10.948 | 11.266 | +0.318 | 0.084 | 0.240 | +0.156 | 0.077 | yes |
+| gaussian_nb_classifier | 1000 | 0.581 | 0.908 | +0.327 | 0.127 | 0.286 | +0.158 | 0.079 | yes |
+| gradient_boost_classifier | 1000 | 441.218 | 440.712 | -0.506 | 4.550 | 4.775 | +0.225 | 0.080 | yes |
+| knn_classifier | 1000 | 0.428 | 0.762 | +0.334 | 6.681 | 6.837 | +0.156 | 0.079 | yes |
+| svm_classifier | 1000 | 68.160 | 68.477 | +0.317 | 8.420 | 8.599 | +0.179 | 0.079 | yes |
+| linear_regression | 5000 | 4.165 | 5.254 | +1.089 | 0.142 | 0.493 | +0.350 | 0.185 | yes |
+| logistic_regression | 5000 | 36.479 | 37.540 | +1.061 | 0.189 | 0.552 | +0.363 | 0.185 | yes |
+| decision_tree_classifier | 5000 | 35.184 | 36.454 | +1.271 | 0.248 | 0.615 | +0.368 | 0.187 | yes |
+| decision_tree_regressor | 5000 | 56.683 | 57.985 | +1.302 | 0.387 | 0.770 | +0.382 | 0.187 | yes |
+| gaussian_nb_classifier | 5000 | 2.604 | 3.719 | +1.115 | 0.397 | 0.760 | +0.363 | 0.185 | yes |
+| gradient_boost_classifier | 5000 | 672.151 | 667.455 | -4.696 | 6.680 | 6.693 | +0.012 | 0.185 | yes |
+| knn_classifier | 5000 | 1.753 | 2.879 | +1.126 | 151.243 | 151.060 | -0.184 | 0.185 | yes |
+| svm_classifier | 5000 | 2034.931 | 2035.511 | +0.580 | 208.129 | 208.893 | +0.764 | 0.186 | yes |
+| linear_regression | 20000 | 20.439 | 27.007 | +6.568 | 0.650 | 1.951 | +1.301 | 1.029 | yes |
+| logistic_regression | 20000 | 176.332 | 182.917 | +6.585 | 0.748 | 2.131 | +1.383 | 1.030 | yes |
+| decision_tree_classifier | 20000 | 131.751 | 139.282 | +7.531 | 1.060 | 2.320 | +1.260 | 1.033 | yes |
+| decision_tree_regressor | 20000 | 237.065 | 244.485 | +7.420 | 2.112 | 3.218 | +1.106 | 1.055 | yes |
+| gaussian_nb_classifier | 20000 | 5.918 | 11.986 | +6.068 | 1.640 | 2.973 | +1.333 | 1.028 | yes |
+| knn_classifier | 20000 | 4.528 | 11.203 | +6.675 | 3105.450 | 3098.637 | -6.813 | 1.039 | yes |
