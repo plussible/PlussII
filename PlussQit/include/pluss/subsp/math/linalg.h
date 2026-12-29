@@ -115,54 +115,42 @@ inline Series complex_vector_from_values_(
   return dtype == ScalarType::Complex64 ? out.to(ScalarType::Complex64) : out;
 }
 
-inline std::vector<double> row_to_col_major_(const std::vector<double>& row, std::int64_t m, std::int64_t n) {
-  std::vector<double> col(static_cast<std::size_t>(m * n));
-  for (std::int64_t r = 0; r < m; ++r) {
-    for (std::int64_t c = 0; c < n; ++c) {
-      col[static_cast<std::size_t>(c * m + r)] = row[static_cast<std::size_t>(r * n + c)];
+// dst[c * rows + r] = src[r * cols + c], in square tiles so that both sides are read and written along
+// cache lines (the plain double loop strides one of them by a whole row for every element).
+template <typename T>
+inline std::vector<T> transpose_tiled_(const std::vector<T>& src, std::int64_t rows, std::int64_t cols) {
+  std::vector<T> dst(static_cast<std::size_t>(rows * cols));
+  constexpr std::int64_t tile = 32;
+  for (std::int64_t r0 = 0; r0 < rows; r0 += tile) {
+    const std::int64_t r1 = std::min(rows, r0 + tile);
+    for (std::int64_t c0 = 0; c0 < cols; c0 += tile) {
+      const std::int64_t c1 = std::min(cols, c0 + tile);
+      for (std::int64_t r = r0; r < r1; ++r) {
+        for (std::int64_t c = c0; c < c1; ++c) {
+          dst[static_cast<std::size_t>(c * rows + r)] = src[static_cast<std::size_t>(r * cols + c)];
+        }
+      }
     }
   }
-  return col;
+  return dst;
+}
+
+inline std::vector<double> row_to_col_major_(const std::vector<double>& row, std::int64_t m, std::int64_t n) {
+  return transpose_tiled_(row, m, n);
 }
 
 inline std::vector<double> col_to_row_major_(const std::vector<double>& col, std::int64_t m, std::int64_t n) {
-  std::vector<double> row(static_cast<std::size_t>(m * n));
-  for (std::int64_t r = 0; r < m; ++r) {
-    for (std::int64_t c = 0; c < n; ++c) {
-      row[static_cast<std::size_t>(r * n + c)] = col[static_cast<std::size_t>(c * m + r)];
-    }
-  }
-  return row;
+  return transpose_tiled_(col, n, m);
 }
 
 template <typename T>
-inline std::vector<T> row_to_col_major_t_(
-    const std::vector<T>& row,
-    std::int64_t m,
-    std::int64_t n) {
-  std::vector<T> col(static_cast<std::size_t>(m * n));
-  for (std::int64_t r = 0; r < m; ++r) {
-    for (std::int64_t c = 0; c < n; ++c) {
-      col[static_cast<std::size_t>(c * m + r)] =
-          row[static_cast<std::size_t>(r * n + c)];
-    }
-  }
-  return col;
+inline std::vector<T> row_to_col_major_t_(const std::vector<T>& row, std::int64_t m, std::int64_t n) {
+  return transpose_tiled_(row, m, n);
 }
 
 template <typename T>
-inline std::vector<T> col_to_row_major_t_(
-    const std::vector<T>& col,
-    std::int64_t m,
-    std::int64_t n) {
-  std::vector<T> row(static_cast<std::size_t>(m * n));
-  for (std::int64_t r = 0; r < m; ++r) {
-    for (std::int64_t c = 0; c < n; ++c) {
-      row[static_cast<std::size_t>(r * n + c)] =
-          col[static_cast<std::size_t>(c * m + r)];
-    }
-  }
-  return row;
+inline std::vector<T> col_to_row_major_t_(const std::vector<T>& col, std::int64_t m, std::int64_t n) {
+  return transpose_tiled_(col, n, m);
 }
 
 inline std::vector<double> identity_(std::int64_t n) {
