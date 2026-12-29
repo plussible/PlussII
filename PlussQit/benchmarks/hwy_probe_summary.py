@@ -23,12 +23,12 @@ for r in info:
     print(json.dumps(r))
 med = {k: statistics.median(v) for k, v in cell.items()}
 print()
-print("ms (median of runs).  plain/hwy: one thread.  *_mt: split over all cores.  torch: its own threads.")
-print(f"{'op':5} {'dtype':8} {'n':>9} {'plain':>9} {'hwy':>9} {'plain_mt':>9} {'hwy_mt':>9} {'torch':>9} | {'hwy x':>6} {'hwy_mt x':>8} {'hwy_mt/torch':>12} {'plain_mt/torch':>14}")
+print("ms (median of runs).  plain/ship: one thread.  *_mt: split over all cores.  torch: its own threads.  ship = the shipped kernels (float32 maths in float64, rounded once; float64 columns show raw Highway).")
+print(f"{'op':5} {'dtype':8} {'n':>9} {'plain':>9} {'ship':>9} {'plain_mt':>9} {'ship_mt':>9} {'torch':>9} | {'ship x':>6} {'ship_mt x':>9} {'ship_mt/torch':>13} {'plain_mt/torch':>14}")
 keys = sorted({(k[0], k[1], k[2]) for k in med}, key=lambda k: (k[1], k[0], k[2]))
 for op, dt, n in keys:
     g = lambda lib: med.get((op, dt, n, lib))
     f = lambda v: f"{v:9.4f}" if v is not None else f"{'':>9}"
     ratio = lambda a, b, w: f"{a / b:{w}.2f}" if (a is not None and b) else " " * w
-    p, h, pm, hm, t = g("plain"), g("hwy"), g("plain_mt"), g("hwy_mt"), g("torch")
-    print(f"{op:5} {dt:8} {n:9d} {f(p)} {f(h)} {f(pm)} {f(hm)} {f(t)} | {ratio(p, h, 6)} {ratio(pm, hm, 8)} {ratio(hm, t, 12)} {ratio(pm, t, 14)}")
+    p, h, pm, hm, t = g("plain"), g("ship") or g("hwy"), g("plain_mt"), g("ship_mt") or g("hwy_mt"), g("torch")
+    print(f"{op:5} {dt:8} {n:9d} {f(p)} {f(h)} {f(pm)} {f(hm)} {f(t)} | {ratio(p, h, 6)} {ratio(pm, hm, 9)} {ratio(hm, t, 13)} {ratio(pm, t, 14)}")

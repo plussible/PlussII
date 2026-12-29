@@ -2,8 +2,8 @@
 // It does not touch pluss::Series. It answers one question: how much does a run-time-selected vector path (and a vector
 // exp/sin) gain over the plain loops that Series uses on Linux and Windows, on the machine it runs on.
 //
-// Build (one command; Highway's sources are compiled in):
-//   clang++ -O3 -std=c++17 -I <highway> -I PlussQit/benchmarks PlussQit/benchmarks/hwy_probe.cpp <highway>/hwy/{abort,per_target,print,targets,timer,aligned_allocator}.cc -o hwy_probe
+// Build (one command; Highway's sources and the shipped kernels are compiled in):
+//   clang++ -O3 -std=c++17 -I <highway> -I PlussQit/benchmarks -I PlussQit/src PlussQit/benchmarks/hwy_probe.cpp PlussQit/src/CodeM/native/cpu/HwyKernels.cpp <highway>/hwy/{abort,per_target,print,targets,timer,aligned_allocator}.cc -o hwy_probe
 // Usage: hwy_probe [--quick]
 // Output: one JSON object per line, {"lib":"plain"|"hwy"|"hwy_mt"|"plain_mt","op":...,"dtype":...,"n":...,"ms":...}, plus
 // {"info":...} lines with the target the run-time choice picked and the largest relative error of the vector exp and sin.
@@ -16,7 +16,10 @@
 #include <random>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
+
+#include "CodeM/native/cpu/HwyKernels.h"
 
 #undef HWY_TARGET_INCLUDE
 #define HWY_TARGET_INCLUDE "hwy_probe.cpp"
@@ -169,6 +172,34 @@ void run_dtype(const char* dtype, std::int64_t n, bool quick,
   }
 }
 
+
+// The shipped kernels (float32 maths computed in float64 and rounded once), on one thread and split over the cores.
+void run_ship(std::int64_t n, bool quick) {
+  namespace hk = pluss::codem::native::cpu::hwy_kernels;
+  std::mt19937 g(1);
+  std::vector<float> a(n), b(n), o(n);
+  for (std::int64_t i = 0; i < n; ++i) { a[i] = fill_value<float>(g, false); b[i] = fill_value<float>(g, false); }
+  std::vector<float> pos(n);
+  for (std::int64_t i = 0; i < n; ++i) pos[i] = std::fabs(a[i]) + 0.01f;
+  const int reps = quick ? 5 : (n <= 100000 ? 200 : 20);
+  const float* ap = a.data(); const float* bp = b.data(); const float* pp = pos.data(); float* op = o.data();
+  auto touch = [&] { sink = sink + static_cast<double>(op[n / 2]); };
+  using U = void (*)(const float*, float*, std::size_t);
+  const std::pair<const char*, U> unary[] = {{"exp", hk::exp}, {"sin", hk::sin}, {"relu", hk::relu}, {"log", hk::log}, {"tanh", hk::tanh}, {"cos", hk::cos}};
+  emit("ship", "add", "float32", n, reps, [&] { hk::add(ap, bp, op, n); touch(); });
+  for (auto& [name, fn] : unary) {
+    const float* in = std::string(name) == "log" ? pp : ap;
+    emit("ship", name, "float32", n, reps, [&] { fn(in, op, n); touch(); });
+  }
+  if (n >= 1000000) {
+    emit("ship_mt", "add", "float32", n, reps, [&] { parallel(n, [&](std::int64_t b0, std::int64_t b1) { hk::add(ap + b0, bp + b0, op + b0, b1 - b0); }); touch(); });
+    for (auto& [name, fn] : unary) {
+      const float* in = std::string(name) == "log" ? pp : ap;
+      emit("ship_mt", name, "float32", n, reps, [&] { parallel(n, [&](std::int64_t b0, std::int64_t b1) { fn(in + b0, op + b0, b1 - b0); }); touch(); });
+    }
+  }
+}
+
 // Largest relative error of the vector exp and sin against the double-precision library, over inputs the benchmarks use.
 void accuracy() {
   std::mt19937 g(7);
@@ -203,6 +234,7 @@ int main(int argc, char** argv) {
   for (auto n : sizes) {
     run_dtype<float>("float32", n, quick, HWY_DYNAMIC_DISPATCH(hwy_probe::AddF32), HWY_DYNAMIC_DISPATCH(hwy_probe::ReluF32),
                      HWY_DYNAMIC_DISPATCH(hwy_probe::ExpF32), HWY_DYNAMIC_DISPATCH(hwy_probe::SinF32));
+    run_ship(n, quick);
     run_dtype<double>("float64", n, quick, HWY_DYNAMIC_DISPATCH(hwy_probe::AddF64), nullptr,
                       HWY_DYNAMIC_DISPATCH(hwy_probe::ExpF64), HWY_DYNAMIC_DISPATCH(hwy_probe::SinF64));
   }
