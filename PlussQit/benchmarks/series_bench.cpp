@@ -1,7 +1,9 @@
 // Times pluss::Series operations and prints one JSON object per line:
 //   {"lib":"pluss","op":"add","n":10000000,"ms":1.23,"reps":20}
 // ms is the median of `reps` timed calls after warm-up. The same workloads run in series_bench.py for numpy and torch.
-// Usage: series_bench [--quick]
+// Usage: series_bench [--quick | --probe]
+// --probe times the pieces of an elementwise call (allocation, threads, the loop itself) apart from the library, to find where
+// a platform spends its time; it prints the same JSON lines.
 #include <pluss/pluss.h>
 
 #include <algorithm>
@@ -9,7 +11,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <functional>
+#include <new>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -45,7 +49,57 @@ int reps_for(std::int64_t n, bool quick) {
 
 } // namespace
 
+// Pieces of `c = a + b` over n floats, each timed as the median of reps calls.
+int probe() {
+  const std::int64_t n = 10000000;
+  const std::size_t bytes = std::size_t(n) * sizeof(float);
+  std::vector<float> a(n, 1.5f), b(n, 2.5f), c(n, 0.0f);
+  const unsigned hw = std::max(1u, std::thread::hardware_concurrency());
+  auto loop = [&](std::int64_t b0, std::int64_t b1) {
+    const float *ap = a.data(), *bp = b.data();
+    float *cp = c.data();
+    for (std::int64_t i = b0; i < b1; ++i) cp[i] = ap[i] + bp[i];
+  };
+  std::printf("{\"lib\":\"probe\",\"op\":\"threads\",\"n\":%u,\"ms\":0,\"reps\":0}\n", hw);
+  emit("loop_1thread", n, 20, [&] { loop(0, n); sink = sink + c[n / 2]; });
+  for (unsigned t : {2u, 4u}) {
+    if (t > hw && t != 2) continue;
+    const std::string name = "loop_" + std::to_string(t) + "threads_spawned";
+    emit(name.c_str(), n, 20, [&] {
+      std::vector<std::thread> w;
+      for (unsigned k = 1; k < t; ++k) w.emplace_back(loop, n * k / t, n * (k + 1) / t);
+      loop(0, n / t);
+      for (auto &x : w) x.join();
+      sink = sink + c[n / 2];
+    });
+  }
+  emit("thread_spawn_join_x4", 4, 200, [&] {
+    std::vector<std::thread> w;
+    for (int k = 0; k < 4; ++k) w.emplace_back([] {});
+    for (auto &x : w) x.join();
+  });
+  emit("alloc_touch_free_40MB", n, 20, [&] {
+    char *p = static_cast<char *>(::operator new(bytes, std::align_val_t(64)));
+    for (std::size_t i = 0; i < bytes; i += 4096) p[i] = 1;
+    sink = sink + p[bytes / 2];
+    ::operator delete(p, std::align_val_t(64));
+  });
+  for (std::int64_t m : {std::int64_t(1), std::int64_t(1000), std::int64_t(100000), std::int64_t(1000000), n}) {
+    auto x = pluss::series::ones({m}, pluss::ScalarType::Float32);
+    auto y = pluss::series::ones({m}, pluss::ScalarType::Float32);
+    emit("series_add", m, m <= 100000 ? 200 : 20, [&] { touch(x.add(y)); });
+  }
+  {
+    auto x = pluss::series::ones({n}, pluss::ScalarType::Float32);
+    auto y = pluss::series::ones({n}, pluss::ScalarType::Float32);
+    emit("series_exp", n, 20, [&] { touch(x.exp()); });
+    emit("series_sum", n, 20, [&] { sink = sink + x.sum().item<double>(); });
+  }
+  return 0;
+}
+
 int main(int argc, char **argv) {
+  if (argc > 1 && std::string(argv[1]) == "--probe") return probe();
   // Correctness guard: a timing of a wrong or skipped result is worthless.
   {
     auto o = pluss::series::ones({64, 64}, pluss::ScalarType::Float32);
