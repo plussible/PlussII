@@ -1,6 +1,8 @@
 #include "CodeM/native/cpu/BlasGemm.h"
 
+#include <cstdlib>
 #include <limits>
+#include <thread>
 
 #ifndef PLUSSQIT_CPU_BLAS_PROVIDER
 #define PLUSSQIT_CPU_BLAS_PROVIDER 0
@@ -48,6 +50,24 @@ constexpr bool in_int_range_(std::int64_t v) noexcept {
 }
 
 } // namespace
+
+#if PLUSSQIT_HAS_CBLAS_BACKEND && (PLUSSQIT_CPU_BLAS_PROVIDER == PLUSSQIT_CPU_BLAS_PROVIDER_OPENBLAS)
+extern "C" void openblas_set_num_threads(int);
+namespace {
+// OpenBLAS starts one thread per core. On a machine with 100 or more cores, the factorisations (LU, inverse, solve) run
+// several times slower with all of them than with a few dozen, because every small panel step wakes every thread, and
+// switching the count back and forth per call costs more than it saves. So the default is kMaxThreads for the whole run.
+// A program that sets OPENBLAS_NUM_THREADS, GOTO_NUM_THREADS or OMP_NUM_THREADS keeps its own choice.
+constexpr int kMaxThreads = 32;
+struct ThreadCap_ {
+  ThreadCap_() {
+    if (std::getenv("OPENBLAS_NUM_THREADS") || std::getenv("GOTO_NUM_THREADS") || std::getenv("OMP_NUM_THREADS")) return;
+    if (std::thread::hardware_concurrency() > static_cast<unsigned>(kMaxThreads)) openblas_set_num_threads(kMaxThreads);
+  }
+};
+const ThreadCap_ thread_cap_;
+}  // namespace
+#endif
 
 Provider provider() noexcept {
 #if PLUSSQIT_HAS_CBLAS_BACKEND

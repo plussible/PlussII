@@ -12,7 +12,7 @@ figure below is the median of the three runs, so every ratio divides two times f
 | Date | 2026-12-29 |
 | Source revision | `39cae3f58` |
 | Machine | Node `cn3` of the cluster: 2 x Intel Xeon 6760P (64 cores each, 128 cores, 256 hardware threads), Linux 4.18; the whole node was reserved for the job (`--exclusive`) |
-| Build | `pluss` release build with the flags `pluss` sets itself (the compiler flags of the conda environment were cleared first), GCC 13.2.0, x86-64 baseline instruction set (no `-march`); CPU only; no vendor BLAS library is linked into this build |
+| Build | `pluss` release build with the flags `pluss` sets itself (the compiler flags of the conda environment were cleared first), GCC 13.2.0, x86-64 baseline instruction set (no `-march`); CPU only; no vendor BLAS library is linked into this build (OpenBLAS was added afterwards, see the gaps below) |
 | Python side | python 3.12 (conda env): numpy 2.2.2, torch 2.5.1 (128 intra-op threads, its default); Series threads: the library default, not changed |
 | Load | Nothing else ran on the node (reserved with `--exclusive`); the load average was 0.4 before the first run. |
 
@@ -201,7 +201,7 @@ The default build above uses the x86-64 baseline instruction set. The same libra
 
 ## Remaining gaps
 
-`matmul` is the largest: no vendor BLAS library is linked into this build, so the product runs on a threaded loop of our own (14.9 times torch at side 1 024, 3.9 ms against 0.26 ms). `exp` and `sin` at small sizes run through the C library one element at a time; `sum` and `mean` at 10 million elements, `std` at large sizes, `softmax` over the last dimension, the sort of 1 000 elements and `rfft` at 65 536 and 1 048 576 samples are also slower than torch. Each number is the median of three runs; ratios within about 15 percent of 1 should be read as ties.
+`matmul` is the largest: the tables above were measured before OpenBLAS was linked into the Linux build, when the product ran on a threaded loop of our own (14.9 times torch at side 1 024, 3.9 ms against 0.26 ms). With OpenBLAS linked, three further runs of the same program gave 3.1 ms at the median (about 12 times torch); [the linear algebra report](SERIES_LINALG_BENCHMARKING.md) has the float64 products and the factorisations on that build. `exp` and `sin` at small sizes run through the C library one element at a time; `sum` and `mean` at 10 million elements, `std` at large sizes, `softmax` over the last dimension, the sort of 1 000 elements and `rfft` at 65 536 and 1 048 576 samples are also slower than torch. Each number is the median of three runs; ratios within about 15 percent of 1 should be read as ties.
 
 ## Not measured
 
