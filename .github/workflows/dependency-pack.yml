@@ -252,10 +252,10 @@ jobs:
         shell: cmd
         run: |
           call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
-          cmake -S OpenBLAS-0.3.34 -B ob -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_ASM_COMPILER=clang-cl -DDYNAMIC_ARCH=ON -DNOFORTRAN=ON -DC_LAPACK=ON -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DCMAKE_INSTALL_PREFIX=%CD%\ob_install
+          cmake -S OpenBLAS-0.3.34 -B ob -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_ASM_COMPILER=clang-cl "-DCMAKE_C_FLAGS=-w" "-DCMAKE_CXX_FLAGS=-w" -DDYNAMIC_ARCH=ON -DNOFORTRAN=ON -DC_LAPACK=ON -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DCMAKE_INSTALL_PREFIX=%CD%\ob_install
           if errorlevel 1 exit /b 1
-          cmake --build ob --parallel
-          if errorlevel 1 exit /b 1
+          cmake --build ob --parallel > ob_build.log 2>&1
+          if errorlevel 1 (type ob_build.log | findstr /i /c:"error" /c:"FAILED" & exit /b 1)
           cmake --install ob
           if errorlevel 1 exit /b 1
 
@@ -310,13 +310,15 @@ jobs:
           }
           EOF2
           sed -i 's/^          //' blas_check.cpp
-          clang++ -O2 -std=c++17 blas_check.cpp -I"$pack/include/openblas" "$pack/lib/openblas.lib" -o blas_check.exe
-          echo "compiled: $?"
           set +e
-          ./blas_check.exe
-          status=$?
-          echo "program exit status: $status"
-          [ "$status" = 0 ]
+          {
+            clang++ -O2 -std=c++17 blas_check.cpp -I"$pack/include/openblas" "$pack/lib/openblas.lib" -o blas_check.exe
+            echo "compile status: $?"
+            ./blas_check.exe
+            echo "program exit status: $?"
+          } > check_result.txt 2>&1
+          cat check_result.txt
+          grep -q "program exit status: 0" check_result.txt
 
       - name: Archive the pack
         run: |
