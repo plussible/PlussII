@@ -12,9 +12,7 @@
 #include "pluss/codem/series_factory.h"
 #include "pluss/subsp/math/linalg_portable.h"
 
-#if defined(__APPLE__)
-#include <vecLib/lapack.h>
-#endif
+#include "pluss/subsp/math/linalg_lapack.h"
 
 namespace pluss::subsp::math::linalg {
 
@@ -585,7 +583,7 @@ inline Series det(const Series& a) {
   detail::require_square_(a, "subsp::math::linalg::det");
   const auto n64 = a.sizes()[0];
   if (detail::is_complex_(a)) {
-#if defined(__APPLE__)
+#if PLUSS_LINALG_LAPACK
     int n = static_cast<int>(n64);
     auto col = detail::row_to_col_major_t_(detail::to_row_major_c128_(a), n, n);
     std::vector<int> ipiv(static_cast<std::size_t>(n));
@@ -605,7 +603,7 @@ inline Series det(const Series& a) {
 #endif
     return detail::complex_scalar_from_value_(value, a.scalar_type());
   }
-#if defined(__APPLE__)
+#if PLUSS_LINALG_LAPACK
   int n = static_cast<int>(n64);
   auto row = detail::to_row_major_f64_(a);
   auto col = detail::row_to_col_major_(row, n, n);
@@ -631,7 +629,7 @@ inline Series inverse(const Series& a) {
   detail::require_square_(a, "subsp::math::linalg::inverse");
   const auto n64 = a.sizes()[0];
   if (detail::is_complex_(a)) {
-#if defined(__APPLE__)
+#if PLUSS_LINALG_LAPACK
     int n = static_cast<int>(n64);
     auto col = detail::row_to_col_major_t_(detail::to_row_major_c128_(a), n, n);
     std::vector<int> ipiv(static_cast<std::size_t>(n));
@@ -654,7 +652,7 @@ inline Series inverse(const Series& a) {
 #endif
     return detail::complex_matrix_from_row_major_(row, n64, n64, a.scalar_type());
   }
-#if defined(__APPLE__)
+#if PLUSS_LINALG_LAPACK
   int n = static_cast<int>(n64);
   auto row = detail::to_row_major_f64_(a);
   auto col = detail::row_to_col_major_(row, n, n);
@@ -680,7 +678,7 @@ inline Series inverse(const Series& a) {
 inline Series cholesky(const Series& a, bool upper = false) {
   detail::require_square_(a, "subsp::math::linalg::cholesky");
   const auto n64 = a.sizes()[0];
-#if defined(__APPLE__)
+#if PLUSS_LINALG_LAPACK
   int n = static_cast<int>(n64);
   if (detail::is_complex_(a)) {
     auto col = detail::row_to_col_major_t_(
@@ -814,7 +812,7 @@ inline Series triangular_solve(const Series& b, const Series& a, bool upper = tr
     if (bb.sizes()[0] != n) ::pluss::throw_error("subsp::math::linalg::triangular_solve: rhs mismatch");
     nrhs = bb.sizes()[1];
   }
-#if defined(__APPLE__)
+#if PLUSS_LINALG_LAPACK
   int ni = static_cast<int>(n);
   int nrhsi = static_cast<int>(nrhs);
   auto a_col = detail::row_to_col_major_(detail::flat_f64_(aa), n, n);
@@ -841,7 +839,7 @@ inline Series cholesky_solve(const Series& b, const Series& factor, bool upper =
     ::pluss::throw_error("subsp::math::linalg::cholesky_solve: rhs must be 2D with matching first dim");
   }
   const auto nrhs = rhs.sizes()[1];
-#if defined(__APPLE__)
+#if PLUSS_LINALG_LAPACK
   int ni = static_cast<int>(n);
   int nrhsi = static_cast<int>(nrhs);
   auto l_col = detail::row_to_col_major_(detail::flat_f64_(l), n, n);
@@ -864,7 +862,7 @@ inline Series cholesky_inverse(const Series& factor, bool upper = false) {
   detail::require_square_(factor, "subsp::math::linalg::cholesky_inverse");
   auto l = factor.to(pluss::pCPU, ScalarType::Float64).contiguous();
   const auto n = l.sizes()[0];
-#if defined(__APPLE__)
+#if PLUSS_LINALG_LAPACK
   int ni = static_cast<int>(n);
   auto l_col = detail::row_to_col_major_(detail::flat_f64_(l), n, n);
   char uplo = upper ? 'U' : 'L';
@@ -914,7 +912,7 @@ inline Series lu_solve(const Series& b, const Series& lu) {
   }
   detail::require_2d_(rhs, "subsp::math::linalg::lu_solve");
   if (rhs.sizes()[0] != lu.sizes()[0]) ::pluss::throw_error("subsp::math::linalg::lu_solve: rhs mismatch");
-#if defined(__APPLE__)
+#if PLUSS_LINALG_LAPACK
   const auto nrhs = rhs.sizes()[1];
   int ni = static_cast<int>(n);
   int nrhsi = static_cast<int>(nrhs);
@@ -1039,9 +1037,10 @@ inline EighResult eigh_portable_(const Series& a, bool upper) {
 
 }  // namespace detail
 
-inline QRResult qr(const Series& a, bool reduced = true) {
+// With want_q false only R is formed (the orthogonal factor is not generated) and Q is undefined.
+inline QRResult qr(const Series& a, bool reduced = true, bool want_q = true) {
   detail::require_2d_(a, "subsp::math::linalg::qr");
-#if defined(__APPLE__)
+#if PLUSS_LINALG_LAPACK
   int m = static_cast<int>(a.sizes()[0]);
   int n = static_cast<int>(a.sizes()[1]);
   int k = std::min(m, n);
@@ -1061,6 +1060,17 @@ inline QRResult qr(const Series& a, bool reduced = true) {
     std::vector<std::complex<double>> work(static_cast<std::size_t>(lwork));
     zgeqrf_(&m, &n, col.data(), &m, tau.data(), work.data(), &lwork, &info);
     if (info != 0) ::pluss::throw_error("subsp::math::linalg::qr: zgeqrf failed");
+    if (!want_q) {
+      const int r_rows_only = reduced ? k : m;
+      std::vector<std::complex<double>> r_only(static_cast<std::size_t>(r_rows_only * n));
+      for (int r = 0; r < r_rows_only; ++r) {
+        for (int c = r; c < n; ++c) {
+          r_only[static_cast<std::size_t>(r * n + c)] = col[static_cast<std::size_t>(c * m + r)];
+        }
+      }
+      return QRResult{pluss::series::undefined(),
+                      detail::complex_matrix_from_row_major_(r_only, r_rows_only, n, a.scalar_type())};
+    }
 
     const int q_cols = reduced ? k : m;
     std::vector<std::complex<double>> qcol(static_cast<std::size_t>(m * q_cols));
@@ -1114,6 +1124,16 @@ inline QRResult qr(const Series& a, bool reduced = true) {
   std::vector<double> work(static_cast<std::size_t>(lwork), 0.0);
   dgeqrf_(&m, &n, col.data(), &m, tau.data(), work.data(), &lwork, &info);
   if (info != 0) ::pluss::throw_error("subsp::math::linalg::qr: geqrf failed");
+  if (!want_q) {
+    const int r_rows_only = reduced ? k : m;
+    std::vector<double> r_only(static_cast<std::size_t>(r_rows_only * n), 0.0);
+    for (int r = 0; r < r_rows_only; ++r) {
+      for (int c = r; c < n; ++c) {
+        r_only[static_cast<std::size_t>(r * n + c)] = col[static_cast<std::size_t>(c * m + r)];
+      }
+    }
+    return QRResult{pluss::series::undefined(), detail::matrix_from_row_major_(r_only, r_rows_only, n)};
+  }
 
   int q_cols = reduced ? k : m;
   std::vector<double> qcol(static_cast<std::size_t>(m * q_cols), 0.0);
@@ -1143,231 +1163,244 @@ inline QRResult qr(const Series& a, bool reduced = true) {
       detail::matrix_from_row_major_(detail::col_to_row_major_(qcol, m, q_cols), m, q_cols),
       detail::matrix_from_row_major_(rrow, r_rows, n)};
 #else
+  (void)want_q;
   return detail::qr_portable_(a, reduced);
 #endif
 }
 
-inline SVDResult svd(const Series& a, bool full_matrices = true) {
-  detail::require_2d_(a, "subsp::math::linalg::svd");
-#if defined(__APPLE__)
+namespace detail {
+
+#if PLUSS_LINALG_LAPACK
+// Divide-and-conquer SVD (gesdd). job is 'A' (full U and Vh), 'S' (the first min(m, n) columns and
+// rows) or 'N' (the singular values only, no U or Vh are formed).
+inline SVDResult svd_lapack_(const Series& a, char job) {
   int m = static_cast<int>(a.sizes()[0]);
   int n = static_cast<int>(a.sizes()[1]);
-  int k = std::min(m, n);
-  char job = full_matrices ? 'A' : 'S';
+  const int k = std::min(m, n);
+  const int u_cols = job == 'A' ? m : (job == 'S' ? k : 0);
+  const int vt_rows = job == 'A' ? n : (job == 'S' ? k : 0);
+  const int ldu = std::max(1, m);
+  const int ldvt = job == 'A' ? std::max(1, n) : (job == 'S' ? std::max(1, k) : 1);
+  std::vector<int> iwork(static_cast<std::size_t>(std::max(1, 8 * k)));
+  int info = 0;
+  int lwork = -1;
 
-  if (detail::is_complex_(a)) {
-    auto col = detail::row_to_col_major_t_(
-        detail::to_row_major_c128_(a), m, n);
-    std::vector<double> s(static_cast<std::size_t>(k));
-    const int u_cols = full_matrices ? m : k;
-    const int vt_rows = full_matrices ? n : k;
-    const int ldvt = full_matrices ? n : vt_rows;
-    std::vector<std::complex<double>> ucol(static_cast<std::size_t>(m * u_cols));
-    std::vector<std::complex<double>> vtcol(static_cast<std::size_t>(ldvt * n));
-    std::vector<double> rwork(static_cast<std::size_t>(std::max(1, 5 * k)));
-    int info = 0;
-    int lwork = -1;
+  if (is_complex_(a)) {
+    auto col = row_to_col_major_t_(to_row_major_c128_(a), m, n);
+    std::vector<double> s(static_cast<std::size_t>(std::max(1, k)));
+    std::vector<std::complex<double>> ucol(static_cast<std::size_t>(std::max(1, m * u_cols)));
+    std::vector<std::complex<double>> vtcol(static_cast<std::size_t>(std::max(1, ldvt * n)));
+    const long long mn = k;
+    const long long mx = std::max(m, n);
+    const long long lrwork =
+        job == 'N' ? 7 * mn : mn * std::max<long long>(5 * mn + 7, 2 * mx + 2 * mn + 1);
+    std::vector<double> rwork(static_cast<std::size_t>(std::max<long long>(1, lrwork)));
     std::complex<double> wkopt{};
-    zgesvd_(&job, &job, &m, &n, col.data(), &m, s.data(),
-            ucol.data(), &m, vtcol.data(), &ldvt,
-            &wkopt, &lwork, rwork.data(), &info);
-    if (info != 0) {
-      ::pluss::throw_error("subsp::math::linalg::svd: zgesvd workspace query failed");
-    }
+    zgesdd_(&job, &m, &n, col.data(), &m, s.data(), ucol.data(), &ldu, vtcol.data(), &ldvt, &wkopt, &lwork,
+            rwork.data(), iwork.data(), &info);
+    if (info != 0) ::pluss::throw_error("subsp::math::linalg::svd: zgesdd workspace query failed");
     lwork = std::max(1, static_cast<int>(wkopt.real()));
     std::vector<std::complex<double>> work(static_cast<std::size_t>(lwork));
-    zgesvd_(&job, &job, &m, &n, col.data(), &m, s.data(),
-            ucol.data(), &m, vtcol.data(), &ldvt,
-            work.data(), &lwork, rwork.data(), &info);
-    if (info != 0) ::pluss::throw_error("subsp::math::linalg::svd: zgesvd failed");
+    zgesdd_(&job, &m, &n, col.data(), &m, s.data(), ucol.data(), &ldu, vtcol.data(), &ldvt, work.data(), &lwork,
+            rwork.data(), iwork.data(), &info);
+    if (info != 0) ::pluss::throw_error("subsp::math::linalg::svd: zgesdd failed");
 
-    const ScalarType real_dtype = a.scalar_type() == ScalarType::Complex64
-        ? ScalarType::Float32
-        : ScalarType::Float64;
-    Series singular = detail::vector_from_values_(s);
+    const ScalarType real_dtype =
+        a.scalar_type() == ScalarType::Complex64 ? ScalarType::Float32 : ScalarType::Float64;
+    s.resize(static_cast<std::size_t>(k));
+    Series singular = vector_from_values_(s);
     if (real_dtype == ScalarType::Float32) singular = singular.to(real_dtype);
+    if (job == 'N') return SVDResult{pluss::series::undefined(), std::move(singular), pluss::series::undefined()};
+    ucol.resize(static_cast<std::size_t>(m * u_cols));
+    vtcol.resize(static_cast<std::size_t>(ldvt * n));
     return SVDResult{
-        detail::complex_matrix_from_row_major_(
-            detail::col_to_row_major_t_(ucol, m, u_cols),
-            m, u_cols, a.scalar_type()),
+        complex_matrix_from_row_major_(col_to_row_major_t_(ucol, m, u_cols), m, u_cols, a.scalar_type()),
         std::move(singular),
-        detail::complex_matrix_from_row_major_(
-            detail::col_to_row_major_t_(vtcol, vt_rows, n),
-            vt_rows, n, a.scalar_type())};
+        complex_matrix_from_row_major_(col_to_row_major_t_(vtcol, vt_rows, n), vt_rows, n, a.scalar_type())};
   }
 
-  auto row = detail::to_row_major_f64_(a);
-  auto col = detail::row_to_col_major_(row, m, n);
-
-  std::vector<double> s(static_cast<std::size_t>(k), 0.0);
-  int u_cols = (job == 'A') ? m : k;
-  int vt_rows = (job == 'A') ? n : k;
-  int ldvt = (job == 'A') ? n : vt_rows;
-  std::vector<double> ucol(static_cast<std::size_t>(m * u_cols), 0.0);
-  std::vector<double> vtcol(static_cast<std::size_t>(ldvt * n), 0.0);
-  int info = 0;
-
-  int lwork = -1;
+  auto row = to_row_major_f64_(a);
+  auto col = row_to_col_major_(row, m, n);
+  std::vector<double> s(static_cast<std::size_t>(std::max(1, k)), 0.0);
+  std::vector<double> ucol(static_cast<std::size_t>(std::max(1, m * u_cols)), 0.0);
+  std::vector<double> vtcol(static_cast<std::size_t>(std::max(1, ldvt * n)), 0.0);
   double wkopt = 0.0;
-  dgesvd_(
-      &job, &job, &m, &n, col.data(), &m, s.data(), ucol.data(), &m, vtcol.data(), &ldvt, &wkopt, &lwork, &info);
+  dgesdd_(&job, &m, &n, col.data(), &m, s.data(), ucol.data(), &ldu, vtcol.data(), &ldvt, &wkopt, &lwork,
+          iwork.data(), &info);
   if (info != 0) ::pluss::throw_error("subsp::math::linalg::svd: workspace query failed");
   lwork = std::max(1, static_cast<int>(wkopt));
   std::vector<double> work(static_cast<std::size_t>(lwork), 0.0);
-  dgesvd_(
-      &job, &job, &m, &n, col.data(), &m, s.data(), ucol.data(), &m, vtcol.data(), &ldvt, work.data(), &lwork, &info);
-  if (info != 0) ::pluss::throw_error("subsp::math::linalg::svd: dgesvd failed");
-
+  dgesdd_(&job, &m, &n, col.data(), &m, s.data(), ucol.data(), &ldu, vtcol.data(), &ldvt, work.data(), &lwork,
+          iwork.data(), &info);
+  if (info != 0) ::pluss::throw_error("subsp::math::linalg::svd: dgesdd failed");
+  s.resize(static_cast<std::size_t>(k));
+  if (job == 'N') return SVDResult{pluss::series::undefined(), vector_from_values_(s), pluss::series::undefined()};
+  ucol.resize(static_cast<std::size_t>(m * u_cols));
+  vtcol.resize(static_cast<std::size_t>(ldvt * n));
   return SVDResult{
-      detail::matrix_from_row_major_(detail::col_to_row_major_(ucol, m, u_cols), m, u_cols),
-      detail::vector_from_values_(s),
-      detail::matrix_from_row_major_(detail::col_to_row_major_(vtcol, vt_rows, n), vt_rows, n)};
-#else
-  return detail::svd_portable_(a, full_matrices);
-#endif
+      matrix_from_row_major_(col_to_row_major_(ucol, m, u_cols), m, u_cols),
+      vector_from_values_(s),
+      matrix_from_row_major_(col_to_row_major_(vtcol, vt_rows, n), vt_rows, n)};
 }
+#endif
 
-// Batched symmetric/Hermitian eigendecomposition on the trailing matrix axes.
-// Eigenvalues are ascending and eigenvectors are columns.  LAPACK operates on
-// one matrix at a time, but input/output storage is transferred once per batch.
-inline EighResult eigh(const Series &a, bool upper = false) {
+// Symmetric / Hermitian eigendecomposition on the trailing matrix axes. Eigenvalues ascending,
+// eigenvectors are columns. With want_vectors false only the eigenvalues are computed and the
+// returned eigenvectors are undefined.
+inline EighResult eigh_dispatch_(const Series& a, bool upper, bool want_vectors) {
   if (!a.defined() || a.dim() < 2 || a.size(-2) != a.size(-1)) {
-    ::pluss::throw_error(
-        "subsp::math::linalg::eigh: expected shape [..., n, n]");
+    ::pluss::throw_error("subsp::math::linalg::eigh: expected shape [..., n, n]");
   }
   if (!a.dtype().is_floating() && !a.dtype().is_complex()) {
-    ::pluss::throw_error(
-        "subsp::math::linalg::eigh: expected floating or complex values");
+    ::pluss::throw_error("subsp::math::linalg::eigh: expected floating or complex values");
   }
   const auto n64 = a.size(-1);
   if (n64 == 0) {
-    ::pluss::throw_error(
-        "subsp::math::linalg::eigh: matrix extent must be positive");
+    ::pluss::throw_error("subsp::math::linalg::eigh: matrix extent must be positive");
   }
-#if defined(__APPLE__)
+#if PLUSS_LINALG_LAPACK
   int n = static_cast<int>(n64);
   if (static_cast<std::int64_t>(n) != n64) {
-    ::pluss::throw_error("subsp::math::linalg::eigh: matrix extent exceeds "
-                         "LAPACK integer range");
+    ::pluss::throw_error("subsp::math::linalg::eigh: matrix extent exceeds LAPACK integer range");
   }
   const std::int64_t matrix_size = n64 * n64;
   const std::int64_t batch_count = a.numel() / matrix_size;
   std::vector<std::int64_t> value_shape(a.sizes().begin(), a.sizes().end() - 1);
   std::vector<std::int64_t> vector_shape(a.sizes().begin(), a.sizes().end());
   const ScalarType value_dtype =
-      a.scalar_type() == ScalarType::Float32 ||
-              a.scalar_type() == ScalarType::Complex64
-          ? ScalarType::Float32
-          : ScalarType::Float64;
-  char jobz = 'V';
-  char uplo = upper ? 'U' : 'L';
-  std::vector<double> eigenvalues(static_cast<std::size_t>(batch_count * n64),
-                                  0.0);
+      a.scalar_type() == ScalarType::Float32 || a.scalar_type() == ScalarType::Complex64 ? ScalarType::Float32
+                                                                                         : ScalarType::Float64;
+  const char jobz = want_vectors ? 'V' : 'N';
+  const char uplo = upper ? 'U' : 'L';
+  std::vector<double> eigenvalues(static_cast<std::size_t>(batch_count * n64), 0.0);
 
-  if (detail::is_complex_(a)) {
-    const auto row = detail::to_row_major_c128_(a);
-    std::vector<std::complex<double>> vectors(row.size());
-    std::vector<__LAPACK_double_complex> col(
-        static_cast<std::size_t>(matrix_size));
+  if (is_complex_(a)) {
+    const auto row = to_row_major_c128_(a);
+    std::vector<std::complex<double>> vectors(want_vectors ? row.size() : 0);
+    std::vector<lapack_complex> col(static_cast<std::size_t>(matrix_size));
     std::vector<double> page_values(static_cast<std::size_t>(n), 0.0);
-    std::vector<double> rwork(static_cast<std::size_t>(std::max(1, 3 * n - 2)),
-                              0.0);
     int lwork = -1;
-    __LAPACK_double_complex wkopt{};
+    int lrwork = -1;
+    int liwork = -1;
+    lapack_complex wkopt{};
+    double rwkopt = 0.0;
+    int iwkopt = 0;
     int info = 0;
-    zheev_(&jobz, &uplo, &n, col.data(), &n, page_values.data(), &wkopt, &lwork,
-           rwork.data(), &info);
-    if (info != 0) {
-      ::pluss::throw_error(
-          "subsp::math::linalg::eigh: zheev workspace query failed");
-    }
+    zheevd_(&jobz, &uplo, &n, col.data(), &n, page_values.data(), &wkopt, &lwork, &rwkopt, &lrwork, &iwkopt,
+            &liwork, &info);
+    if (info != 0) ::pluss::throw_error("subsp::math::linalg::eigh: zheevd workspace query failed");
     lwork = std::max(1, static_cast<int>(wkopt.real()));
-    std::vector<__LAPACK_double_complex> work(static_cast<std::size_t>(lwork));
+    lrwork = std::max(1, static_cast<int>(rwkopt));
+    liwork = std::max(1, iwkopt);
+    std::vector<lapack_complex> work(static_cast<std::size_t>(lwork));
+    std::vector<double> rwork(static_cast<std::size_t>(lrwork));
+    std::vector<int> iwork(static_cast<std::size_t>(liwork));
 
     for (std::int64_t page = 0; page < batch_count; ++page) {
       const std::size_t offset = static_cast<std::size_t>(page * matrix_size);
       for (std::int64_t r = 0; r < n64; ++r) {
         for (std::int64_t c = 0; c < n64; ++c) {
-          const auto value =
-              row[offset + static_cast<std::size_t>(r * n64 + c)];
-          col[static_cast<std::size_t>(c * n64 + r)] = value;
+          col[static_cast<std::size_t>(c * n64 + r)] = row[offset + static_cast<std::size_t>(r * n64 + c)];
         }
       }
       info = 0;
-      zheev_(&jobz, &uplo, &n, col.data(), &n, page_values.data(), work.data(),
-             &lwork, rwork.data(), &info);
-      if (info != 0) {
-        ::pluss::throw_error(
-            "subsp::math::linalg::eigh: zheev failed to converge");
-      }
-      std::copy(page_values.begin(), page_values.end(),
-                eigenvalues.begin() + page * n64);
+      zheevd_(&jobz, &uplo, &n, col.data(), &n, page_values.data(), work.data(), &lwork, rwork.data(), &lrwork,
+              iwork.data(), &liwork, &info);
+      if (info != 0) ::pluss::throw_error("subsp::math::linalg::eigh: zheevd failed to converge");
+      std::copy(page_values.begin(), page_values.end(), eigenvalues.begin() + page * n64);
+      if (!want_vectors) continue;
       for (std::int64_t r = 0; r < n64; ++r) {
         for (std::int64_t c = 0; c < n64; ++c) {
-          vectors[offset + static_cast<std::size_t>(r * n64 + c)] =
-              col[static_cast<std::size_t>(c * n64 + r)];
+          vectors[offset + static_cast<std::size_t>(r * n64 + c)] = col[static_cast<std::size_t>(c * n64 + r)];
         }
       }
     }
-    Series values = pluss::make_series(
-        eigenvalues, value_shape,
-        Config{}.with_dtype(value_dtype).with_platform(pluss::pCPU));
-    Series basis = pluss::make_series(
-        vectors, vector_shape,
-        Config{}.with_dtype(a.scalar_type()).with_platform(pluss::pCPU));
+    Series values = pluss::make_series(eigenvalues, value_shape,
+                                       Config{}.with_dtype(value_dtype).with_platform(pluss::pCPU));
+    if (!want_vectors) return EighResult{std::move(values), pluss::series::undefined()};
+    Series basis = pluss::make_series(vectors, vector_shape,
+                                      Config{}.with_dtype(a.scalar_type()).with_platform(pluss::pCPU));
     return EighResult{std::move(values), std::move(basis)};
   }
 
-  const auto row = detail::to_row_major_f64_(a);
-  std::vector<double> vectors(row.size(), 0.0);
+  const auto row = to_row_major_f64_(a);
+  std::vector<double> vectors(want_vectors ? row.size() : 0, 0.0);
   std::vector<double> col(static_cast<std::size_t>(matrix_size), 0.0);
   std::vector<double> page_values(static_cast<std::size_t>(n), 0.0);
   int lwork = -1;
+  int liwork = -1;
   double wkopt = 0.0;
+  int iwkopt = 0;
   int info = 0;
-  dsyev_(&jobz, &uplo, &n, col.data(), &n, page_values.data(), &wkopt, &lwork,
-         &info);
-  if (info != 0) {
-    ::pluss::throw_error(
-        "subsp::math::linalg::eigh: dsyev workspace query failed");
-  }
+  dsyevd_(&jobz, &uplo, &n, col.data(), &n, page_values.data(), &wkopt, &lwork, &iwkopt, &liwork, &info);
+  if (info != 0) ::pluss::throw_error("subsp::math::linalg::eigh: dsyevd workspace query failed");
   lwork = std::max(1, static_cast<int>(wkopt));
+  liwork = std::max(1, iwkopt);
   std::vector<double> work(static_cast<std::size_t>(lwork), 0.0);
+  std::vector<int> iwork(static_cast<std::size_t>(liwork), 0);
 
   for (std::int64_t page = 0; page < batch_count; ++page) {
     const std::size_t offset = static_cast<std::size_t>(page * matrix_size);
     for (std::int64_t r = 0; r < n64; ++r) {
       for (std::int64_t c = 0; c < n64; ++c) {
-        col[static_cast<std::size_t>(c * n64 + r)] =
-            row[offset + static_cast<std::size_t>(r * n64 + c)];
+        col[static_cast<std::size_t>(c * n64 + r)] = row[offset + static_cast<std::size_t>(r * n64 + c)];
       }
     }
     info = 0;
-    dsyev_(&jobz, &uplo, &n, col.data(), &n, page_values.data(), work.data(),
-           &lwork, &info);
-    if (info != 0) {
-      ::pluss::throw_error(
-          "subsp::math::linalg::eigh: dsyev failed to converge");
-    }
-    std::copy(page_values.begin(), page_values.end(),
-              eigenvalues.begin() + page * n64);
+    dsyevd_(&jobz, &uplo, &n, col.data(), &n, page_values.data(), work.data(), &lwork, iwork.data(), &liwork,
+            &info);
+    if (info != 0) ::pluss::throw_error("subsp::math::linalg::eigh: dsyevd failed to converge");
+    std::copy(page_values.begin(), page_values.end(), eigenvalues.begin() + page * n64);
+    if (!want_vectors) continue;
     for (std::int64_t r = 0; r < n64; ++r) {
       for (std::int64_t c = 0; c < n64; ++c) {
-        vectors[offset + static_cast<std::size_t>(r * n64 + c)] =
-            col[static_cast<std::size_t>(c * n64 + r)];
+        vectors[offset + static_cast<std::size_t>(r * n64 + c)] = col[static_cast<std::size_t>(c * n64 + r)];
       }
     }
   }
-  Series values = pluss::make_series(
-      eigenvalues, value_shape,
-      Config{}.with_dtype(value_dtype).with_platform(pluss::pCPU));
-  Series basis = pluss::make_series(
-      vectors, vector_shape,
-      Config{}.with_dtype(a.scalar_type()).with_platform(pluss::pCPU));
+  Series values = pluss::make_series(eigenvalues, value_shape,
+                                     Config{}.with_dtype(value_dtype).with_platform(pluss::pCPU));
+  if (!want_vectors) return EighResult{std::move(values), pluss::series::undefined()};
+  Series basis = pluss::make_series(vectors, vector_shape,
+                                    Config{}.with_dtype(a.scalar_type()).with_platform(pluss::pCPU));
   return EighResult{std::move(values), std::move(basis)};
 #else
-  return detail::eigh_portable_(a, upper);
+  auto out = eigh_portable_(a, upper);
+  if (!want_vectors) out.eigenvectors = pluss::series::undefined();
+  return out;
 #endif
 }
 
-} // namespace pluss::subsp::math::linalg
+}  // namespace detail
+
+inline SVDResult svd(const Series& a, bool full_matrices = true) {
+  detail::require_2d_(a, "subsp::math::linalg::svd");
+#if PLUSS_LINALG_LAPACK
+  return detail::svd_lapack_(a, full_matrices ? 'A' : 'S');
+#else
+  return detail::svd_portable_(a, full_matrices);
+#endif
+}
+
+// The singular values alone, in the dtype svd(a).S has. No U or Vh is formed, so this costs a small
+// fraction of the full decomposition.
+inline Series svd_values(const Series& a) {
+  detail::require_2d_(a, "subsp::math::linalg::svd_values");
+#if PLUSS_LINALG_LAPACK
+  return detail::svd_lapack_(a, 'N').S;
+#else
+  return detail::svd_portable_(a, /*full_matrices=*/false).S;
+#endif
+}
+
+// Batched symmetric/Hermitian eigendecomposition on the trailing matrix axes.
+// Eigenvalues are ascending and eigenvectors are columns.  LAPACK operates on
+// one matrix at a time, but input/output storage is transferred once per batch.
+inline EighResult eigh(const Series& a, bool upper = false) { return detail::eigh_dispatch_(a, upper, true); }
+
+// The eigenvalues alone (ascending), without forming the eigenvectors.
+inline Series eigvalsh_values(const Series& a, bool upper = false) {
+  return detail::eigh_dispatch_(a, upper, false).eigenvalues;
+}
+
+}  // namespace pluss::subsp::math::linalg

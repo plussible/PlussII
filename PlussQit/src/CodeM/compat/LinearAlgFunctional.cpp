@@ -1275,7 +1275,7 @@ LinearAlgDenseProvider dense_provider_from_cpu_blas_(
 }
 
 constexpr bool cpu_solver_has_lapack_() noexcept {
-#if defined(__APPLE__)
+#if PLUSS_LINALG_LAPACK
   return true;
 #else
   return false;
@@ -2840,6 +2840,8 @@ Series qr_r(const Series& a, bool reduced) {
     return out;
   }
   if (a.platform() == Platform::CPU) {
+    // Without a slope to carry back, Q is not needed: it is not generated.
+    if (!linalg_tracks_slope_(a)) return pluss::subsp::math::linalg::qr(a, reduced, /*want_q=*/false).R;
     auto qr = pluss::subsp::math::linalg::qr(a, reduced);
     bind_qr_backward_(qr.R, a, qr.Q, qr.R, /*grad_is_q=*/false, reduced);
     return qr.R;
@@ -2915,7 +2917,13 @@ EigenDecomposition eigh(const Series &a, bool upper) {
   throw_platform_not_ready_("eigh", a.platform());
 }
 
-Series eigvalsh(const Series &a, bool upper) { return eigh(a, upper).values; }
+Series eigvalsh(const Series &a, bool upper) {
+  // Without a slope to carry back, the eigenvectors are not needed: only the values are computed.
+  if (a.defined() && a.platform() == Platform::CPU && !linalg_tracks_slope_(a)) {
+    return pluss::subsp::math::linalg::eigvalsh_values(a, upper);
+  }
+  return eigh(a, upper).values;
+}
 
 SvdDecomposition svd(const Series &a, bool full_matrices) {
   if (a.dim() > 2) {
@@ -3097,6 +3105,8 @@ Series svd_s(const Series& a, bool full_matrices) {
     return out;
   }
   if (a.platform() == Platform::CPU) {
+    // Without a slope to carry back, U and Vh are not needed: only the singular values are computed.
+    if (!linalg_tracks_slope_(a)) return pluss::subsp::math::linalg::svd_values(a);
     auto svd = pluss::subsp::math::linalg::svd(a, full_matrices);
     bind_svd_backward_(svd.S, a, svd.U, svd.S, svd.Vh, /*slot=*/1, full_matrices);
     return svd.S;
