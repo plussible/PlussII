@@ -71,6 +71,7 @@ jobs:
         run: |
           exe="$(find build_bench -name 'series_bench*' -type f \( -name series_bench -o -name series_bench.exe \) | head -1)"
           mkdir -p results
+          if [ "$RUNNER_OS" = "Linux" ]; then lscpu | grep -E "Model name|^CPU\(s\)"; fi
           for i in 1 2 3; do
             echo "--- probe run $i"
             "$exe" --probe | tee "results/probe_${RUNNER_OS}_run$i.jsonl"

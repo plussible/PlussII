@@ -84,6 +84,17 @@ int probe() {
     sink = sink + p[bytes / 2];
     ::operator delete(p, std::align_val_t(64));
   });
+  for (std::int64_t m : {std::int64_t(100000), std::int64_t(1000000)}) {
+    std::vector<float> x(m, 1.5f), y(m, 2.5f), z(m, 0.0f);
+    emit("loop_1thread", m, 200, [&] {
+      const float *xp = x.data(), *yp = y.data();
+      float *zp = z.data();
+      for (std::int64_t i = 0; i < m; ++i) zp[i] = xp[i] + yp[i];
+      sink = sink + z[m / 2];
+    });
+    emit("series_empty", m, 200, [&] { touch(pluss::series::empty({m}, pluss::ScalarType::Float32)); });
+    emit("series_zeros", m, 200, [&] { touch(pluss::series::zeros({m}, pluss::ScalarType::Float32)); });
+  }
   for (std::int64_t m : {std::int64_t(1), std::int64_t(1000), std::int64_t(100000), std::int64_t(1000000), n}) {
     auto x = pluss::series::ones({m}, pluss::ScalarType::Float32);
     auto y = pluss::series::ones({m}, pluss::ScalarType::Float32);
