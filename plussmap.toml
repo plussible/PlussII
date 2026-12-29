@@ -46,9 +46,9 @@ include = ["${pack}/include"]
 flags = ["-ffile-prefix-map=${project}=.", "-ffile-prefix-map=${build}=."]
 
 [pack]
-name = "deps-7"
-url = "https://github.com/plussible/PlussII/releases/download/deps-7/plussii-deps-7-${host}.tar.gz"
-sha256 = { "Darwin-arm64" = "f222e8adfda2e4c1b98bdfbcd950d8852726a5cf6aa552ead46ff2502b405029", "Darwin-x86_64" = "7c8ffdb40cc111ebf6ede24ed273aae629cbddd47f249cd67b88b6e64adb3559", "Linux-aarch64" = "afddb93cac2c84f46fec2ae36f46b2af1bba3f786300e1e373399062cf21c39c", "Linux-x86_64" = "5d427e5140a3022d0ba1af84cb4bae435b3aad60606b5da6b656c022cb2ea08e", "Windows-AMD64" = "f13f939795ee15856a51671d14f2d4c523f888446ccf89b52ccc970b2a436d3e" }
+name = "deps-8"
+url = "https://github.com/plussible/PlussII/releases/download/deps-8/plussii-deps-8-${host}.tar.gz"
+sha256 = { "Darwin-arm64" = "f222e8adfda2e4c1b98bdfbcd950d8852726a5cf6aa552ead46ff2502b405029", "Darwin-x86_64" = "7c8ffdb40cc111ebf6ede24ed273aae629cbddd47f249cd67b88b6e64adb3559", "Linux-aarch64" = "a3b2d33bd81ea8c94a6e082ee120c9bf40da66e3e5dfda71929e0bc108323929", "Linux-x86_64" = "7899b5ced1305dbdd538144f5082f53403cb6ab91b3e36918f0c7874bd5ec03d", "Windows-AMD64" = "4d3127200221eff332b3bfa7f97b8bf92c48c100006594ceefbb07827a6e8fdc" }
 
 [generate.docs]
 command = ["python3", "PlussTils/tools/bundle_docs.py", "${project}", "${gen}/docs/docs.pack"]
@@ -312,16 +312,17 @@ public-define = ["PLUSS_HAS_MPS=0"]
 
 # OpenBLAS with its LAPACK comes with the pack (kernels for every CPU generation in one library, chosen when the program starts).
 [target.plussqit_codem.linux]
-public-define = ["PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_LAPACK=1"]
+public-define = ["PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_LAPACK=1", "PLUSS_HAS_HWY=1"]
 define = ["PLUSSQIT_CPU_BLAS_PROVIDER=2"]
-include = ["${pack}/include/openblas"]
-public-link = ["${pack}/lib/libopenblas.a", "-lpthread"]
+include = ["${pack}/include", "${pack}/include/openblas"]
+public-link = ["${pack}/lib/libhwy.a", "${pack}/lib/libopenblas.a", "-lpthread"]
 
 [target.plussqit_codem.windows]
-public-define = ["PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_LAPACK=1"]
+# AVX-512 targets stay off, as in the OpenBLAS build of the pack: not yet checked on hardware that has them.
+public-define = ["PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_LAPACK=1", "PLUSS_HAS_HWY=1", "HWY_DISABLED_TARGETS=(HWY_AVX3|HWY_AVX3_DL|HWY_AVX3_ZEN4|HWY_AVX3_SPR)"]
 define = ["PLUSSQIT_CPU_BLAS_PROVIDER=2", "WIN32", "_WINDOWS"]
-include = ["${pack}/include/openblas"]
-public-link = ["${pack}/lib/openblas.lib"]
+include = ["${pack}/include", "${pack}/include/openblas"]
+public-link = ["${pack}/lib/hwy.lib", "${pack}/lib/openblas.lib"]
 flags = ["-gline-tables-only"]
 
 [target.plussqit_coden]
@@ -1324,6 +1325,13 @@ flags = ["-include", "${project}/PlussQit/tests/support/windows_posix.h"]
 [target.plussqit_codem_vector_math_tests]
 type = "test"
 sources = ["PlussQit/tests/CodeM/test_vector_math_cpu.cpp"]
+deps = ["plussqit_codem"]
+pch = "none"
+
+# The vector kernels of Series on Linux and Windows against the scalar operation (exact ops) and the exact answer (float32 maths). Its own main.
+[target.plussqit_codem_hwy_kernels_tests]
+type = "test"
+sources = ["PlussQit/tests/CodeM/test_hwy_kernels.cpp"]
 deps = ["plussqit_codem"]
 pch = "none"
 
