@@ -287,15 +287,20 @@ jobs:
           #include <vector>
           extern "C" void dgesv_(const int*, const int*, double*, const int*, int*, double*, const int*, int*);
           int main() {
+            std::setvbuf(stdout, nullptr, _IONBF, 0);
+            std::printf("config: %s\n", openblas_get_config());
             const float a[4] = {1, 2, 3, 4}, b[4] = {5, 6, 7, 8};
             float c[4] = {0, 0, 0, 0};
+            std::puts("small product");
             cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, 2, 2, 2, 1.f, a, 2, b, 2, 0.f, c, 2);
             if (c[0] != 19 || c[1] != 22 || c[2] != 43 || c[3] != 50) { std::puts("wrong product"); return 1; }
             double m[4] = {2, 0, 0, 4}, rhs[2] = {2, 8};
             int n = 2, one = 1, pivots[2], info = 0;
+            std::puts("solve");
             dgesv_(&n, &one, m, &n, pivots, rhs, &n, &info);
             if (info != 0 || rhs[0] != 1 || rhs[1] != 2) { std::puts("wrong solve"); return 1; }
             if (!std::strstr(openblas_get_config(), "DYNAMIC_ARCH")) { std::puts("not a DYNAMIC_ARCH build"); return 1; }
+            std::puts("large product");
             const int size = 1024;
             std::vector<float> x(size * size, 1.f), y(size * size, 1.f), z(size * size, 0.f);
             cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, size, size, size, 1.f, x.data(), size, y.data(), size, 0.f, z.data(), size);
@@ -306,7 +311,12 @@ jobs:
           EOF2
           sed -i 's/^          //' blas_check.cpp
           clang++ -O2 -std=c++17 blas_check.cpp -I"$pack/include/openblas" "$pack/lib/openblas.lib" -o blas_check.exe
+          echo "compiled: $?"
+          set +e
           ./blas_check.exe
+          status=$?
+          echo "program exit status: $status"
+          [ "$status" = 0 ]
 
       - name: Archive the pack
         run: |
