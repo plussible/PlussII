@@ -62,6 +62,10 @@ jobs:
         shell: bash
         run: python tools/bootstrap_pluss.py
 
+      - name: Build and run the Series tests
+        shell: bash
+        run: tool/pluss test --release --build-dir build_t --test-jobs 2 plussqit_codem_hwy_kernels_tests plussqit_codem_vector_math_tests plussqit_codem_series_torch_parity_tests plussqit_codem_autodiff_tests plussqit_codem_optim_tests plussqit_codem_linalg_solver_tests
+
       - name: Build the Series timing program
         shell: bash
         run: tool/pluss build --release --build-dir build_bench series_bench
