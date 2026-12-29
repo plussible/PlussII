@@ -299,7 +299,7 @@ OLSFitResult ols_fit(const Series& y, const Series& x, const OLSOptions& options
     } else {
       const double sigma2_mle = sse / static_cast<double>(n);
       llf = -0.5 * (static_cast<double>(n) * (std::log(2.0 * std::numbers::pi * sigma2_mle) + 1.0) - scalar_(weights.log().sum()));
-      const double k_eff = static_cast<double>(std::max<std::int64_t>(1, rank));
+      const double k_eff = static_cast<double>(std::max<std::int64_t>(1, rank)) + 1.0;  // the estimated variance counts as a parameter
       aic = -2.0 * llf + 2.0 * k_eff;
       bic = -2.0 * llf + std::log(static_cast<double>(n)) * k_eff;
     }

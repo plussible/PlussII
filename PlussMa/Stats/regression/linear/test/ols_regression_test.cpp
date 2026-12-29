@@ -274,6 +274,14 @@ int main() {
       expect(threw, "ols_summary of an undefined fit reports the undefined coefficients");
     }
 
+    {
+      // reference values from R's lm: AIC and BIC count the estimated variance as a parameter
+      const Series x = mat({1, 2, 3, 4, 5, 6}, 6, 1, cfg);
+      const auto fit = reg::ols_fit(vec({1.2, 1.9, 3.2, 3.8, 5.1, 5.9}, cfg), x, {}, cfg);
+      expect(approx(fit.aic, -0.238927178866356, 1e-9), "ols AIC matches R");
+      expect(approx(fit.bic, -0.86364877118219, 1e-9), "ols BIC matches R");
+    }
+
     std::cout << "ols_regression_test passed\n";
     return 0;
   } catch (const std::exception& e) {

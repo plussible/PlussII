@@ -454,7 +454,10 @@ GLMFitResult glm_fit(const Series& y, const Series& x, const GLMOptions& options
 
   // The null model has a constant linear predictor (plus the offset, if there is one).
   Series mu_null = pluss::series::undefined();
-  if (options.offset.defined() && options.family != GLMFamily::Normal) {
+  if (!options.add_intercept) {
+    // without an intercept the null model is the one with no parameters: the mean is the inverse link of the offset (0 if none)
+    mu_null = inv_link_(options.offset.defined() ? off : pluss::series::zeros({n, 1}, out_cfg), resolved_link, out_cfg);
+  } else if (options.offset.defined() && options.family != GLMFamily::Normal) {
     const Series ones_design = pluss::series::ones({n, 1}, out_cfg);
     const Irls null_fit = irls(ones_design, start_for(1, true), options.rcond);
     mu_null = inv_link_(ones_design.matmul(null_fit.beta).add(off), resolved_link, out_cfg);
@@ -499,14 +502,23 @@ GLMFitResult glm_fit(const Series& y, const Series& x, const GLMOptions& options
   const auto zv = z_v.to(pluss::pCPU, ScalarType::Float64).host<double>();
   std::vector<double> pv(zv.size());
   for (std::size_t i = 0; i < zv.size(); ++i) {
-    pv[i] = std::min(1.0, 2.0 * pluss::subsp::stats::tails::normal_sf(std::abs(zv[i])));
+    // a normal response has an estimated variance, so its coefficients follow a t distribution; the others a standard normal
+    pv[i] = options.family == GLMFamily::Normal && df_resid > 0
+                ? std::min(1.0, pluss::subsp::stats::tails::student_t_two_sided(zv[i], static_cast<double>(df_resid)))
+                : std::min(1.0, 2.0 * pluss::subsp::stats::tails::normal_sf(std::abs(zv[i])));
   }
   const Series p_v = pluss::make_series(pv, {k}, out_cfg);
-  const double zcrit = norm_quantile_(1.0 - options.alpha * 0.5, out_cfg);
+  double zcrit = norm_quantile_(1.0 - options.alpha * 0.5, out_cfg);
+  if (options.family == GLMFamily::Normal && df_resid > 0) {
+    const auto q = pluss::subsp::stats::distr::Distribution(pluss::subsp::stats::distr::dst::StudentT, {static_cast<double>(df_resid)})
+                       .icdf(pluss::make_series(std::vector<double>{1.0 - options.alpha * 0.5}, {1}).to(ScalarType::Float64));
+    zcrit = q.to(pluss::pCPU, ScalarType::Float64).contiguous().host<double>().front();
+  }
   const Series delta = std_err.mul(zcrit);
   const Series ci = coef.sub(delta).reshape({k, 1}).unite({coef.add(delta).reshape({k, 1})}, 1);
 
-  const double k_eff = static_cast<double>(std::max<std::int64_t>(1, rank));
+  // a normal response also has an estimated variance, which counts as a parameter
+  const double k_eff = static_cast<double>(std::max<std::int64_t>(1, rank)) + (options.family == GLMFamily::Normal ? 1.0 : 0.0);
   const double aic = -2.0 * llf + 2.0 * k_eff;
   const double bic = -2.0 * llf + std::log(static_cast<double>(n)) * k_eff;
   const double cond_no = (smin > kEps) ? (smax / smin) : std::numeric_limits<double>::infinity();

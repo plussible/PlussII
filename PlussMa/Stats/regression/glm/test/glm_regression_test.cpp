@@ -243,6 +243,21 @@ int main() {
       expect(threw, "glm_summary of an undefined fit reports the undefined coefficients");
     }
 
+    {
+      // reference values from R's glm: a normal response has a t distribution and counts its variance in AIC; without an
+      // intercept the null deviance is that of the model with no parameters
+      const Series x = mat({1, 2, 3, 4, 5, 6}, 6, 1, cfg);
+      const Series y = vec({1.2, 1.9, 3.2, 3.8, 5.1, 5.9}, cfg);
+      const auto fit = reg::glm_fit(y, x, {}, cfg);
+      const auto p = fit.p_values.host<double>();
+      expect(approx(p[0], 4.21798820298623e-01, 1e-9) && approx(p[1], 2.16952128040507e-05, 1e-12), "normal glm p-values use the t distribution");
+      reg::GLMOptions po;
+      po.family = reg::GLMFamily::Poisson;
+      po.add_intercept = false;
+      const auto pf = reg::glm_fit(vec({0, 1, 1, 3, 4, 9}, cfg), x, po, cfg);
+      expect(approx(pf.null_deviance, 33.2320710130197, 1e-9), "null deviance without an intercept");
+    }
+
     std::cout << "glm_regression_test passed\n";
     return 0;
   } catch (const std::exception& e) {
