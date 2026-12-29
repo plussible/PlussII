@@ -155,6 +155,56 @@ inline std::vector<Series> split(const Series& batch, std::int64_t parts) {
 
 namespace detail {
 
+// Replicas on distinct CUDA devices hand over their gradients as one flat buffer each, so a step moves a few large blocks
+// between devices instead of one small copy per parameter. Answers nothing when the packs are not all defined, of one
+// type, and on CUDA, in which case the gradients are combined one by one.
+inline std::optional<std::vector<Series>> combine_packed_(const std::vector<std::vector<Series>>& packs,
+                                                          const std::vector<double>& weights, std::size_t count) {
+  if (packs.size() < 2 || count < 2) return std::nullopt;
+  const Series& first = packs.front().front();
+  if (!first.defined() || first.platform() != pluss::pCUDA) return std::nullopt;
+  bool distinct = false;
+  for (const auto& pack : packs) {
+    for (const auto& g : pack) {
+      if (!g.defined() || g.platform() != pluss::pCUDA || g.scalar_type() != first.scalar_type()) return std::nullopt;
+      if (g.device_index() != pack.front().device_index()) return std::nullopt;
+    }
+    distinct = distinct || pack.front().device_index() != first.device_index();
+  }
+  if (!distinct) return std::nullopt;
+  for (std::size_t k = 0; k < count; ++k) {
+    for (const auto& pack : packs) {
+      if (pack[k].sizes() != packs.front()[k].sizes()) return std::nullopt;
+    }
+  }
+  Series sum = pluss::series::undefined();
+  for (std::size_t i = 0; i < packs.size(); ++i) {
+    const auto on_device = guard_for(packs[i].front());
+    std::vector<Series> rest;
+    rest.reserve(count - 1);
+    for (std::size_t k = 1; k < count; ++k) rest.push_back(packs[i][k].detach().contiguous().reshape({-1}));
+    const Series flat = packs[i].front().detach().contiguous().reshape({-1}).unite(rest, 0, true);
+    const Series weighted = flat.mul(scalar_like(weights[i], flat));
+    if (!sum.defined()) {
+      sum = weighted;
+      continue;
+    }
+    // The sum is made on the first pack's device.
+    const auto on_home = guard_for(first);
+    sum = sum.add(place_like(weighted, first));
+  }
+  std::vector<Series> out;
+  out.reserve(count);
+  const auto on_home = guard_for(first);
+  std::int64_t at = 0;
+  for (std::size_t k = 0; k < count; ++k) {
+    const std::int64_t n = packs.front()[k].numel();
+    out.push_back(sum.slice(0, at, at + n).contiguous().reshape(packs.front()[k].sizes()));
+    at += n;
+  }
+  return out;
+}
+
 // sum_i weights[i] * packs[i][k], for every k, adding in replica order so the result does not depend on how many
 // threads produced the packs. A gradient that is undefined in a pack counts as zero there.
 inline std::vector<Series> combine(const std::vector<std::vector<Series>>& packs, const std::vector<double>& weights,
@@ -169,6 +219,7 @@ inline std::vector<Series> combine(const std::vector<std::vector<Series>>& packs
     PLUSS_CHECK(packs[i].size() == count, name + ": pack " + std::to_string(i) + " holds " + std::to_string(packs[i].size()) +
                                               " gradients but pack 0 holds " + std::to_string(count));
   }
+  if (auto packed = combine_packed_(packs, weights, count)) return std::move(*packed);
   std::vector<Series> out;
   out.reserve(count);
   for (std::size_t k = 0; k < count; ++k) {
