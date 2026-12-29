@@ -1,0 +1,18 @@
+#include <pluss/pluss.h>
+#include <pluss/tils/kit/output.h>
+
+#include <limits>
+
+int main() {
+  using pluss::kindle::Catalog;
+  using pluss::kindle::Stream;
+  pluss::tils::OutputEngine out;
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({-0.5, 0.0, 0.5, 0.9}))},
+      {"name", Stream(pluss::make_note({"a", "b", "c", "d"}))},
+  });
+  const auto result = data.atanh();
+  out.writeln(result.keys("x"));
+  out.writeln(result.keys("name"));
+  return 0;
+}

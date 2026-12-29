@@ -1,0 +1,14 @@
+#include <pluss/pluss.h>
+#include <pluss/tils/kit/output.h>
+
+#include <limits>
+
+int main() {
+  using namespace pluss::table;
+  pluss::tils::OutputEngine out;
+  const auto data = DataFrame({
+      {"edge", Shelf(pluss::make_series({-0.5, -2.5, 4.0}))},
+  });
+  out.writeln(data.frac());
+  return 0;
+}
