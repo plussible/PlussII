@@ -24,6 +24,13 @@ void near(double a, double b, double tol, const std::string& msg) {
   }
 }
 
+void rel(double a, double b, double tol, const std::string& msg) {
+  if (!(std::abs(a - b) <= tol * std::abs(b))) {
+    ++failures;
+    std::cerr << "FAIL: " << msg << " got " << a << " want " << b << "\n";
+  }
+}
+
 const auto f64 = pluss::Config{}.with_dtype(pluss::ScalarType::Float64);
 
 }  // namespace
@@ -121,6 +128,24 @@ int main() {
     const auto gfit = distr::Distribution(dst::Gompertz, {0.5, 1.5}).MLE(weib);
     near(gfit.params[0], 0.8, 0.08, "Gompertz MLE recovers b");
     near(gfit.params[1], 2.0, 0.1, "Gompertz MLE recovers c");
+  }
+
+  // Tails and boundaries keep their relative accuracy (reference values from R's d, p and q functions).
+  {
+    const auto one = [&](double v) { return pluss::make_series({v}, f64); };
+    const auto first = [&](const pluss::Series& s) { return as_f64(s.reshape({1})); };
+    rel(first(distr::Distribution(dst::Exponential, {1.0}).cdf(one(1e-12))), 9.9999999999950000e-13, 1e-13, "Exponential cdf near 0");
+    rel(first(distr::Distribution(dst::Cauchy, {0.0, 1.0}).cdf(one(-3.18309886184e11))), 9.9999999999934244e-13, 1e-12, "Cauchy cdf far lower tail");
+    rel(first(distr::Distribution(dst::StudentT, {1.0}).cdf(one(-3.18309886184e11))), 9.9999999999934223e-13, 1e-12, "Student t cdf far lower tail");
+    rel(first(distr::Distribution(dst::Weibull, {0.7, 1.0}).cdf(one(1e-12))), 3.9810716976105117e-09, 1e-12, "Weibull cdf near 0");
+    near(first(distr::Distribution(dst::Poisson, {1000.0}).logcdf(one(0.0))), -1000.0, 1e-12, "Poisson logcdf where the probability underflows");
+    rel(first(distr::Distribution(dst::Poisson, {1000.0}).cdf(one(786.0))), 1.18713536759261e-12, 1e-9, "Poisson cdf in the lower tail");
+    expect(std::isinf(first(distr::Distribution(dst::Weibull, {0.7, 1.0}).pdf(one(0.0)))), "Weibull density with shape below 1 is infinite at 0");
+    expect(std::isinf(first(distr::Distribution(dst::F, {1.0, 1.0}).pdf(one(0.0)))), "F density with one numerator degree of freedom is infinite at 0");
+    // the quantile function inverts the cdf at tiny probabilities without an absolute floor
+    const auto q = first(distr::Distribution(dst::Exponential, {1.0}).icdf(one(1e-12)));
+    rel(q, 1.00000000000050000e-12, 1e-12, "Exponential quantile at 1e-12");
+    rel(first(distr::Distribution(dst::Geometric, {0.1}).icdf(one(0.1))), 1.0, 0.0, "Geometric quantile at a jump of the cdf");
   }
 
   if (failures) { std::cerr << failures << " check(s) failed\n"; return 1; }

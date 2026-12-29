@@ -56,6 +56,7 @@ How to read them:
 | [Biology against numpy and scipy](PlussMa/NATSCI_BIOLOGY_BENCHMARKING.md) | Growth laws, delayed-growth roots, enzyme progress-curve fits, flux balance |
 | [Chemistry against numpy and scipy](PlussMa/NATSCI_CHEMISTRY_BENCHMARKING.md) | JMAK and Avrami, Eyring, Flory-Huggins binodals, Langmuir and BET isotherms |
 | [Classification and regression reports against scikit-learn, SciPy and statsmodels](PlussMa/REGRESSION_REPORT_PARITY.md) | Accuracy of `classification::report`, `ols_report` and `glm_report` on 1192 values |
+| [Stats distributions against R](PlussMa/STATS_DISTRIBUTIONS_PARITY.md) | `pdf`, `logpdf`, `cdf`, `logcdf` and `icdf` of 26 families against R's `d`, `p` and `q` functions (or a closed formula), tails included |
 
 ## PlussAI: machine learning
 

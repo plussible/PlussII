@@ -88,24 +88,39 @@ std::vector<double> quantiles_(const Distribution& d, const std::vector<double>&
     if (!again) break;
   }
   if (disc) for (std::size_t i = 0; i < n; ++i) { lo[i] = std::floor(lo[i]); hi[i] = std::ceil(hi[i]); }
-  for (int it = 0; it < (disc ? 80 : 90); ++it) {
+  // A probability met only up to rounding (the cdf of a discrete law at one of its own jumps) counts as reached.
+  const auto reaches = [&](double c, double pi) { return disc ? c >= pi - 64.0 * 2.220446049250313e-16 * std::min(pi, 1.0 - pi) : c >= pi; };
+  const auto width = [&](std::size_t i) { return std::max(std::abs(lo[i]), std::abs(hi[i])); };
+  // Done when the bracket is one integer wide (discrete), or relatively 2 ulp wide or below any scale that matters.
+  const auto narrow = [&](std::size_t i) {
+    return disc ? hi[i] - lo[i] <= 1.0 : hi[i] - lo[i] <= 4.5e-16 * width(i) || width(i) < 1e-300;
+  };
+  // The next point: zero first when it is inside the bracket, then bisection on the log scale while the bracket
+  // spans more than a factor of two (so quantiles of any size keep full relative accuracy), then plain bisection.
+  const auto pick = [&](std::size_t i) -> double {
+    const double a = lo[i], b = hi[i];
+    if (disc) return std::floor(0.5 * (a + b));
+    if (a < 0.0 && b > 0.0) return 0.0;
+    if (a >= 0.0) return a == 0.0 ? b * 1e-3 : (b > 2.0 * a ? std::sqrt(a * b) : 0.5 * (a + b));
+    return b == 0.0 ? a * 1e-3 : (a < 2.0 * b ? -std::sqrt(a * b) : 0.5 * (a + b));
+  };
+  for (int it = 0; it < 700; ++it) {
     std::vector<double> mid(n);
     bool open = false;
     for (std::size_t i = 0; i < n; ++i) {
-      mid[i] = disc ? std::floor(0.5 * (lo[i] + hi[i])) : 0.5 * (lo[i] + hi[i]);
-      open = open || !bad[i] && (disc ? hi[i] - lo[i] > 1.0 : hi[i] - lo[i] > 1e-11 * std::max(1.0, std::abs(hi[i])));
+      mid[i] = pick(i);
+      open = open || (!bad[i] && !narrow(i));
     }
     if (!open) break;
     const auto c = cdf_at_(d, mid);
     for (std::size_t i = 0; i < n; ++i) {
-      const bool done = disc ? hi[i] - lo[i] <= 1.0 : hi[i] - lo[i] <= 1e-11 * std::max(1.0, std::abs(hi[i]));
-      if (done || bad[i]) continue;
-      (c[i] >= ps[i] ? hi : lo)[i] = mid[i];
+      if (narrow(i) || bad[i]) continue;
+      (reaches(c[i], ps[i]) ? hi : lo)[i] = mid[i];
     }
   }
   std::vector<double> out(n);
   for (std::size_t i = 0; i < n; ++i)
-    out[i] = bad[i] ? std::numeric_limits<double>::quiet_NaN() : (disc ? hi[i] : 0.5 * (lo[i] + hi[i]));
+    out[i] = bad[i] ? std::numeric_limits<double>::quiet_NaN() : (disc ? hi[i] : (width(i) < 1e-300 ? (hi[i] == 0.0 || lo[i] == 0.0 ? 0.0 : hi[i]) : 0.5 * (lo[i] + hi[i])));
   return out;
 }
 

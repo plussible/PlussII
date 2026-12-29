@@ -2,6 +2,7 @@
 #include "bessel_k.h"
 #include "pluss/subsp/stats/distr.h"
 #include "pluss/subsp/stats/rng.h"
+#include "pluss/subsp/stats/tails.h"
 
 #include "CodeM/core/Errors.h"
 #include "pluss/codem/codem.h"
@@ -42,6 +43,12 @@ using RngMethod = ::pluss::subsp::stats::rng::Method;
 constexpr double kEps = 1e-12;
 constexpr double kSqrt2 = 1.4142135623730950488;
 constexpr double kLog2Pi = 1.8378770664093454836;
+
+// 1 - exp(-t) and log(1 - exp(-t)) for t >= 0 without the cancellation of forming 1 - exp(-t) when t is small.
+double one_minus_exp_neg_(double t) { return -std::expm1(-t); }
+double log_one_minus_exp_neg_(double t) {
+  return t < 0.6931471805599453 ? std::log(-std::expm1(-t)) : std::log1p(-std::exp(-t));
+}
 
 thread_local RngMethod g_sample_rng_method = RngMethod::Pseudo;
 
@@ -621,7 +628,7 @@ double poisson_mix_scalar_(double lambda_half, Fn&& term_fn) {
   for (int j = 1; j < kMaxTerms; ++j) {
     weight *= lambda_half / static_cast<double>(j);
     acc += weight * term_fn(j);
-    if (weight < 1e-14 && j > lambda_half + 20.0 * std::sqrt(std::max(lambda_half, 1.0))) break;
+    if (weight < 1e-19 && j > lambda_half + 20.0 * std::sqrt(std::max(lambda_half, 1.0))) break;
   }
   return acc;
 }
@@ -811,9 +818,7 @@ Series exponential_logpdf_(const Series& x, double rate) {
 
 Series exponential_cdf_(const Series& x, double rate) {
   PLUSS_CHECK(rate > 0.0, "subsp::stats::distr::exponential cdf: rate must be > 0");
-  const Series xx = as_f64_(x, "cdf");
-  const Series core = xx.mul(-rate).exp().mul(-1.0).add(1.0);
-  return pluss::series::where(xx.ge(0.0), core, zeros_like_f64_(xx));
+  return map_series_f64_(x, [=](double xv) { return xv <= 0.0 ? 0.0 : one_minus_exp_neg_(rate * xv); });
 }
 
 Series exponential_sample_(double rate,
@@ -870,8 +875,12 @@ Series cauchy_logpdf_(const Series& x, double location, double scale) {
 
 Series cauchy_cdf_(const Series& x, double location, double scale) {
   PLUSS_CHECK(scale > 0.0, "subsp::stats::distr::cauchy cdf: scale must be > 0");
-  const Series xx = as_f64_(x, "cdf");
-  return xx.sub(location).div(scale).atan().div(std::numbers::pi_v<double>).add(0.5);
+  // the lower tail is atan(1 / |z|) / pi, which keeps its relative accuracy where 0.5 + atan(z) / pi cancels
+  return map_series_f64_(x, [=](double xv) {
+    const double z = (xv - location) / scale;
+    if (z < 0.0) return std::atan(1.0 / -z) / std::numbers::pi_v<double>;
+    return 1.0 - std::atan(1.0 / z) / std::numbers::pi_v<double>;
+  });
 }
 
 Series cauchy_logcdf_(const Series& x, double location, double scale) {
@@ -1029,17 +1038,16 @@ Series rayleigh_logpdf_(const Series& x, double sigma) {
 
 Series rayleigh_cdf_(const Series& x, double sigma) {
   PLUSS_CHECK(sigma > 0.0, "subsp::stats::distr::rayleigh cdf: sigma must be > 0");
-  const Series xx = as_f64_(x, "cdf");
   const double sigma2 = sigma * sigma;
-  const Series core = xx.square().div(2.0 * sigma2).mul(-1.0).exp().mul(-1.0).add(1.0);
-  return pluss::series::where(xx.ge(0.0), core, zeros_like_f64_(xx));
+  return map_series_f64_(x, [=](double xv) { return xv <= 0.0 ? 0.0 : one_minus_exp_neg_(xv * xv / (2.0 * sigma2)); });
 }
 
 Series rayleigh_logcdf_(const Series& x, double sigma) {
   PLUSS_CHECK(sigma > 0.0, "subsp::stats::distr::rayleigh logcdf: sigma must be > 0");
   return map_series_f64_(x, [=](double xv) {
     if (xv < 0.0) return -std::numeric_limits<double>::infinity();
-    return std::log1p(-std::exp(-(xv * xv) / (2.0 * sigma * sigma)));
+    if (xv == 0.0) return -std::numeric_limits<double>::infinity();
+    return log_one_minus_exp_neg_(xv * xv / (2.0 * sigma * sigma));
   });
 }
 
@@ -1054,29 +1062,29 @@ Series rayleigh_sample_(double sigma,
 Series weibull_pdf_(const Series& x, double shape, double scale) {
   PLUSS_CHECK(shape > 0.0 && scale > 0.0,
               "subsp::stats::distr::weibull pdf: shape and scale must be > 0");
-  const Series xx = as_f64_(x, "pdf");
-  const Series safe = xx.clamp_min(kEps);
-  const Series z = safe.div(scale);
-  const Series core = z.pow(shape - 1.0).mul(shape / scale).mul(z.pow(shape).mul(-1.0).exp());
-  return pluss::series::where(xx.ge(0.0), core, zeros_like_f64_(xx));
+  return map_series_f64_(x, [=](double xv) {
+    if (xv < 0.0) return 0.0;
+    if (xv == 0.0) return shape < 1.0 ? std::numeric_limits<double>::infinity() : (shape == 1.0 ? 1.0 / scale : 0.0);
+    const double z = xv / scale;
+    return std::exp(std::log(shape / scale) + (shape - 1.0) * std::log(z) - std::pow(z, shape));
+  });
 }
 
 Series weibull_logpdf_(const Series& x, double shape, double scale) {
   PLUSS_CHECK(shape > 0.0 && scale > 0.0,
               "subsp::stats::distr::weibull logpdf: shape and scale must be > 0");
-  const Series xx = as_f64_(x, "logpdf");
-  const Series safe = xx.clamp_min(kEps);
-  const Series z = safe.div(scale);
-  const Series core = z.log().mul(shape - 1.0).add(std::log(shape / scale)).sub(z.pow(shape));
-  return pluss::series::where(xx.ge(0.0), core, full_like_f64_(xx, -std::numeric_limits<double>::infinity()));
+  return map_series_f64_(x, [=](double xv) {
+    if (xv < 0.0) return -std::numeric_limits<double>::infinity();
+    if (xv == 0.0) return shape < 1.0 ? std::numeric_limits<double>::infinity() : (shape == 1.0 ? -std::log(scale) : -std::numeric_limits<double>::infinity());
+    const double z = xv / scale;
+    return std::log(shape / scale) + (shape - 1.0) * std::log(z) - std::pow(z, shape);
+  });
 }
 
 Series weibull_cdf_(const Series& x, double shape, double scale) {
   PLUSS_CHECK(shape > 0.0 && scale > 0.0,
               "subsp::stats::distr::weibull cdf: shape and scale must be > 0");
-  const Series xx = as_f64_(x, "cdf");
-  const Series core = xx.clamp_min(0.0).div(scale).pow(shape).mul(-1.0).exp().mul(-1.0).add(1.0);
-  return pluss::series::where(xx.ge(0.0), core, zeros_like_f64_(xx));
+  return map_series_f64_(x, [=](double xv) { return xv <= 0.0 ? 0.0 : one_minus_exp_neg_(std::pow(xv / scale, shape)); });
 }
 
 Series weibull_sample_(double shape,
@@ -1198,15 +1206,27 @@ Series poisson_logpdf_(const Series& x, double lambda) {
 Series poisson_cdf_(const Series& x, double lambda) {
   PLUSS_CHECK(lambda > 0.0, "subsp::stats::distr::poisson cdf: expected lambda > 0");
   return map_series_f64_(x, [=](double xv) {
-    const int k = static_cast<int>(std::floor(xv));
-    if (k < 0) return 0.0;
-    double pmf = std::exp(-lambda);
-    double acc = pmf;
-    for (int i = 1; i <= k; ++i) {
-      pmf *= lambda / static_cast<double>(i);
-      acc += pmf;
-    }
-    return std::min(1.0, acc);
+    const double k = std::floor(xv);
+    if (k < 0.0) return 0.0;
+    // P(X <= k) is the upper regularised incomplete gamma Q(k + 1, lambda), accurate in both tails
+    return pluss::subsp::stats::tails::gamma_q(k + 1.0, lambda);
+  });
+}
+
+Series poisson_logcdf_(const Series& x, double lambda) {
+  PLUSS_CHECK(lambda > 0.0, "subsp::stats::distr::poisson logcdf: expected lambda > 0");
+  return map_series_f64_(x, [=](double xv) {
+    const double k = std::floor(xv);
+    if (k < 0.0) return -std::numeric_limits<double>::infinity();
+    const double q = pluss::subsp::stats::tails::gamma_q(k + 1.0, lambda);
+    if (q > 1e-290) return std::log(q);
+    // the probability itself underflows: add the point probabilities on the log scale
+    double top = -std::numeric_limits<double>::infinity();
+    const double ll = std::log(lambda);
+    for (double i = 0.0; i <= k; i += 1.0) top = std::max(top, -lambda + i * ll - std::lgamma(i + 1.0));
+    double acc = 0.0;
+    for (double i = 0.0; i <= k; i += 1.0) acc += std::exp(-lambda + i * ll - std::lgamma(i + 1.0) - top);
+    return top + std::log(acc);
   });
 }
 
@@ -2574,8 +2594,12 @@ Series student_t_cdf_(const Series& x, double nu, double chi, double eta) {
   PLUSS_CHECK(nu > 0.0 && eta > 0.0, "subsp::stats::distr::t cdf: invalid parameters");
   return map_series_f64_(x, [=](double xv) {
     const double z = (xv - chi) / eta;
-    const double t = (z * z) / (nu + z * z);
-    const double ib = regularized_beta_scalar_(0.5, 0.5 * nu, t);
+    if (std::isinf(z)) return z > 0.0 ? 1.0 : 0.0;
+    // each tail is half of I_{nu / (nu + z^2)}(nu / 2, 1 / 2), so the small tail keeps its relative accuracy
+    const double tail = 0.5 * regularized_beta_scalar_(0.5 * nu, 0.5, nu / (nu + z * z));
+    if (tail < 0.25) return z >= 0.0 ? 1.0 - tail : tail;
+    // near the centre the other form (small z^2 / (nu + z^2)) is the exact one
+    const double ib = regularized_beta_scalar_(0.5, 0.5 * nu, (z * z) / (nu + z * z));
     return 0.5 + ((z >= 0.0) ? 0.5 * ib : -0.5 * ib);
   });
 }
@@ -2648,7 +2672,7 @@ Series pareto_cdf_(const Series& x, double k, double a) {
   PLUSS_CHECK(k > 0.0 && a > 0.0, "subsp::stats::distr::pareto cdf: expected k,a > 0");
   return map_series_f64_(x, [=](double xv) {
     if (xv < k) return 0.0;
-    return 1.0 - std::pow(k / xv, a);
+    return -std::expm1(a * std::log(k / xv));
   });
 }
 
@@ -2680,7 +2704,7 @@ Series lomax_cdf_(const Series& x, double k, double b) {
   PLUSS_CHECK(k > 0.0 && b > 0.0, "subsp::stats::distr::lomax cdf: expected k,b > 0");
   return map_series_f64_(x, [=](double xv) {
     if (xv < 0.0) return 0.0;
-    return 1.0 - std::pow(k / (k + xv), b);
+    return -std::expm1(-b * std::log1p(xv / k));
   });
 }
 
@@ -3440,18 +3464,20 @@ Series extreme_value_sample_(double mu, double b, pluss::msharp::RangeView::Int 
 Series f_pdf_(const Series& x, double d1, double d2) {
   PLUSS_CHECK(d1 > 0.0 && d2 > 0.0, "subsp::stats::distr::f pdf: invalid parameters");
   return map_series_f64_(x, [=](double y) {
-    if (y <= 0.0) return 0.0;
+    if (y < 0.0) return 0.0;
+    if (y == 0.0) return d1 < 2.0 ? std::numeric_limits<double>::infinity() : (d1 == 2.0 ? 1.0 : 0.0);
     const double z = d1 * y / (d1 * y + d2);
-    return std::exp((0.5 * d1) * std::log(z) + (0.5 * d2) * std::log1p(-z) - std::log(y) - log_beta_scalar_(0.5 * d1, 0.5 * d2));
+    return std::exp((0.5 * d1) * std::log(z) + (0.5 * d2) * std::log(d2 / (d1 * y + d2)) - std::log(y) - log_beta_scalar_(0.5 * d1, 0.5 * d2));
   });
 }
 
 Series f_logpdf_(const Series& x, double d1, double d2) {
   PLUSS_CHECK(d1 > 0.0 && d2 > 0.0, "subsp::stats::distr::f logpdf: invalid parameters");
   return map_series_f64_(x, [=](double y) {
-    if (y <= 0.0) return -std::numeric_limits<double>::infinity();
+    if (y < 0.0) return -std::numeric_limits<double>::infinity();
+    if (y == 0.0) return d1 < 2.0 ? std::numeric_limits<double>::infinity() : (d1 == 2.0 ? 0.0 : -std::numeric_limits<double>::infinity());
     const double z = d1 * y / (d1 * y + d2);
-    return (0.5 * d1) * std::log(z) + (0.5 * d2) * std::log1p(-z) - std::log(y) - log_beta_scalar_(0.5 * d1, 0.5 * d2);
+    return (0.5 * d1) * std::log(z) + (0.5 * d2) * std::log(d2 / (d1 * y + d2)) - std::log(y) - log_beta_scalar_(0.5 * d1, 0.5 * d2);
   });
 }
 
@@ -3459,6 +3485,8 @@ Series f_cdf_(const Series& x, double d1, double d2) {
   PLUSS_CHECK(d1 > 0.0 && d2 > 0.0, "subsp::stats::distr::f cdf: invalid parameters");
   return map_series_f64_(x, [=](double y) {
     if (y <= 0.0) return 0.0;
+    // beyond the median-ish point use the other tail, built from d2 / (d1 y + d2), which keeps the small tail's digits
+    if (d1 * y > d2) return 1.0 - regularized_beta_scalar_(0.5 * d2, 0.5 * d1, d2 / (d1 * y + d2));
     return regularized_beta_scalar_(0.5 * d1, 0.5 * d2, d1 * y / (d1 * y + d2));
   });
 }
@@ -3477,7 +3505,7 @@ Series fnc_pdf_(const Series& x, double lambda, double d1, double d2) {
     return poisson_mix_scalar_(0.5 * lambda, [=](int j) {
       const double df1 = d1 + 2.0 * static_cast<double>(j);
       const double z = d1 * y / (d1 * y + d2);
-      return std::exp((0.5 * df1) * std::log(z) + (0.5 * d2) * std::log1p(-z) - std::log(y) - log_beta_scalar_(0.5 * df1, 0.5 * d2));
+      return std::exp((0.5 * df1) * std::log(z) + (0.5 * d2) * std::log(d2 / (d1 * y + d2)) - std::log(y) - log_beta_scalar_(0.5 * df1, 0.5 * d2));
     });
   });
 }
@@ -3491,6 +3519,11 @@ Series fnc_logpdf_(const Series& x, double lambda, double d1, double d2) {
 Series fnc_cdf_(const Series& x, double lambda, double d1, double d2) {
   return map_series_f64_(x, [=](double y) {
     if (y <= 0.0) return 0.0;
+    if (d1 * y > d2) {
+      return std::clamp(1.0 - poisson_mix_scalar_(0.5 * lambda, [=](int j) {
+        return regularized_beta_scalar_(0.5 * d2, 0.5 * (d1 + 2.0 * static_cast<double>(j)), d2 / (d1 * y + d2));
+      }), 0.0, 1.0);
+    }
     return std::clamp(poisson_mix_scalar_(0.5 * lambda, [=](int j) {
       return regularized_beta_scalar_(0.5 * (d1 + 2.0 * static_cast<double>(j)), 0.5 * d2, d1 * y / (d1 * y + d2));
     }), 0.0, 1.0);
@@ -5547,11 +5580,13 @@ Series logcdf(dst::Kind kind, const Series& x, std::span<const double> params) {
       expect_param_count_("exponential logcdf", params, {0, 1});
       const double rate = param_or_(params, 0, 1.0);
       PLUSS_CHECK(rate > 0.0, "subsp::stats::distr::exponential logcdf: rate must be > 0");
-      const Series xx = as_f64_(x, "logcdf");
-      const Series pos = xx.gt(0.0);
-      const Series core = xx.mul(-rate).exp().neg().log1p();
-      return pluss::series::where(pos, core, full_like_f64_(xx, -std::numeric_limits<double>::infinity()));
+      return map_series_f64_(x, [=](double xv) {
+        return xv <= 0.0 ? -std::numeric_limits<double>::infinity() : log_one_minus_exp_neg_(rate * xv);
+      });
     }
+    case Family::Poisson:
+      expect_param_count_("poisson logcdf", params, {1});
+      return poisson_logcdf_(x, params[0]);
     case Family::Rayleigh:
       expect_param_count_("rayleigh logcdf", params, {0, 1});
       return rayleigh_logcdf_(x, param_or_(params, 0, 1.0));
