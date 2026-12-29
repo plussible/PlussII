@@ -202,5 +202,11 @@ int main() {
     expect(threw, "negbin_moments should reject p > 1", &failures);
   }
 
+  {
+    // shape below one: the density is unbounded at the location; reference computed in R from the incomplete gamma function
+    const double lev = as_f64_scalar(gamma_lev(0.8, 5000.0, 50.0, 2000.0, 2048, pluss::pCPU));
+    expect(std::abs(lev - 1508.15910392027) <= 1e-6 * 1508.15910392027, "gamma_lev shape below one", &failures);
+  }
+
   return failures == 0 ? 0 : 1;
 }

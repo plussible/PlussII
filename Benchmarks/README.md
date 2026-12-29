@@ -61,6 +61,7 @@ How to read them:
 | [Stats regression against R](PlussMa/STATS_REGRESSION_PARITY.md) | `ols_fit`, `ols_report`, `glm_fit` and `glm_report` against `lm` and `glm`: coefficients, errors, robust covariances, fit statistics and influence diagnostics |
 | [Stats time series against R](PlussMa/STATS_TIMESERIES_PARITY.md) | Autocorrelation, Ljung-Box, ARCH, ADF, KPSS, decomposition, ARIMA and seasonal ARIMA fits and forecasts against R |
 | [Stats maximum-likelihood fits against R](PlussMa/STATS_ESTIMATION_PARITY.md) | `Distribution::MLE` for eleven families against `MASS::fitdistr` and closed forms: estimates, log-likelihood, standard errors |
+| [Actuarial tools against closed forms in R](PlussMa/ACTUARIAL_PARITY.md) | Mortality laws, life tables, present values, commutation columns, valuation, loss models, layers, limited expected values, ratemaking and reserving against textbook definitions in R |
 
 ## PlussAI: machine learning
 

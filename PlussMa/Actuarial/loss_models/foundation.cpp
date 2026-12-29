@@ -94,22 +94,31 @@ AggregateMoments moments_from_cumulants_(const Dist &dist,
   return out;
 }
 
+// E[min(X, cap)] = lower + integral from lower to cap of the survival function, for a severity with no mass below `lower`.
+// The midpoint rule runs on the variable w with x = lower + (cap - lower) * w^power, so a survival function that has a
+// non-smooth start at `lower` (a gamma law of shape below one) is integrated as a smooth function; power = 1 is the plain rule.
 template <typename Dist>
 Series limited_expected_value_by_survival_(const Dist &dist, double cap,
                                            std::int64_t quadrature_steps,
                                            pluss::codem::Platform platform,
-                                           std::string_view op) {
+                                           std::string_view op,
+                                           double lower = 0.0,
+                                           double power = 1.0) {
   validate_nonnegative_scalar_(cap, op, "cap");
   validate_positive_steps_(quadrature_steps, op);
-  if (cap == 0.0) {
-    return scalar_on_(0.0, platform);
+  if (cap <= lower) {
+    return scalar_on_(cap, platform);
   }
-  const double h = cap / static_cast<double>(quadrature_steps);
+  const double width = cap - lower;
+  const double h = 1.0 / static_cast<double>(quadrature_steps);
   const Series idx = pluss::series::arange(0, quadrature_steps, 1, ScalarType::Int64)
                          .to(platform, ScalarType::Float64);
-  const Series x_mid = idx.add(0.5).mul(h);
+  const Series w = idx.add(0.5).mul(h);
+  const Series wp = power == 1.0 ? w : w.pow(power);
+  const Series x_mid = wp.mul(width).add(lower);
   const Series surv = dist.cdf(x_mid).mul(-1.0).add(1.0).maximum(0.0);
-  return surv.sum().mul(h);
+  const Series weight = power == 1.0 ? w.mul(0.0).add(1.0) : w.pow(power - 1.0).mul(power);
+  return surv.mul(weight).sum().mul(h * width).add(lower);
 }
 
 } // namespace
@@ -253,8 +262,10 @@ Series gamma_lev(double shape, double scale, double location, double cap,
   const pluss::subsp::stats::distr::Gamma sev(scalar_on_(shape, platform),
                                               scalar_on_(scale, platform),
                                               scalar_on_(location, platform));
+  // below one the density is unbounded at the location, so integrate in a variable that makes the start smooth
+  const double power = shape < 1.0 ? std::ceil(4.0 / shape) : 1.0;
   return limited_expected_value_by_survival_(sev, cap, quadrature_steps,
-                                             platform, "gamma_lev");
+                                             platform, "gamma_lev", location, power);
 }
 
 Series lognormal_layer(double mean_log, double stddev_log, double attachment,
