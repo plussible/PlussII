@@ -37,10 +37,10 @@ void Unary(const T* x, T* o, size_t n, VecOp vop, ScalarOp sop) {
 
 #define PLUSS_BINARY(NAME, VEC, SCALAR)                                                                                          \
   void NAME##F32(const float* a, const float* b, float* o, size_t n) {                                                           \
-    Binary(a, b, o, n, [](auto d, auto x, auto y) { return VEC(x, y); }, [](float x, float y) { return SCALAR; });              \
+    Binary(a, b, o, n, [](auto d, auto x, auto y) HWY_ATTR { return VEC(x, y); }, [](float x, float y) { return SCALAR; });              \
   }                                                                                                                              \
   void NAME##F64(const double* a, const double* b, double* o, size_t n) {                                                        \
-    Binary(a, b, o, n, [](auto d, auto x, auto y) { return VEC(x, y); }, [](double x, double y) { return SCALAR; });            \
+    Binary(a, b, o, n, [](auto d, auto x, auto y) HWY_ATTR { return VEC(x, y); }, [](double x, double y) { return SCALAR; });            \
   }
 PLUSS_BINARY(Add, hn::Add, x + y)
 PLUSS_BINARY(Sub, hn::Sub, x - y)
@@ -51,10 +51,10 @@ PLUSS_BINARY(Div, hn::Div, x / y)
 // relu passes a not-a-number through, as the scalar kernel does; negative zero becomes positive zero.
 #define PLUSS_UNARY(NAME, VEC, SCALAR)                                                                                           \
   void NAME##F32(const float* x, float* o, size_t n) {                                                                           \
-    Unary(x, o, n, [](auto d, auto v) { return VEC; }, [](float s) { return SCALAR; });                                          \
+    Unary(x, o, n, [](auto d, auto v) HWY_ATTR { return VEC; }, [](float s) { return SCALAR; });                                          \
   }                                                                                                                              \
   void NAME##F64(const double* x, double* o, size_t n) {                                                                         \
-    Unary(x, o, n, [](auto d, auto v) { return VEC; }, [](double s) { return SCALAR; });                                         \
+    Unary(x, o, n, [](auto d, auto v) HWY_ATTR { return VEC; }, [](double s) { return SCALAR; });                                         \
   }
 PLUSS_UNARY(Neg, hn::Neg(v), -s)
 PLUSS_UNARY(Abs, hn::Abs(v), std::fabs(s))
@@ -87,7 +87,7 @@ void ViaDouble(const float* x, float* o, size_t n, DomainFn domain, VecFn fn, Sc
 
 #define PLUSS_VIA_DOUBLE(NAME, DOMAIN, VEC, SCALAR)                                                                              \
   void NAME##F32(const float* x, float* o, size_t n) {                                                                           \
-    ViaDouble(x, o, n, [](auto d, auto v) { return DOMAIN; }, [](auto d, auto v) { return VEC; }, [](float s) { return SCALAR; }); \
+    ViaDouble(x, o, n, [](auto d, auto v) HWY_ATTR { return DOMAIN; }, [](auto d, auto v) HWY_ATTR { return VEC; }, [](float s) { return SCALAR; }); \
   }
 // Ranges: the float64 function is valid over the whole range, and the range is narrowed to where the float32 result is neither
 // infinite nor a not-a-number, so that the library handles the edges.

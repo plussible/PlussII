@@ -35,7 +35,7 @@ void Run(int fn, const T* HWY_RESTRICT x, T* HWY_RESTRICT y, size_t n) {
   const hn::ScalableTag<T> d;
   const hn::CappedTag<T, 1> d1;
   const size_t lanes = hn::Lanes(d);
-  auto apply = [&](auto dd, auto v) {
+  auto apply = [&](auto dd, auto v) HWY_ATTR {
     switch (fn) {
       case 0: return hn::Exp(dd, v);
       case 1: return hn::Exp2(dd, v);

@@ -1,7 +1,7 @@
 name: Vector paths on GitHub machines
 
 # Times plain loops against Highway loops (run-time instruction-set choice, vector exp and sin) for add, relu, exp and sin,
-# next to torch, on Windows, Linux and macOS machines. Each machine runs all of it in one job, three times, so every ratio
+# next to torch, on Windows and Linux machines. Each machine runs all of it in one job, three times, so every ratio
 # comes from one machine. Started by hand; the numbers are printed in the job log and uploaded as files.
 on:
   workflow_dispatch:
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, ubuntu-24.04, macos-14]
+        os: [windows-2022, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     steps:
