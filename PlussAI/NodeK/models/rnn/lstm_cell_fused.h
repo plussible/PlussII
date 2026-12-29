@@ -122,6 +122,120 @@ inline std::optional<std::pair<Series, Series>> lstm_cell_fused(const Series& ga
   return std::make_pair(next_hidden, next_cell);
 }
 
+// The same layer on a CUDA device: each step is one matrix product and one kernel for the gates (and the same backward),
+// so a layer of T steps launches about 2T kernels where the composed expression launches about 15T. Returns nothing when
+// the operands are not Float32 or Float64 on one CUDA device, in which case the composed expression runs on the device.
+inline std::optional<std::tuple<Series, Series, Series>> lstm_layer_fused_cuda(
+    const Series& input, const Series& h0, const Series& c0, const Series& weight_ih, const Series& weight_hh,
+    const Series& bias, const Series& bias_ih, const Series& bias_hh, bool split_bias) {
+  namespace tape = ::pluss::codem::series_tape;
+  if (!input.defined() || input.dim() != 3 || h0.dim() != 2 || c0.dim() != 2) return std::nullopt;
+  const ScalarType type = input.scalar_type();
+  if (type != ScalarType::Float32 && type != ScalarType::Float64) return std::nullopt;
+  for (const Series* t : {&input, &h0, &c0, &weight_ih, &weight_hh}) {
+    if (t->platform() != Platform::CUDA || t->scalar_type() != type || t->device_index() != input.device_index()) return std::nullopt;
+  }
+  const std::int64_t steps = input.sizes()[0], batch = input.sizes()[1], width = input.sizes()[2];
+  const std::int64_t hidden = h0.sizes()[1];
+  if (steps <= 0 || batch <= 0 || hidden <= 0 || weight_ih.sizes()[0] != 4 * hidden || weight_hh.sizes()[0] != 4 * hidden ||
+      weight_ih.sizes()[1] != width || weight_hh.sizes()[1] != hidden || h0.sizes()[0] != batch || c0.sizes()[0] != batch ||
+      c0.sizes()[1] != hidden) return std::nullopt;
+
+  Series total_bias = pluss::series::undefined();
+  {
+    tape::DisableGrad no_grad;
+    if (split_bias) {
+      if (bias_ih.defined() && bias_hh.defined()) total_bias = bias_ih.add(bias_hh);
+      else if (bias_ih.defined()) total_bias = bias_ih;
+      else if (bias_hh.defined()) total_bias = bias_hh;
+    } else {
+      total_bias = bias;
+    }
+    if (total_bias.defined() && (total_bias.platform() != Platform::CUDA || total_bias.scalar_type() != type)) return std::nullopt;
+  }
+
+  const Series x_flat = input.contiguous().reshape({steps * batch, width});
+  Series packed = pluss::codem::factory::empty(std::vector<std::int64_t>{steps, batch, 2 * hidden}, type, Platform::CUDA);
+  Series saved = pluss::codem::factory::empty(std::vector<std::int64_t>{steps, batch, 4 * hidden}, type, Platform::CUDA);
+  const Series w_hh_t = weight_hh.contiguous().t().contiguous();  // [H, 4H]
+  {
+    tape::DisableGrad no_grad;
+    Series gi = x_flat.matmul(weight_ih.contiguous().t().contiguous());  // [T*B, 4H]
+    if (total_bias.defined()) gi = gi.add(total_bias);
+    gi = gi.contiguous().reshape({steps, batch, 4 * hidden});
+    Series h = h0.contiguous();
+    const Series c0c = c0.contiguous();
+    for (std::int64_t t = 0; t < steps; ++t) {
+      const Series mm = h.matmul(w_hh_t).contiguous();  // [B, 4H]
+      Series h_next = pluss::codem::factory::empty(std::vector<std::int64_t>{batch, hidden}, type, Platform::CUDA);
+      const Series c_prev = t == 0 ? c0c : ::pluss::detail::nn::narrow_dim_(packed.select(0, t - 1), 1, hidden, hidden);
+      Series packed_t = packed.select(0, t);
+      Series saved_t = saved.select(0, t);
+      PLUSS_CHECK(pluss::codem::cuda_lstm_step(gi.select(0, t), mm, c_prev, packed_t, h_next, saved_t),
+                  "lstm: the CUDA step kernel does not take these operands");
+      h = h_next;
+    }
+  }
+
+  const bool tracked = tape::recording_enabled() &&
+                       (tape::tracks_slope(input) || tape::tracks_slope(h0) || tape::tracks_slope(c0) ||
+                        tape::tracks_slope(weight_ih) || tape::tracks_slope(weight_hh) ||
+                        (bias.defined() && tape::tracks_slope(bias)) || (bias_ih.defined() && tape::tracks_slope(bias_ih)) ||
+                        (bias_hh.defined() && tape::tracks_slope(bias_hh)));
+  if (tracked) {
+    auto link = std::make_shared<tape::SourceLink>();
+    link->op_name = "lstm_layer";
+    link->parents = {input, h0, c0, weight_ih, weight_hh};
+    for (const Series* b : {&bias, &bias_ih, &bias_hh}) if (b->defined()) link->parents.push_back(*b);
+    link->higher_order_support = tape::HigherOrderSupport::Unsupported;
+    const Series packed_values = tape::separate(packed);
+    link->propagate = [=](const Series& arriving) {
+      tape::DisableGrad no_grad;
+      const Series up = arriving.contiguous();  // [T, B, 2H]
+      const Series w_hh_c = weight_hh.contiguous();  // [4H, H]
+      const Series c0c = c0.contiguous();
+      Series dgates = pluss::codem::factory::empty(std::vector<std::int64_t>{steps, batch, 4 * hidden}, type, Platform::CUDA);
+      const Config zeros_config = Config{}.with_dtype(type).with_platform(pluss::pCUDA);
+      Series dh = pluss::series::zeros({batch, hidden}, zeros_config);
+      Series dc = pluss::series::zeros({batch, hidden}, zeros_config);
+      for (std::int64_t t = steps - 1; t >= 0; --t) {
+        const Series c_prev = t == 0 ? c0c : ::pluss::detail::nn::narrow_dim_(packed_values.select(0, t - 1), 1, hidden, hidden);
+        Series dg = dgates.select(0, t);
+        Series dcp = pluss::codem::factory::empty(std::vector<std::int64_t>{batch, hidden}, type, Platform::CUDA);
+        PLUSS_CHECK(pluss::codem::cuda_lstm_step_backward(saved.select(0, t), c_prev, up.select(0, t), dh, dc, dg, dcp),
+                    "lstm: the CUDA step backward kernel does not take these operands");
+        dh = dg.matmul(w_hh_c);  // [B, H]
+        dc = dcp;
+      }
+      const Series dgates_all = dgates.reshape({steps * batch, 4 * hidden});
+      const Series dgt = dgates_all.t().contiguous();  // [4H, T*B]
+      if (tape::tracks_slope(weight_ih)) tape::accumulate_sensitivity(weight_ih, dgt.matmul(x_flat));
+      if (tape::tracks_slope(weight_hh)) {
+        // previous hidden rows: h0 then the first T-1 hidden outputs
+        Series prev = h0.contiguous();
+        if (steps > 1) {
+          const Series hs = ::pluss::detail::nn::narrow_dim_(packed_values, 2, 0, hidden).contiguous();  // [T,B,H]
+          prev = prev.unite({::pluss::detail::nn::narrow_dim_(hs, 0, 0, steps - 1).contiguous().reshape({(steps - 1) * batch, hidden})}, 0, true);
+        }
+        tape::accumulate_sensitivity(weight_hh, dgt.matmul(prev));
+      }
+      const Series db = dgates_all.sum(0, false);
+      if (bias.defined() && tape::tracks_slope(bias)) tape::accumulate_sensitivity(bias, db);
+      if (bias_ih.defined() && tape::tracks_slope(bias_ih)) tape::accumulate_sensitivity(bias_ih, db);
+      if (bias_hh.defined() && tape::tracks_slope(bias_hh)) tape::accumulate_sensitivity(bias_hh, db);
+      if (tape::tracks_slope(input)) tape::accumulate_sensitivity(input, dgates_all.matmul(weight_ih.contiguous()).reshape({steps, batch, width}));
+      if (tape::tracks_slope(h0)) tape::accumulate_sensitivity(h0, dh);
+      if (tape::tracks_slope(c0)) tape::accumulate_sensitivity(c0, dc);
+    };
+    tape::bind_source_link(packed, std::move(link));
+  }
+  const Series outputs = ::pluss::detail::nn::narrow_dim_(packed, 2, 0, hidden);
+  const Series last = ::pluss::detail::nn::narrow_dim_(packed, 0, steps - 1, 1);
+  const Series last_hidden = ::pluss::detail::nn::narrow_dim_(last, 2, 0, hidden).reshape({batch, hidden});
+  const Series last_cell = ::pluss::detail::nn::narrow_dim_(last, 2, hidden, hidden).reshape({batch, hidden});
+  return std::make_tuple(outputs, last_hidden, last_cell);
+}
+
 // A whole unidirectional LSTM layer as one tape operation. The step loop and the backward pass through time run without the
 // tape; the weights' gradients are each one matrix product over all steps. Returns {outputs [T,B,H], last hidden, last cell},
 // or nothing when the fused path does not apply (not CPU float32/float64, projection weights, rank other than 3).
@@ -131,6 +245,9 @@ inline std::optional<std::tuple<Series, Series, Series>> lstm_layer_fused(
     const Series& input, const Series& h0, const Series& c0, const Series& weight_ih, const Series& weight_hh,
     const Series& bias, const Series& bias_ih, const Series& bias_hh, bool split_bias) {
   namespace tape = ::pluss::codem::series_tape;
+  if (input.defined() && input.platform() == Platform::CUDA) {
+    return lstm_layer_fused_cuda(input, h0, c0, weight_ih, weight_hh, bias, bias_ih, bias_hh, split_bias);
+  }
   if (!input.defined() || input.dim() != 3 || h0.dim() != 2 || c0.dim() != 2) return std::nullopt;
   if (input.platform() != Platform::CPU || h0.platform() != Platform::CPU || c0.platform() != Platform::CPU ||
       weight_ih.platform() != Platform::CPU || weight_hh.platform() != Platform::CPU) return std::nullopt;

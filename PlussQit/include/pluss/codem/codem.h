@@ -54,6 +54,18 @@ CODEM_API bool cuda_peer_access(std::int32_t to, std::int32_t from) noexcept;
 CODEM_API bool cuda_collective_available() noexcept;
 CODEM_API const char* cuda_collective_error() noexcept;
 CODEM_API void cuda_all_reduce(std::vector<Series>& parts);
+// One LSTM step, and its backward, each in a single CUDA kernel (see the recurrent layers); false when the operands are
+// not Float32 or Float64 matrices with contiguous rows on a CUDA device.
+CODEM_API bool cuda_lstm_step(const Series& gi, const Series& mm, const Series& c_prev, Series& packed, Series& h_out,
+                              Series& saved);
+CODEM_API bool cuda_lstm_step_backward(const Series& saved, const Series& c_prev, const Series& up, const Series& dh,
+                                       const Series& dc, Series& dg, Series& dcp);
+// One Adam update on the device of `param`, in a single kernel: answers the new parameter and the new first and second
+// moments, or nothing when an operand is not a contiguous Float32 or Float64 Series on one CUDA device.
+CODEM_API bool cuda_adam_update(const Series& param, const Series& grad, const Series& first, const Series& second,
+                                double lr, double beta1, double beta2, double epsilon, double weight_decay,
+                                double b1_correction, double b2_correction, Series& param_out, Series& first_out,
+                                Series& second_out);
 CODEM_API std::int32_t cuda_runtime_version() noexcept;
 CODEM_API std::int32_t cuda_driver_version() noexcept;
 CODEM_API const char* cuda_primary_device_name() noexcept;

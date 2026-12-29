@@ -229,6 +229,80 @@ void accuracy(const Spec& spec, std::int64_t replicas, par::Reduce reduce) {
 }
 
 // The parts of a two-device step, each timed alone (median of 10, after 3 that are not timed).
+// One device: where the time of a plain training step goes (forward, backward, optimizer step), whole batch.
+template <class Net>
+void profile_single(const Spec& spec) {
+  const Config cfg = Config{}.with_dtype(ScalarType::Float32).with_platform(pluss::pCUDA);
+  const std::int64_t rows = spec.x_shape[0];
+  Net m = make_net<Net>(spec, cfg);
+  const Series x = pluss::series::randn(spec.x_shape, cfg, 7ULL);
+  const Series y = pluss::series::randn({rows, 1}, cfg, 8ULL);
+  pluss::nn::optim::AdamOptions options{};
+  pluss::nn::optim::Adam optimizer(m->parameters(), options);
+  auto settle = [](const Series& s) { (void)s.sum().to(pluss::pCPU, ScalarType::Float64).item<double>(); };
+  auto time_it = [&](const char* what, auto&& fn) {
+    std::vector<double> times;
+    for (int i = 0; i < 13; ++i) {
+      const auto start = std::chrono::steady_clock::now();
+      fn();
+      const double ms = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() * 1e3;
+      if (i >= 3) times.push_back(ms);
+    }
+    std::cout << "  " << std::left << std::setw(58) << what << std::right << std::fixed << std::setprecision(2) << std::setw(10) << median(times) << " ms" << std::endl;
+  };
+  std::cout << spec.name << " (one device)\n";
+  time_it("forward only", [&] { settle(m->forward(x)); });
+  time_it("forward and loss", [&] { settle(pluss::nn::losses::MSE(m->forward(x), y)); });
+  time_it("forward, loss and backward", [&] {
+    for (auto* p : m->parameters()) p->clear();
+    auto l = pluss::nn::losses::MSE(m->forward(x), y);
+    l.reverse();
+    settle(l);
+  });
+  {
+    for (auto* p : m->parameters()) p->clear();
+    auto l = pluss::nn::losses::MSE(m->forward(x), y);
+    l.reverse();
+    settle(l);
+  }
+  std::vector<Series> grads;
+  for (auto* p : m->parameters()) grads.push_back(p->sensitivity().detach());
+  time_it("optimizer step alone", [&] {
+    optimizer.step(grads);
+    settle(*m->parameters().front());
+  });
+  time_it("whole step: forward, loss, backward, optimizer", [&] {
+    for (auto* p : m->parameters()) p->clear();
+    auto l = pluss::nn::losses::MSE(m->forward(x), y);
+    l.reverse();
+    std::vector<Series> g;
+    for (auto* p : m->parameters()) g.push_back(p->sensitivity().detach());
+    optimizer.step(g);
+    settle(l);
+  });
+  {
+    const Series xv = x.slice(0, 0, rows);
+    const Series yv = y.slice(0, 0, rows);
+    time_it("whole step, input given as a slice of the batch", [&] {
+      for (auto* p : m->parameters()) p->clear();
+      auto l = pluss::nn::losses::MSE(m->forward(xv), yv);
+      l.reverse();
+      std::vector<Series> g;
+      for (auto* p : m->parameters()) g.push_back(p->sensitivity().detach());
+      optimizer.step(g);
+      settle(l);
+    });
+  }
+  {
+    std::vector<pluss::nn::Module*> modules{m.get()};
+    par::DataParallel dp(modules, optimizer);
+    auto loss = [&](std::int64_t, const std::vector<Series>& shard) {
+      return pluss::nn::losses::MSE(m->forward(shard[0]), shard[1]);
+    };
+    time_it("DataParallel::step with one replica", [&] { settle(dp.step(x, y, loss)); });
+  }
+}
+
 template <class Net>
 void profile(const Spec& spec) {
   const Config cfg = Config{}.with_dtype(ScalarType::Float32).with_platform(pluss::pCUDA);
@@ -363,12 +437,14 @@ int main(int argc, char** argv) {
   int steps = 30;
   bool cpu = false;
   bool profiling = false;
+  bool single = false;
   for (int i = 1; i < argc; ++i) {
     if (!std::strcmp(argv[i], "--devices") && i + 1 < argc) devices = std::min<std::int64_t>(devices, std::atoll(argv[++i]));
     else if (!std::strcmp(argv[i], "--runs") && i + 1 < argc) runs = std::atoi(argv[++i]);
     else if (!std::strcmp(argv[i], "--steps") && i + 1 < argc) steps = std::atoi(argv[++i]);
     else if (!std::strcmp(argv[i], "--cpu")) cpu = true;
     else if (!std::strcmp(argv[i], "--profile")) profiling = true;
+    else if (!std::strcmp(argv[i], "--single")) single = true;
   }
   std::cout << "cuda devices used: " << devices << "\n";
   for (std::int64_t d = 0; d < devices; ++d) std::cout << "  device " << d << ": " << pluss::cuda::device_name(static_cast<std::int32_t>(d)) << "\n";
@@ -376,6 +452,12 @@ int main(int argc, char** argv) {
             << (pluss::cuda::collective_available() ? "available" : std::string("not available: ") + pluss::cuda::collective_error())
             << ", hardware threads " << std::thread::hardware_concurrency() << "\n\n";
 
+  if (single) {
+    profile_single<Mlp>(Spec{"mlp 1024-4096-4096-1, batch 16384", {16384, 1024}, 0});
+    profile_single<Conv>(Spec{"conv 1->16 channels 3x3 on 32x32, batch 2048", {2048, 1, 32, 32}, 1});
+    profile_single<Lstm>(Spec{"lstm 1->256, 64 steps, batch 2048", {2048, 64, 1}, 2});
+    return 0;
+  }
   if (profiling) {
     PLUSS_CHECK(devices >= 2, "--profile needs two devices");
     profile<Mlp>(Spec{"mlp 1024-4096-4096-1, batch 16384", {16384, 1024}, 0});

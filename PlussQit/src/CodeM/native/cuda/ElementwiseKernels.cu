@@ -1,3 +1,4 @@
+#include <initializer_list>
 #include "CodeM/native/cuda/ElementwiseOps.h"
 
 #include "CodeM/core/Storage.h"
@@ -414,6 +415,109 @@ void complex_cast_(const Series& in, Series& out) {
   });
 }
 
+// One Adam update in a single pass: the new parameter and both moments from the old ones and the gradient, instead of a
+// dozen elementwise operations that each read and write the whole tensor.
+template <typename T>
+void adam_(const Series& p, const Series& g, const Series& m, const Series& v, Series& p_out, Series& m_out, Series& v_out,
+           double lr, double beta1, double beta2, double epsilon, double weight_decay, double b1_correction,
+           double b2_correction) {
+  const T* pi = device::data<const T>(p);
+  const T* gi = device::data<const T>(g);
+  const T* mi = device::data<const T>(m);
+  const T* vi = device::data<const T>(v);
+  T* po = device::data<T>(p_out);
+  T* mo = device::data<T>(m_out);
+  T* vo = device::data<T>(v_out);
+  const T b1 = static_cast<T>(beta1), b2 = static_cast<T>(beta2), one_b1 = static_cast<T>(1.0 - beta1),
+          one_b2 = static_cast<T>(1.0 - beta2), eps = static_cast<T>(epsilon), rate = static_cast<T>(lr),
+          decay = static_cast<T>(weight_decay), c1 = static_cast<T>(b1_correction), c2 = static_cast<T>(b2_correction);
+  const bool decays = weight_decay != 0.0;
+  device::each(p.numel(), [=] __device__ (std::int64_t i) {
+    const T x = pi[i];
+    const T grad = decays ? gi[i] + x * decay : gi[i];
+    const T first = mi[i] * b1 + grad * one_b1;
+    const T second = vi[i] * b2 + grad * grad * one_b2;
+    mo[i] = first;
+    vo[i] = second;
+    po[i] = x - (first / c1) / (sqrt(second / c2) + eps) * rate;
+  });
+}
+
+// One LSTM step. Gates are the sum of the input-side and hidden-side pre-activations (input, forget, cell, output); the
+// kernel reads both, saves the sum for the backward pass, and writes the next hidden and cell state in one pass.
+template <typename T>
+void lstm_step_(const Series& gi, const Series& mm, const Series& c_prev, Series& packed, Series& h_out, Series& saved,
+                std::int64_t batch, std::int64_t hidden, std::int64_t gi_rs, std::int64_t mm_rs, std::int64_t cp_rs,
+                std::int64_t pk_rs, std::int64_t sv_rs) {
+  const T* gp = device::data<const T>(gi);
+  const T* mp = device::data<const T>(mm);
+  const T* cp = device::data<const T>(c_prev);
+  T* pk = device::data<T>(packed);
+  T* ho = device::data<T>(h_out);
+  T* sv = device::data<T>(saved);
+  device::each(batch * hidden, [=] __device__ (std::int64_t n) {
+    const std::int64_t b = n / hidden, j = n % hidden;
+    const T zi = gp[b * gi_rs + j] + mp[b * mm_rs + j];
+    const T zf = gp[b * gi_rs + hidden + j] + mp[b * mm_rs + hidden + j];
+    const T zg = gp[b * gi_rs + 2 * hidden + j] + mp[b * mm_rs + 2 * hidden + j];
+    const T zo = gp[b * gi_rs + 3 * hidden + j] + mp[b * mm_rs + 3 * hidden + j];
+    sv[b * sv_rs + j] = zi;
+    sv[b * sv_rs + hidden + j] = zf;
+    sv[b * sv_rs + 2 * hidden + j] = zg;
+    sv[b * sv_rs + 3 * hidden + j] = zo;
+    const T i = T(1) / (T(1) + exp(-zi));
+    const T f = T(1) / (T(1) + exp(-zf));
+    const T g = tanh(zg);
+    const T o = T(1) / (T(1) + exp(-zo));
+    const T c = f * cp[b * cp_rs + j] + i * g;
+    const T h = o * tanh(c);
+    pk[b * pk_rs + j] = h;
+    pk[b * pk_rs + hidden + j] = c;
+    ho[b * hidden + j] = h;
+  });
+}
+
+// The backward of one LSTM step: from the saved gates, the previous cell state, the gradient arriving on this step's
+// hidden and cell rows and the gradient carried back from the following step, the gradient of the gates and of the
+// previous cell state.
+template <typename T>
+void lstm_step_backward_(const Series& saved, const Series& c_prev, const Series& up, const Series& dh, const Series& dc,
+                         Series& dg, Series& dcp, std::int64_t batch, std::int64_t hidden, std::int64_t sv_rs,
+                         std::int64_t cp_rs, std::int64_t up_rs, std::int64_t dg_rs) {
+  const T* sv = device::data<const T>(saved);
+  const T* cp = device::data<const T>(c_prev);
+  const T* upp = device::data<const T>(up);
+  const T* dhp = device::data<const T>(dh);
+  const T* dcq = device::data<const T>(dc);
+  T* gg = device::data<T>(dg);
+  T* dcn = device::data<T>(dcp);
+  device::each(batch * hidden, [=] __device__ (std::int64_t n) {
+    const std::int64_t b = n / hidden, j = n % hidden;
+    const T i = T(1) / (T(1) + exp(-sv[b * sv_rs + j]));
+    const T f = T(1) / (T(1) + exp(-sv[b * sv_rs + hidden + j]));
+    const T g = tanh(sv[b * sv_rs + 2 * hidden + j]);
+    const T o = T(1) / (T(1) + exp(-sv[b * sv_rs + 3 * hidden + j]));
+    const T c_prev_v = cp[b * cp_rs + j];
+    const T c = f * c_prev_v + i * g;
+    const T tc = tanh(c);
+    const T gh = upp[b * up_rs + j] + dhp[b * hidden + j];
+    const T dcell = upp[b * up_rs + hidden + j] + dcq[b * hidden + j] + gh * o * (T(1) - tc * tc);
+    gg[b * dg_rs + j] = dcell * g * i * (T(1) - i);
+    gg[b * dg_rs + hidden + j] = dcell * c_prev_v * f * (T(1) - f);
+    gg[b * dg_rs + 2 * hidden + j] = dcell * i * (T(1) - g * g);
+    gg[b * dg_rs + 3 * hidden + j] = gh * tc * o * (T(1) - o);
+    dcn[b * hidden + j] = dcell * f;
+  });
+}
+
+// The distance in elements between rows of a matrix whose rows are contiguous, or -1 when they are not.
+static std::int64_t row_stride_(const Series& s) {
+  if (s.dim() != 2) return -1;
+  const auto strides = s.strides();
+  if (s.sizes()[1] > 1 && strides[1] != 1) return -1;
+  return strides[0];
+}
+
 template <typename T>
 void clamp_(const Series& a, double low, double high, Series& out) {
   const auto step = device::walk<1>(out.sizes(), {&a});
@@ -655,6 +759,66 @@ bool run_bitwise(BitwiseOp op, const Series& a, const Series& b, Series& out) {
     }
   });
   return done;
+}
+
+bool run_adam(const Series& p, const Series& g, const Series& m, const Series& v, Series& p_out, Series& m_out,
+              Series& v_out, double lr, double beta1, double beta2, double epsilon, double weight_decay,
+              double b1_correction, double b2_correction) {
+  const ScalarType type = p.scalar_type();
+  if (type != ScalarType::Float32 && type != ScalarType::Float64) return false;
+  for (const Series* s : std::initializer_list<const Series*>{&p, &g, &m, &v, &p_out, &m_out, &v_out}) {
+    if (!on_device_(*s) || !s->is_contiguous() || s->scalar_type() != type || s->numel() != p.numel()) return false;
+  }
+  return device::with_type(type, [&](auto tag) {
+    if constexpr (std::is_floating_point_v<decltype(tag)>) {
+      adam_<decltype(tag)>(p, g, m, v, p_out, m_out, v_out, lr, beta1, beta2, epsilon, weight_decay, b1_correction,
+                           b2_correction);
+    }
+  });
+}
+
+bool run_lstm_step(const Series& gi, const Series& mm, const Series& c_prev, Series& packed, Series& h_out,
+                   Series& saved) {
+  const ScalarType type = gi.scalar_type();
+  if (type != ScalarType::Float32 && type != ScalarType::Float64) return false;
+  for (const Series* s : std::initializer_list<const Series*>{&gi, &mm, &c_prev, &packed, &h_out, &saved}) {
+    if (!on_device_(*s) || s->scalar_type() != type || s->dim() != 2 || row_stride_(*s) < 0) return false;
+  }
+  const std::int64_t batch = c_prev.sizes()[0], hidden = c_prev.sizes()[1];
+  if (gi.sizes()[1] != 4 * hidden || mm.sizes()[1] != 4 * hidden || saved.sizes()[1] != 4 * hidden ||
+      packed.sizes()[1] != 2 * hidden || h_out.sizes()[1] != hidden || h_out.sizes()[0] != batch) {
+    return false;
+  }
+  if (type == ScalarType::Float32) {
+    lstm_step_<float>(gi, mm, c_prev, packed, h_out, saved, batch, hidden, row_stride_(gi), row_stride_(mm),
+                      row_stride_(c_prev), row_stride_(packed), row_stride_(saved));
+  } else {
+    lstm_step_<double>(gi, mm, c_prev, packed, h_out, saved, batch, hidden, row_stride_(gi), row_stride_(mm),
+                       row_stride_(c_prev), row_stride_(packed), row_stride_(saved));
+  }
+  return true;
+}
+
+bool run_lstm_step_backward(const Series& saved, const Series& c_prev, const Series& up, const Series& dh,
+                            const Series& dc, Series& dg, Series& dcp) {
+  const ScalarType type = saved.scalar_type();
+  if (type != ScalarType::Float32 && type != ScalarType::Float64) return false;
+  for (const Series* s : std::initializer_list<const Series*>{&saved, &c_prev, &up, &dh, &dc, &dg, &dcp}) {
+    if (!on_device_(*s) || s->scalar_type() != type || s->dim() != 2 || row_stride_(*s) < 0) return false;
+  }
+  const std::int64_t batch = c_prev.sizes()[0], hidden = c_prev.sizes()[1];
+  if (dh.sizes()[1] != hidden || dc.sizes()[1] != hidden || row_stride_(dh) != hidden || row_stride_(dc) != hidden ||
+      row_stride_(dcp) != hidden || up.sizes()[1] != 2 * hidden || dg.sizes()[1] != 4 * hidden) {
+    return false;
+  }
+  if (type == ScalarType::Float32) {
+    lstm_step_backward_<float>(saved, c_prev, up, dh, dc, dg, dcp, batch, hidden, row_stride_(saved), row_stride_(c_prev),
+                               row_stride_(up), row_stride_(dg));
+  } else {
+    lstm_step_backward_<double>(saved, c_prev, up, dh, dc, dg, dcp, batch, hidden, row_stride_(saved), row_stride_(c_prev),
+                                row_stride_(up), row_stride_(dg));
+  }
+  return true;
 }
 
 bool run_clamp(const Series& a, double low, double high, Series& out) {

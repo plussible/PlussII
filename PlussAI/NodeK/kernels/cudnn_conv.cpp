@@ -9,6 +9,7 @@
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <vector>
 #include <string>
 #include <type_traits>
 #include <unordered_map>
@@ -93,6 +94,10 @@ struct CudnnApi {
   decltype(&cudnnGetConvolutionBackwardFilterWorkspaceSize) get_bwd_filter_workspace{nullptr};
   decltype(&cudnnConvolutionBackwardFilter) conv_bwd_filter{nullptr};
   decltype(&cudnnConvolutionBackwardBias) conv_bwd_bias{nullptr};
+  // Benchmarks the algorithms of one convolution shape once; absent from a library that lacks them.
+  decltype(&cudnnFindConvolutionForwardAlgorithm) find_fwd{nullptr};
+  decltype(&cudnnFindConvolutionBackwardDataAlgorithm) find_bwd_data{nullptr};
+  decltype(&cudnnFindConvolutionBackwardFilterAlgorithm) find_bwd_filter{nullptr};
 
   bool load(void* handle, std::string* why) {
     auto load_sym = [&](auto& fn, const char* name) -> bool {
@@ -105,6 +110,13 @@ struct CudnnApi {
       }
       return true;
     };
+
+    const auto load_optional = [&](auto& fn, const char* name) {
+      fn = reinterpret_cast<std::remove_reference_t<decltype(fn)>>(dlsym(handle, name));
+    };
+    load_optional(find_fwd, "cudnnFindConvolutionForwardAlgorithm");
+    load_optional(find_bwd_data, "cudnnFindConvolutionBackwardDataAlgorithm");
+    load_optional(find_bwd_filter, "cudnnFindConvolutionBackwardFilterAlgorithm");
 
     return load_sym(create_handle, "cudnnCreate") &&
         load_sym(destroy_handle, "cudnnDestroy") &&
@@ -278,12 +290,15 @@ struct ConvDescGuard {
   }
 };
 
+// Scratch memory for one cuDNN call, from the device's pool: a cudaMalloc and cudaFree around every call would
+// synchronize the device each time.
 struct WorkspaceGuard {
+  Series buffer = pluss::series::undefined();
   void* ptr{nullptr};
-  ~WorkspaceGuard() {
-    if (ptr != nullptr) {
-      (void)cudaFree(ptr);
-    }
+  bool allocate(size_t bytes) {
+    buffer = pluss::series::empty({static_cast<std::int64_t>(bytes)}, ScalarType::UInt8, pluss::pCUDA);
+    ptr = buffer.device_data();
+    return ptr != nullptr;
   }
 };
 
@@ -552,7 +567,7 @@ bool try_forward_algo_(
   }
   WorkspaceGuard workspace{};
   if (workspace_bytes > 0) {
-    if (cudaMalloc(&workspace.ptr, workspace_bytes) != cudaSuccess) {
+    if (!workspace.allocate(workspace_bytes)) {
       return false;
     }
   }
@@ -599,7 +614,7 @@ bool try_backward_data_algo_(
   }
   WorkspaceGuard workspace{};
   if (workspace_bytes > 0) {
-    if (cudaMalloc(&workspace.ptr, workspace_bytes) != cudaSuccess) {
+    if (!workspace.allocate(workspace_bytes)) {
       return false;
     }
   }
@@ -646,7 +661,7 @@ bool try_backward_filter_algo_(
   }
   WorkspaceGuard workspace{};
   if (workspace_bytes > 0) {
-    if (cudaMalloc(&workspace.ptr, workspace_bytes) != cudaSuccess) {
+    if (!workspace.allocate(workspace_bytes)) {
       return false;
     }
   }
@@ -736,11 +751,21 @@ bool cudnn_forward_(
   }
 
   if (!executed) {
-    constexpr std::array<cudnnConvolutionFwdAlgo_t, 3> candidates{
-        CUDNN_CONVOLUTION_FWD_ALGO_IMPLICIT_PRECOMP_GEMM,
-        CUDNN_CONVOLUTION_FWD_ALGO_IMPLICIT_GEMM,
-        CUDNN_CONVOLUTION_FWD_ALGO_DIRECT,
-    };
+    std::vector<cudnnConvolutionFwdAlgo_t> candidates;
+    if (api.find_fwd != nullptr) {
+      std::array<cudnnConvolutionFwdAlgoPerf_t, 8> perf{};
+      int found = 0;
+      if (api.find_fwd(handle.value, x_desc.value, w_desc.value, conv_desc.value, y_desc.value, 8, &found, perf.data()) ==
+          CUDNN_STATUS_SUCCESS) {
+        for (int k = 0; k < found; ++k) {
+          if (perf[static_cast<std::size_t>(k)].status == CUDNN_STATUS_SUCCESS) candidates.push_back(perf[static_cast<std::size_t>(k)].algo);
+        }
+      }
+    }
+    for (const auto algo : {CUDNN_CONVOLUTION_FWD_ALGO_IMPLICIT_PRECOMP_GEMM, CUDNN_CONVOLUTION_FWD_ALGO_IMPLICIT_GEMM,
+                            CUDNN_CONVOLUTION_FWD_ALGO_DIRECT}) {
+      candidates.push_back(algo);
+    }
     for (const auto algo : candidates) {
       if (try_forward_algo_(
               api,
@@ -868,10 +893,18 @@ bool cudnn_backward_input_(
   }
 
   if (!executed) {
-    constexpr std::array<cudnnConvolutionBwdDataAlgo_t, 2> candidates{
-        CUDNN_CONVOLUTION_BWD_DATA_ALGO_1,
-        CUDNN_CONVOLUTION_BWD_DATA_ALGO_0,
-    };
+    std::vector<cudnnConvolutionBwdDataAlgo_t> candidates;
+    if (api.find_bwd_data != nullptr) {
+      std::array<cudnnConvolutionBwdDataAlgoPerf_t, 8> perf{};
+      int found = 0;
+      if (api.find_bwd_data(handle.value, w_desc.value, y_desc.value, conv_desc.value, x_desc.value, 8, &found, perf.data()) ==
+          CUDNN_STATUS_SUCCESS) {
+        for (int k = 0; k < found; ++k) {
+          if (perf[static_cast<std::size_t>(k)].status == CUDNN_STATUS_SUCCESS) candidates.push_back(perf[static_cast<std::size_t>(k)].algo);
+        }
+      }
+    }
+    for (const auto algo : {CUDNN_CONVOLUTION_BWD_DATA_ALGO_1, CUDNN_CONVOLUTION_BWD_DATA_ALGO_0}) candidates.push_back(algo);
     for (const auto algo : candidates) {
       if (try_backward_data_algo_(
               api,
@@ -995,10 +1028,18 @@ bool cudnn_backward_weight_(
   }
 
   if (!executed) {
-    constexpr std::array<cudnnConvolutionBwdFilterAlgo_t, 2> candidates{
-        CUDNN_CONVOLUTION_BWD_FILTER_ALGO_1,
-        CUDNN_CONVOLUTION_BWD_FILTER_ALGO_0,
-    };
+    std::vector<cudnnConvolutionBwdFilterAlgo_t> candidates;
+    if (api.find_bwd_filter != nullptr) {
+      std::array<cudnnConvolutionBwdFilterAlgoPerf_t, 8> perf{};
+      int found = 0;
+      if (api.find_bwd_filter(handle.value, x_desc.value, y_desc.value, conv_desc.value, w_desc.value, 8, &found,
+                              perf.data()) == CUDNN_STATUS_SUCCESS) {
+        for (int k = 0; k < found; ++k) {
+          if (perf[static_cast<std::size_t>(k)].status == CUDNN_STATUS_SUCCESS) candidates.push_back(perf[static_cast<std::size_t>(k)].algo);
+        }
+      }
+    }
+    for (const auto algo : {CUDNN_CONVOLUTION_BWD_FILTER_ALGO_1, CUDNN_CONVOLUTION_BWD_FILTER_ALGO_0}) candidates.push_back(algo);
     for (const auto algo : candidates) {
       if (try_backward_filter_algo_(
               api,

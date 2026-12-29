@@ -11,6 +11,7 @@
 #include "CodeM/native/cuda/ComposeOps.h"
 #include "CodeM/native/cuda/CountingOps.h"
 #include "CodeM/native/cuda/FactoryOps.h"
+#include "pluss/codem/series_factory.h"
 #include "CodeM/native/cuda/StochasticOps.h"
 #include "CodeM/native/cuda/SelectionOps.h"
 #include "CodeM/native/cuda/LinalgOps.h"
@@ -76,6 +77,27 @@ bool cuda_peer_access(std::int32_t to, std::int32_t from) noexcept { return nati
 bool cuda_collective_available() noexcept { return native::cuda::collective_available(); }
 const char* cuda_collective_error() noexcept { return native::cuda::collective_error_cstr(); }
 void cuda_all_reduce(std::vector<Series>& parts) { native::cuda::all_reduce(parts); }
+bool cuda_lstm_step(const Series& gi, const Series& mm, const Series& c_prev, Series& packed, Series& h_out,
+                    Series& saved) {
+  return native::cuda::run_lstm_step(gi, mm, c_prev, packed, h_out, saved);
+}
+bool cuda_lstm_step_backward(const Series& saved, const Series& c_prev, const Series& up, const Series& dh,
+                             const Series& dc, Series& dg, Series& dcp) {
+  return native::cuda::run_lstm_step_backward(saved, c_prev, up, dh, dc, dg, dcp);
+}
+bool cuda_adam_update(const Series& param, const Series& grad, const Series& first, const Series& second, double lr,
+                      double beta1, double beta2, double epsilon, double weight_decay, double b1_correction,
+                      double b2_correction, Series& param_out, Series& first_out, Series& second_out) {
+  for (const Series* s : {&param, &grad, &first, &second}) {
+    if (!s->defined() || s->platform() != Platform::CUDA || s->device_index() != param.device_index()) return false;
+  }
+  const native::cuda::DeviceGuard here(param.device_index());
+  param_out = pluss::codem::factory::empty(param.sizes(), param.scalar_type(), Platform::CUDA);
+  first_out = pluss::codem::factory::empty(param.sizes(), param.scalar_type(), Platform::CUDA);
+  second_out = pluss::codem::factory::empty(param.sizes(), param.scalar_type(), Platform::CUDA);
+  return native::cuda::run_adam(param, grad, first, second, param_out, first_out, second_out, lr, beta1, beta2, epsilon,
+                                weight_decay, b1_correction, b2_correction);
+}
 
 std::int32_t cuda_runtime_version() noexcept {
   return native::cuda::runtime_version();

@@ -164,6 +164,7 @@ private:
           batched_supported,
           fused_supported,
           capturable_supported);
+      if (apply_group_native_(group, params, gradients)) continue;
       if (lane == UpdateLane::Fused) {
         apply_group_fused_(group, params, gradients);
       } else if (lane == UpdateLane::Batched || lane == UpdateLane::Foreach) {
@@ -307,6 +308,57 @@ private:
     if (!group.options.execution.capturable) return;
     group.beta1_power = group.beta1_power.mul(group.options.beta1);
     group.beta2_power = group.beta2_power.mul(group.options.beta2);
+  }
+
+  // On CUDA each parameter is updated by one kernel, rather than a dozen elementwise operations that each read and write
+  // the whole tensor. Only for the plain update (no amsgrad, maximize, clipping or capturable scalars) of real Float32 or
+  // Float64 parameters that sit on one device with their gradients and moments; otherwise the group takes the general
+  // path, which gives the same numbers. The new values go into fresh buffers, as the general path's do, because saved
+  // optimizer state shares the storage of the moments.
+  bool apply_group_native_(GroupState& group,
+                           pluss::msharp::RangeView::Of<Series*> params,
+                           pluss::msharp::RangeView::Series gradients) {
+    const AdamOptions& options = group.options;
+    if (options.amsgrad || options.maximize || options.execution.capturable) return false;
+    if (options.clip.mode != GradientClipMode::None) return false;
+    for (const std::size_t i : group.indices) {
+      Series* p = params[i];
+      if (p == nullptr || !gradients[i].defined()) continue;
+      if (!p->defined() || p->platform() != pluss::pCUDA || !p->is_contiguous() || is_complex_(*p) ||
+          (p->scalar_type() != ScalarType::Float32 && p->scalar_type() != ScalarType::Float64)) {
+        return false;
+      }
+      if (!first_moment_[i].defined() || !second_moment_[i].defined()) return false;
+    }
+    const double b1_correction = 1.0 - std::pow(options.beta1, static_cast<double>(step_));
+    const double b2_correction = 1.0 - std::pow(options.beta2, static_cast<double>(step_));
+    std::vector<std::array<Series, 3>> next(group.indices.size());
+    std::size_t at = 0;
+    for (const std::size_t i : group.indices) {
+      Series* p = params[i];
+      if (p == nullptr || !gradients[i].defined()) {
+        ++at;
+        continue;
+      }
+      const Series g = gradients[i].is_contiguous() ? gradients[i] : gradients[i].contiguous();
+      if (!pluss::codem::cuda_adam_update(*p, g, first_moment_[i], second_moment_[i], options.learning_rate, options.beta1,
+                                          options.beta2, options.epsilon, options.weight_decay, b1_correction,
+                                          b2_correction, next[at][0], next[at][1], next[at][2])) {
+        return false;  // nothing is stored until every parameter of the group has its update
+      }
+      ++at;
+    }
+    at = 0;
+    for (const std::size_t i : group.indices) {
+      Series* p = params[i];
+      if (p != nullptr && gradients[i].defined()) {
+        first_moment_[i] = next[at][1];
+        second_moment_[i] = next[at][2];
+        assign_parameter_(*p, next[at][0]);
+      }
+      ++at;
+    }
+    return true;
   }
 
   void apply_group_loop_(GroupState& group,

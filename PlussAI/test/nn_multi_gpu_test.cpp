@@ -373,3 +373,78 @@ TEST_CASE("multi_gpu_optimizer_state_follows_its_parameters") {
   mse(net->forward(x), y).reverse();
   REQUIRE_NOTHROW(optimizer->step());
 }
+
+// The recurrent layer and the optimizer each have a CUDA path of their own; each must give what the CPU gives.
+namespace {
+
+struct LstmRun {
+  Series out, cell, grad_weight_ih, grad_weight_hh, grad_bias_ih, grad_input;
+};
+
+LstmRun run_lstm(pluss::Platform where, const std::vector<Series>& host) {
+  auto place = [&](const Series& s) {
+    Series t = where == pluss::pCUDA ? s.detach().to(pluss::pCUDA) : s.detach().clone();
+    t.tracks_slope_(true);
+    t.clear();
+    return t;
+  };
+  Series x = place(host[0]);
+  pluss::ai::rnn::NetWeight w{.weight_ih = place(host[1]), .weight_hh = place(host[2]), .bias_ih = place(host[3]), .bias_hh = place(host[4])};
+  pluss::ai::rnn::NetConfig run_cfg{};
+  run_cfg.split_bias = true;
+  run_cfg.training = true;
+  run_cfg.cfg = Config{}.with_dtype(ScalarType::Float64).with_platform(where);
+  auto [y, state] = pluss::ai::rnn::lstm(x, w, run_cfg);
+  const auto& [h, c] = state;
+  (y.mul(y).sum().add(h.sum()).add(c.mul(c).sum().mul(0.5))).reverse();
+  return LstmRun{y.detach(), c.detach(), w.weight_ih.sensitivity(), w.weight_hh.sensitivity(), w.bias_ih.sensitivity(), x.sensitivity()};
+}
+
+double distance(const Series& a, const Series& b) {
+  return a.to(pluss::pCPU, ScalarType::Float64).sub(b.to(pluss::pCPU, ScalarType::Float64)).abs().max().item<double>();
+}
+
+}  // namespace
+
+TEST_CASE("cuda_lstm_layer_equals_the_cpu_layer") {
+  if (devices() < 1) return;
+  const Config cpu = Config{}.with_dtype(ScalarType::Float64).with_platform(pluss::pCPU);
+  const std::int64_t steps = 7, batch = 5, width = 3, hidden = 6;
+  const std::vector<Series> host{
+      pluss::series::randn({steps, batch, width}, cpu, 1ULL), pluss::series::randn({4 * hidden, width}, cpu, 2ULL),
+      pluss::series::randn({4 * hidden, hidden}, cpu, 3ULL),  pluss::series::randn({4 * hidden}, cpu, 4ULL),
+      pluss::series::randn({4 * hidden}, cpu, 5ULL)};
+  const LstmRun a = run_lstm(pluss::pCPU, host);
+  const LstmRun b = run_lstm(pluss::pCUDA, host);
+  CHECK(distance(a.out, b.out) < 1e-10);
+  CHECK(distance(a.cell, b.cell) < 1e-10);
+  CHECK(distance(a.grad_weight_ih, b.grad_weight_ih) < 1e-9);
+  CHECK(distance(a.grad_weight_hh, b.grad_weight_hh) < 1e-9);
+  CHECK(distance(a.grad_bias_ih, b.grad_bias_ih) < 1e-9);
+  CHECK(distance(a.grad_input, b.grad_input) < 1e-9);
+}
+
+TEST_CASE("cuda_adam_update_is_the_adam_formula") {
+  if (devices() < 1) return;
+  const Config cfg = gpu(ScalarType::Float64);
+  Mlp net(cfg);
+  const auto params = net->parameters();
+  pluss::nn::optim::AdamOptions o{};
+  o.learning_rate = 0.01;
+  pluss::nn::optim::Adam optimizer(net->parameters(), o);
+  const Series x = data({6, 4}, 5ULL, cfg);
+  const Series y = data({6, 1}, 6ULL, cfg);
+  optimizer.clear();
+  mse(net->forward(x), y).reverse();
+  std::vector<Series> before, grads;
+  for (auto* p : params) {
+    before.push_back(p->detach().clone());
+    grads.push_back(p->sensitivity().detach().clone());
+  }
+  optimizer.step();
+  // The first step of Adam moves a parameter by lr * g / (|g| + epsilon), whatever the size of the gradient.
+  for (std::size_t k = 0; k < params.size(); ++k) {
+    const Series expected = before[k].sub(grads[k].div(grads[k].abs().add(o.epsilon)).mul(o.learning_rate));
+    CHECK(distance(params[k]->detach(), expected) < 1e-12);
+  }
+}

@@ -25,6 +25,16 @@ enum class BitwiseOp { And, Or, Xor, Not };
 // Bool and the integers. Not reads only `a`.
 bool run_bitwise(BitwiseOp op, const Series& a, const Series& b, Series& out);
 bool run_clamp(const Series& a, double low, double high, Series& out);
+// One LSTM step in a single kernel; see the definition. False when an operand is not a matrix of Float32 or Float64 with
+// contiguous rows on the device.
+bool run_lstm_step(const Series& gi, const Series& mm, const Series& c_prev, Series& packed, Series& h_out, Series& saved);
+bool run_lstm_step_backward(const Series& saved, const Series& c_prev, const Series& up, const Series& dh, const Series& dc,
+                            Series& dg, Series& dcp);
+// One Adam update into fresh buffers (new parameter, first and second moment). False when an operand is not a contiguous
+// Float32 or Float64 Series on the device, in which case nothing was written.
+bool run_adam(const Series& p, const Series& g, const Series& m, const Series& v, Series& p_out, Series& m_out,
+              Series& v_out, double lr, double beta1, double beta2, double epsilon, double weight_decay,
+              double b1_correction, double b2_correction);
 // the remainder, or the truncated remainder (fmod) when `truncated`.
 bool run_remainder(const Series& a, const Series& b, Series& out, bool truncated);
 bool run_cast(const Series& in, Series& out);
