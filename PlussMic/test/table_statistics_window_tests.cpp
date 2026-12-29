@@ -1732,6 +1732,16 @@ void test_shelf_elementwise_maths() {
   check("log2", shelf.log2(), [](double x) { return std::log2(x); });
   check("log1p", shelf.log1p(), [](double x) { return std::log1p(x); });
   check("expm1", shelf.expm1(), [](double x) { return std::expm1(x); });
+  check("asinh", shelf.asinh(), [](double x) { return std::asinh(x); });
+  check("erf", shelf.erf(), [](double x) { return std::erf(x); });
+  check("erfc", shelf.erfc(), [](double x) { return std::erfc(x); });
+  check("lgamma", shelf.lgamma(), [](double x) { return std::lgamma(x); });
+  check("reciprocal", shelf.reciprocal(), [](double x) { return 1.0 / x; });
+  check("sigmoid", shelf.sigmoid(), [](double x) { return 1.0 / (1.0 + std::exp(-x)); });
+  const auto unit = Shelf(pluss::make_series(std::vector<double>{0.25, 0.5}));
+  near(unit.atanh().as_series().host<double>()[0], std::atanh(0.25), 1e-12, "Shelf::atanh should match the standard library");
+  const auto wide = Shelf(pluss::make_series(std::vector<double>{1.0, 3.0}));
+  near(wide.acosh().as_series().host<double>()[1], std::acosh(3.0), 1e-12, "Shelf::acosh should match the standard library");
   const auto with_nan = Shelf(pluss::make_series({std::numeric_limits<double>::quiet_NaN(), -2.0, 0.0, 5.0}));
   const auto signs = with_nan.sign().as_series().host<double>();
   expect(std::isnan(signs[0]) && signs[1] == -1.0 && signs[2] == 0.0 && signs[3] == 1.0,

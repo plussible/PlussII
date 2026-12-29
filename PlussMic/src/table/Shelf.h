@@ -547,6 +547,14 @@ public:
   Shelf log2() const;
   Shelf log1p() const;
   Shelf expm1() const;
+  Shelf asinh() const;
+  Shelf acosh() const;
+  Shelf atanh() const;
+  Shelf reciprocal() const;
+  Shelf erf() const;
+  Shelf erfc() const;
+  Shelf lgamma() const;
+  Shelf sigmoid() const;
 
   // Explicit mutating transforms (copy-on-write when shared).
   Shelf& fillnull_(double value);
