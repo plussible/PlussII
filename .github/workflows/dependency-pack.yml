@@ -5,6 +5,11 @@ name: dependency pack
 # A pack is never changed in place: change PACK to publish a new one.
 on:
   workflow_dispatch:
+    inputs:
+      linux:
+        description: Build the Linux archives anew (otherwise they come from UNCHANGED_FROM)
+        type: boolean
+        default: false
   push:
     branches: [preview]
     paths:
@@ -13,17 +18,19 @@ on:
       - .github/actions/rocky8/**
 
 env:
-  PACK: deps-5
-  # deps-5 adds OpenBLAS on Linux; the macOS and Windows archives are deps-4's, unchanged.
+  PACK: deps-6
+  # deps-5 added OpenBLAS on Linux. deps-6 adds it on Windows (kernels for every CPU generation in one library); the Linux
+  # and macOS archives are deps-5's, unchanged. Run with linux = true to build the Linux archives anew.
   # deps-3 differs from deps-2 on Linux only (it adds FreeType, curl and SQLite); the macOS and Windows archives are
   # deps-2's, which are deps-1's, unchanged. Empty UNCHANGED_FROM to build every system anew.
-  UNCHANGED_FROM: deps-4
+  UNCHANGED_FROM: deps-5
 
 permissions:
   contents: write
 
 jobs:
   build:
+    if: ${{ inputs.linux }}
     strategy:
       fail-fast: false
       matrix:
@@ -119,8 +126,95 @@ jobs:
           path: plussii-*.tar.gz
           if-no-files-found: error
 
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Take the Windows archive of the earlier pack
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$UNCHANGED_FROM" --repo "$GITHUB_REPOSITORY" --pattern "plussii-*-Windows-*"
+          mkdir "plussii-$PACK-Windows-AMD64"
+          tar -xzf plussii-"$UNCHANGED_FROM"-Windows-AMD64.tar.gz --strip-components=1 -C "plussii-$PACK-Windows-AMD64"
+          ls plussii-"$PACK"-Windows-AMD64
+
+      - name: Fetch OpenBLAS
+        run: |
+          curl -sL https://github.com/OpenMathLib/OpenBLAS/archive/v0.3.34.tar.gz -o openblas.tar.gz
+          echo "cd7e129868320cc2d033afa920e31202dfe0b8066a5b66661900ccc0f197dfed  openblas.tar.gz" | sha256sum -c -
+          tar -xzf openblas.tar.gz
+
+      - name: Build OpenBLAS with the kernels of every CPU generation
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
+          cmake -S OpenBLAS-0.3.34 -B ob -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_ASM_COMPILER=clang-cl -DDYNAMIC_ARCH=ON -DNOFORTRAN=ON -DC_LAPACK=ON -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DCMAKE_INSTALL_PREFIX=%CD%\ob_install
+          if errorlevel 1 exit /b 1
+          cmake --build ob --parallel
+          if errorlevel 1 exit /b 1
+          cmake --install ob
+          if errorlevel 1 exit /b 1
+
+      - name: Add it to the pack
+        run: |
+          pack="plussii-${PACK}-Windows-AMD64"
+          find ob_install -maxdepth 3 | head -40
+          mkdir -p "$pack/include/openblas"
+          cp ob_install/include/openblas/*.h "$pack/include/openblas/" 2>/dev/null || cp ob_install/include/*.h "$pack/include/openblas/"
+          cp ob_install/lib/*.lib "$pack/lib/"
+          cp OpenBLAS-0.3.34/LICENSE "$pack/licenses/openblas.txt"
+          ls "$pack/lib" | grep -i blas
+
+      - name: Check that a program links it, takes the right kernels and gets the right product
+        shell: cmd
+        run: |
+          set PACKDIR=%CD%\plussii-%PACK%-Windows-AMD64
+          (
+          echo #include ^<cblas.h^>
+          echo #include ^<chrono^>
+          echo #include ^<cstdio^>
+          echo #include ^<cstring^>
+          echo #include ^<vector^>
+          echo extern "C" const char* openblas_get_config(void);
+          echo extern "C" char* openblas_get_corename(void);
+          echo int main() {
+          echo   const float a[4] = {1, 2, 3, 4}, b[4] = {5, 6, 7, 8};
+          echo   float c[4] = {0, 0, 0, 0};
+          echo   cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, 2, 2, 2, 1.f, a, 2, b, 2, 0.f, c, 2);
+          echo   if (c[0] != 19 ^|^| c[1] != 22 ^|^| c[2] != 43 ^|^| c[3] != 50) { std::puts("wrong product"); return 1; }
+          echo   std::printf("%%s / core %%s\n", openblas_get_config(), openblas_get_corename());
+          echo   if (!std::strstr(openblas_get_config(), "DYNAMIC_ARCH")) { std::puts("not a DYNAMIC_ARCH build"); return 1; }
+          echo   const int n = 1024;
+          echo   std::vector^<float^> x(n * n, 1.f), y(n * n, 1.f), z(n * n, 0.f);
+          echo   cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, n, n, n, 1.f, x.data(), n, y.data(), n, 0.f, z.data(), n);
+          echo   if (z[0] != 1024.f ^|^| z[n * n - 1] != 1024.f) { std::puts("wrong large product"); return 1; }
+          echo   std::puts("ok");
+          echo   return 0;
+          echo }
+          ) > blas_check.cpp
+          clang++ -O2 -std=c++17 blas_check.cpp -I"%PACKDIR%\include\openblas" "%PACKDIR%\lib\openblas.lib" -o blas_check.exe
+          if errorlevel 1 exit /b 1
+          blas_check.exe
+
+      - name: Archive the pack
+        run: |
+          pack="plussii-${PACK}-Windows-AMD64"
+          tar -czf "$pack.tar.gz" "$pack"
+          ls -l "$pack.tar.gz"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pack-Windows-AMD64
+          path: plussii-*.tar.gz
+          if-no-files-found: error
+
   publish:
-    needs: build
+    needs: [build, windows]
+    if: ${{ !cancelled() && needs.windows.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
@@ -131,8 +225,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download "$UNCHANGED_FROM" --repo "$GITHUB_REPOSITORY" --pattern "plussii-*-Darwin-*" --pattern "plussii-*-Windows-*"
-          for file in plussii-"$UNCHANGED_FROM"-Darwin-* plussii-"$UNCHANGED_FROM"-Windows-*; do
+          gh release download "$UNCHANGED_FROM" --repo "$GITHUB_REPOSITORY" --pattern "plussii-*-Darwin-*" --pattern "plussii-*-Linux-*" --skip-existing
+          for file in plussii-"$UNCHANGED_FROM"-Darwin-* plussii-"$UNCHANGED_FROM"-Linux-*; do
+            [ -e "${file/$UNCHANGED_FROM/$PACK}" ] && { rm -f "$file"; continue; }  # rebuilt this time
             mv "$file" "${file/$UNCHANGED_FROM/$PACK}"
           done
 
