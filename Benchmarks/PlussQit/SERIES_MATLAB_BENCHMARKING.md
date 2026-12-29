@@ -8,12 +8,12 @@ machine. Speed parity is not claimed.
 
 | Item | Value |
 |---|---|
-| Date | 2026-12-28 |
-| Source revision | `598e2363f` |
+| Date | 2026-12-29 |
+| Source revision | `39cae3f58` |
 | Machine | Node `cn3` of the cluster: 2 x Intel Xeon 6760P (128 cores, 256 hardware threads), Linux 4.18; the whole node was reserved (`--exclusive`) |
-| Pluss build | `pluss` release build, GCC 13.2.0, x86-64, CPU only, no vendor BLAS library linked; the pluss, numpy and torch figures are those of [SERIES_BENCHMARKING.md](SERIES_BENCHMARKING.md), run on the same node just before MATLAB |
+| Pluss build | `pluss` release build with the flags `pluss` sets itself (the conda compiler flags were cleared), GCC 13.2.0, x86-64 baseline instruction set, CPU only, no vendor BLAS library linked; the pluss, numpy and torch figures are the medians of three runs from [SERIES_BENCHMARKING.md](SERIES_BENCHMARKING.md), run on the same node just before MATLAB |
 | MATLAB | R2023a Update 8 (9.14.0.2891782), run headless with `matlab -batch`; no toolbox needed; `maxNumCompThreads` 128, no parallel pool |
-| Load | Nothing else ran on the node: the load average was 1.1 before MATLAB started and 8.6 while it ran. |
+| Load | Nothing else ran on the node (reserved with `--exclusive`); the load average was 4.2 when MATLAB started. |
 
 ## Reproduce
 
@@ -28,80 +28,109 @@ so only `fft` is compared. `timeit` warns that calls under a microsecond are mea
 are dominated by call overhead in every library and should be read as ties in kind, not as precise ratios. MATLAB uses its own
 multithreaded kernels at their default setting.
 
-Raw output: [`series_vs_matlab_linux_x86_64_2026-12-28.txt`](../../PlussQit/benchmarks/series_vs_matlab_linux_x86_64_2026-12-28.txt). `n/a` means MATLAB's `timeit` returned 0 ms for that row (`add`, `mul` and `sum` at 1 000 elements) or has no equivalent (`rfft`).
+Raw output: [`series_vs_matlab_linux_x86_64_2026-12-29.txt`](../../PlussQit/benchmarks/series_vs_matlab_linux_x86_64_2026-12-29.txt). `n/a` means MATLAB's `timeit` returned 0 ms for that row (`add`, `mul` and `sum` at 1 000 elements) or has no equivalent (`rfft`).
 
-## Results (milliseconds; Series / MATLAB below 1 means Series is faster)
+## Results (milliseconds; ratio below 1 means Series is faster)
 
-**Performance: Series, MATLAB, torch and numpy on one node (float32, medians)**
+**Performance: Series, MATLAB, numpy and torch on one node (float32)**
 
 | op | n | numpy ms | torch ms | MATLAB ms | Series ms | Series / MATLAB | Series / torch |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| add | 1000 | 0.000481 | 0.001138 | n/a | 0.000857 | n/a | 0.75 |
-| mul | 1000 | 0.000481 | 0.001056 | n/a | 0.000867 | n/a | 0.82 |
-| exp | 1000 | 0.000858 | 0.001299 | 0.02942 | 0.004867 | 0.17 | 3.75 |
-| sin | 1000 | 0.000969 | 0.001627 | 0.03118 | 0.003478 | 0.11 | 2.14 |
-| relu | 1000 | 0.00098 | 0.0009519 | 0.001057 | 0.000444 | 0.42 | 0.47 |
-| where | 1000 | 0.001471 | 0.002215 | 0.00298 | 0.002461 | 0.83 | 1.11 |
-| sum | 1000 | 0.001046 | 0.001243 | n/a | 0.000761 | n/a | 0.61 |
-| mean | 1000 | 0.003548 | 0.003155 | 0.00016 | 0.000631 | 3.94 | 0.20 |
-| std | 1000 | 0.009439 | 0.004998 | 0.00116 | 0.005531 | 4.77 | 1.11 |
-| cumsum | 1000 | 0.003601 | 0.001899 | 0.00046 | 0.001037 | 2.25 | 0.55 |
-| cumprod | 1000 | 0.004395 | 0.002438 | 0.00202 | 0.001773 | 0.88 | 0.73 |
-| sort | 1000 | 0.002253 | 0.01528 | 0.008052 | 0.03595 | 4.47 | 2.35 |
-| argsort | 1000 | 0.009161 | 0.01427 | 0.01152 | 0.02768 | 2.40 | 1.94 |
-| add | 100000 | 0.02256 | 0.05868 | 0.0476 | 0.01182 | 0.25 | 0.20 |
-| mul | 100000 | 0.01429 | 0.05793 | 0.04949 | 0.01175 | 0.24 | 0.20 |
-| exp | 100000 | 0.04126 | 0.06256 | 0.06661 | 0.4426 | 6.65 | 7.08 |
-| sin | 100000 | 0.05509 | 0.06486 | 0.06003 | 0.7252 | 12.08 | 11.18 |
-| relu | 100000 | 0.02479 | 0.06161 | 0.04335 | 0.01267 | 0.29 | 0.21 |
-| where | 100000 | 0.4231 | 0.1695 | 0.9876 | 0.4068 | 0.41 | 2.40 |
-| sum | 100000 | 0.018 | 0.06494 | 0.04737 | 0.02282 | 0.48 | 0.35 |
-| mean | 100000 | 0.02055 | 0.06699 | 0.03812 | 0.02271 | 0.60 | 0.34 |
-| std | 100000 | 0.0602 | 0.1301 | 0.1343 | 0.8444 | 6.29 | 6.49 |
-| cumsum | 100000 | 0.2478 | 0.06219 | 0.05929 | 0.05949 | 1.00 | 0.96 |
-| cumprod | 100000 | 0.2432 | 0.1225 | 0.08986 | 0.08942 | 1.00 | 0.73 |
-| sort | 100000 | 0.2686 | 7.361 | 2.557 | 3.339 | 1.31 | 0.45 |
-| argsort | 100000 | 1.249 | 7.533 | 2.91 | 3.112 | 1.07 | 0.41 |
-| add | 10000000 | 6.576 | 1.345 | 0.9497 | 0.5702 | 0.60 | 0.42 |
-| mul | 10000000 | 6.623 | 1.206 | 0.7837 | 0.5763 | 0.74 | 0.48 |
-| exp | 10000000 | 7.597 | 1.258 | 1.178 | 1.57 | 1.33 | 1.25 |
-| sin | 10000000 | 8.868 | 1.514 | 1.449 | 2.464 | 1.70 | 1.63 |
-| relu | 10000000 | 5.125 | 1.057 | 0.8522 | 0.585 | 0.69 | 0.55 |
-| where | 10000000 | 47.01 | 1.273 | 109.8 | 1.466 | 0.01 | 1.15 |
-| sum | 10000000 | 1.99 | 0.03631 | 0.07677 | 0.5807 | 7.56 | 15.99 |
-| mean | 10000000 | 1.991 | 0.03734 | 0.07808 | 0.5769 | 7.39 | 15.45 |
-| std | 10000000 | 10.14 | 0.154 | 1.25 | 4.867 | 3.90 | 31.61 |
-| cumsum | 10000000 | 27.17 | 9.129 | 8.486 | 6.122 | 0.72 | 0.67 |
-| cumprod | 10000000 | 26.44 | 14.44 | 10.91 | 8.971 | 0.82 | 0.62 |
-| sort | 10000000 | 43.54 | 964.9 | 172 | 364.3 | 2.12 | 0.38 |
-| argsort | 10000000 | 325.9 | 964.9 | 214.5 | 353 | 1.65 | 0.37 |
-| sum_dim1 | 1000000 | 0.2216 | 0.05639 | 0.1707 | 0.5284 | 3.10 | 9.37 |
-| softmax_dim1 | 1000000 | 1.987 | 0.017 | 1.098 | 10.79 | 9.83 | 635.07 |
-| logsumexp_dim1 | 1000000 | 1.475 | 0.1877 | 0.9066 | 8.955 | 9.88 | 47.72 |
-| matmul | 64 | 0.01179 | 0.01189 | 1.097 | 0.1148 | 0.10 | 9.66 |
-| matmul | 256 | 0.02004 | 0.01831 | 1.077 | 17.07 | 15.86 | 932.52 |
-| matmul | 1024 | 0.2471 | 0.2394 | 2.166 | 8250 | 3809.33 | 34462.97 |
-| fft | 1024 | 0.01492 | 0.02352 | 0.01916 | 0.01492 | 0.78 | 0.63 |
-| rfft | 1024 | 0.009654 | 0.01798 | n/a | 0.01141 | n/a | 0.63 |
-| fft | 65536 | 0.9687 | 0.8681 | 1.201 | 0.9791 | 0.82 | 1.13 |
-| rfft | 65536 | 0.4201 | 0.5402 | n/a | 0.7392 | n/a | 1.37 |
-| fft | 1048576 | 33.52 | 1.041 | 2.287 | 18.16 | 7.94 | 17.46 |
-| rfft | 1048576 | 13.87 | 0.7143 | n/a | 14.32 | n/a | 20.05 |
+| add | 1000 | 0.000481 | 0.001143 | n/a | 0.000766 | n/a | 0.67 |
+| mul | 1000 | 0.000485 | 0.001113 | n/a | 0.000754 | n/a | 0.68 |
+| exp | 1000 | 0.0008519 | 0.001326 | 0.01766 | 0.003382 | 0.19 | 2.55 |
+| sin | 1000 | 0.000965 | 0.00163 | 0.03225 | 0.004042 | 0.13 | 2.48 |
+| relu | 1000 | 0.000975 | 0.000968 | 0.001076 | 0.000417 | 0.39 | 0.43 |
+| where | 1000 | 0.001501 | 0.002203 | 0.003107 | 0.002156 | 0.69 | 0.98 |
+| sum | 1000 | 0.000994 | 0.001333 | n/a | 0.000605 | n/a | 0.45 |
+| mean | 1000 | 0.003414 | 0.003168 | 0.000655 | 0.000602 | 0.92 | 0.19 |
+| std | 1000 | 0.009204 | 0.005104 | 0.001155 | 0.005047 | 4.37 | 0.99 |
+| cumsum | 1000 | 0.003622 | 0.001935 | 0.000471 | 0.001009 | 2.14 | 0.52 |
+| cumprod | 1000 | 0.004405 | 0.002465 | 0.002042 | 0.001746 | 0.86 | 0.71 |
+| sort | 1000 | 0.002273 | 0.0156 | 0.008008 | 0.04214 | 5.26 | 2.70 |
+| argsort | 1000 | 0.009153 | 0.01441 | 0.01169 | 0.02571 | 2.20 | 1.78 |
+| add | 100000 | 0.01411 | 0.08201 | 0.02468 | 0.01154 | 0.47 | 0.14 |
+| mul | 100000 | 0.01207 | 0.08278 | 0.04924 | 0.01153 | 0.23 | 0.14 |
+| exp | 100000 | 0.04236 | 0.0883 | 0.05662 | 0.1071 | 1.89 | 1.21 |
+| sin | 100000 | 0.05415 | 0.08878 | 0.08002 | 0.1758 | 2.20 | 1.98 |
+| relu | 100000 | 0.02333 | 0.08202 | 0.04559 | 0.01264 | 0.28 | 0.15 |
+| where | 100000 | 0.4244 | 0.3796 | 0.9646 | 0.4041 | 0.42 | 1.06 |
+| sum | 100000 | 0.01796 | 0.08033 | 0.05049 | 0.02268 | 0.45 | 0.28 |
+| mean | 100000 | 0.02053 | 0.08396 | 0.03666 | 0.02269 | 0.62 | 0.27 |
+| std | 100000 | 0.05995 | 0.1695 | 0.1515 | 0.2733 | 1.80 | 1.61 |
+| cumsum | 100000 | 0.2479 | 0.06222 | 0.05964 | 0.05943 | 1.00 | 0.96 |
+| cumprod | 100000 | 0.2432 | 0.1225 | 0.09036 | 0.08935 | 0.99 | 0.73 |
+| sort | 100000 | 0.2677 | 14.41 | 2.363 | 2.462 | 1.04 | 0.17 |
+| argsort | 100000 | 1.248 | 7.504 | 3.029 | 2.443 | 0.81 | 0.33 |
+| add | 10000000 | 6.575 | 1.116 | 0.9427 | 0.3346 | 0.36 | 0.30 |
+| mul | 10000000 | 6.595 | 1.075 | 0.9752 | 0.2942 | 0.30 | 0.27 |
+| exp | 10000000 | 7.641 | 1.063 | 1.198 | 1.085 | 0.91 | 1.02 |
+| sin | 10000000 | 9.073 | 1.005 | 1.495 | 2.418 | 1.62 | 2.41 |
+| relu | 10000000 | 5.135 | 0.9826 | 0.8572 | 0.2685 | 0.31 | 0.27 |
+| where | 10000000 | 46.86 | 1.249 | 110.1 | 1.37 | 0.01 | 1.10 |
+| sum | 10000000 | 2.034 | 0.03688 | 0.0777 | 0.1509 | 1.94 | 4.09 |
+| mean | 10000000 | 2.032 | 0.03937 | 0.0777 | 0.1496 | 1.92 | 3.80 |
+| std | 10000000 | 10.24 | 0.2255 | 1.213 | 4.007 | 3.30 | 17.77 |
+| cumsum | 10000000 | 27.07 | 9.128 | 8.274 | 6.152 | 0.74 | 0.67 |
+| cumprod | 10000000 | 26.32 | 14.4 | 10.86 | 8.984 | 0.83 | 0.62 |
+| sort | 10000000 | 43.61 | 960.7 | 173.5 | 315.7 | 1.82 | 0.33 |
+| argsort | 10000000 | 326.8 | 962.1 | 215.3 | 266.4 | 1.24 | 0.28 |
+| sum_dim1 | 1000000 | 0.2279 | 0.05722 | 0.1187 | 0.08827 | 0.74 | 1.54 |
+| softmax_dim1 | 1000000 | 1.979 | 0.03524 | 0.6236 | 0.1842 | 0.30 | 5.23 |
+| logsumexp_dim1 | 1000000 | 1.458 | 0.2182 | 0.5492 | 0.1664 | 0.30 | 0.76 |
+| matmul | 64 | 0.0186 | 0.01916 | 1.598 | 0.04389 | 0.03 | 2.29 |
+| matmul | 256 | 0.03876 | 0.03881 | 1.042 | 0.7323 | 0.70 | 18.87 |
+| matmul | 1024 | 0.274 | 0.2635 | 1.866 | 3.913 | 2.10 | 14.85 |
+| fft | 1024 | 0.01497 | 0.02409 | 0.01565 | 0.01453 | 0.93 | 0.60 |
+| rfft | 1024 | 0.009729 | 0.01799 | n/a | 0.01153 | n/a | 0.64 |
+| fft | 65536 | 0.9521 | 0.7516 | 1.251 | 0.9621 | 0.77 | 1.28 |
+| rfft | 65536 | 0.4171 | 0.5392 | n/a | 0.76 | n/a | 1.41 |
+| fft | 1048576 | 34.09 | 1.016 | 2.672 | 17.53 | 6.56 | 17.25 |
+| rfft | 1048576 | 15.12 | 0.7052 | n/a | 14.21 | n/a | 20.15 |
 
 ## Reading the table
 
-Series is faster than MATLAB on:
-- `add`, `mul` and `relu` at 100 000 and 10 million elements (0.24 to 0.74), `where` at every size (0.01 to 0.83; MATLAB's `r(c) = a(c)` takes 110 ms at 10 million elements), and `sum`, `mean` at 100 000 elements (0.48 to 0.60);
-- `cumsum` and `cumprod` at 10 million elements (0.72 and 0.82; level at 100 000) and `fft` at 1 024 and 65 536 samples (0.78 to 0.82);
-- `exp` and `sin` at 1 000 elements (0.11 to 0.17), where MATLAB's call overhead dominates.
+Against MATLAB (thresholds: below 0.87 is faster, above 1.15 is slower; `n/a` rows have no usable MATLAB time):
 
-Series is slower than MATLAB on:
-- `exp` and `sin` at 100 000 and 10 million elements (1.3 to 12), `std` at every size (3.9 to 6.3), and `sum`/`mean` at 10 million elements (7.4 to 7.6) and `mean` at 1 000 (3.9);
-- `sort` and `argsort` at 1 000 (2.4 to 4.5) and at 10 million elements (1.7 to 2.1), level to 1.3 at 100 000;
-- `sum(dim)` over a 1000 x 1000 matrix (3.1), `softmax` and `logsumexp` (9.8 to 9.9), `cumsum` at 1 000 elements (2.3), and `fft` at 1 048 576 samples (7.9);
-- `matmul` at side 256 and 1 024 (16 and 3 809; MATLAB takes 2.2 ms for the 1 024 x 1 024 product, Series 8 250 ms), faster at side 64 (0.10).
+Series is faster than MATLAB:
+- `exp` at 1 000 (0.19)
+- `sin` at 1 000 (0.13)
+- `relu` at 1 000, 100 000, 10 000 000 (0.28 to 0.39)
+- `where` at 1 000, 100 000, 10 000 000 (0.01 to 0.69)
+- `cumprod` at 1 000, 10 000 000 (0.83 to 0.86)
+- `add` at 100 000, 10 000 000 (0.36 to 0.47)
+- `mul` at 100 000, 10 000 000 (0.23 to 0.30)
+- `sum` at 100 000 (0.45)
+- `mean` at 100 000 (0.62)
+- `argsort` at 100 000 (0.81)
+- `cumsum` at 10 000 000 (0.74)
+- `sum_dim1` at 1 000 000 (0.74)
+- `softmax_dim1` at 1 000 000 (0.30)
+- `logsumexp_dim1` at 1 000 000 (0.30)
+- `matmul` at 64, 256 (0.03 to 0.70)
+- `fft` at 65 536 (0.77)
 
-Several of these gaps come from this Linux build having no vendor BLAS library and no vector-maths path, see [SERIES_BENCHMARKING.md](SERIES_BENCHMARKING.md). MATLAB's `timeit` warns for calls under a microsecond; those 1 000-element rows are dominated by call overhead in every library and should be read as ties in kind, not as precise ratios.
+Within about 15 percent, read as ties:
+- `mean` at 1 000 (0.92)
+- `cumsum` at 100 000 (1.00)
+- `cumprod` at 100 000 (0.99)
+- `sort` at 100 000 (1.04)
+- `exp` at 10 000 000 (0.91)
+- `fft` at 1 024 (0.93)
+
+Series is slower than MATLAB:
+- `std` at 1 000, 100 000, 10 000 000 (1.80 to 4.37)
+- `cumsum` at 1 000 (2.14)
+- `sort` at 1 000, 10 000 000 (1.82 to 5.26)
+- `argsort` at 1 000, 10 000 000 (1.24 to 2.20)
+- `exp` at 100 000 (1.89)
+- `sin` at 100 000, 10 000 000 (1.62 to 2.20)
+- `sum` at 10 000 000 (1.94)
+- `mean` at 10 000 000 (1.92)
+- `matmul` at 1 024 (2.10)
+- `fft` at 1 048 576 (6.56)
+
+The `matmul`, `std`, `sum`/`mean` at 10 million elements and `fft` at 1 048 576 samples gaps are described in [SERIES_BENCHMARKING.md](SERIES_BENCHMARKING.md). MATLAB's `timeit` warns for calls under a microsecond; those 1 000-element rows are dominated by call overhead in every library and should be read as ties in kind, not as precise ratios.
 
 No accuracy comparison is needed for these operations beyond the result checks inside `series_bench.cpp`; the values were not compared element by element across libraries because each draws its own random inputs.
 
