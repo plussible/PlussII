@@ -436,6 +436,30 @@ void profile(const Spec& spec) {
     optimizer.step(mean);
     settle(m0->parameters().front()->detach());
   });
+  if (pluss::cuda::collective_available()) {
+    std::int64_t total = 0;
+    for (auto* p : m0->parameters()) total += p->numel();
+    std::vector<Series> flats;
+    for (std::int32_t d = 0; d < 2; ++d) {
+      const pluss::cuda::DeviceGuard guard(d);
+      flats.push_back(pluss::series::randn({total}, cfg, 40ULL + static_cast<std::uint64_t>(d)));
+    }
+    time_it("all-reduce of one flat buffer of every gradient, 2 devices", [&] {
+      pluss::cuda::all_reduce(flats);
+      const pluss::cuda::DeviceGuard guard(1);
+      settle(flats[1]);
+    });
+    std::vector<Series> small;
+    for (std::int32_t d = 0; d < 2; ++d) {
+      const pluss::cuda::DeviceGuard guard(d);
+      small.push_back(pluss::series::randn({1 << 20}, cfg, 50ULL + static_cast<std::uint64_t>(d)));
+    }
+    time_it("all-reduce of 4 MB, 2 devices", [&] {
+      pluss::cuda::all_reduce(small);
+      const pluss::cuda::DeviceGuard guard(1);
+      settle(small[1]);
+    });
+  }
   auto loss = [&](std::int64_t r, const std::vector<Series>& shard) {
     return pluss::nn::losses::MSE((r == 0 ? m0 : m1)->forward(shard[0]), shard[1]);
   };

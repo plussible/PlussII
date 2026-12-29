@@ -178,6 +178,11 @@ void all_reduce(std::vector<Series>& parts) {
     auto found = s.comms.find(devices);
     if (found == s.comms.end()) {
       std::vector<NcclComm> made(devices.size(), nullptr);
+#ifndef _WIN32
+      // Between cards on different PCIe root complexes NCCL stages the data through host memory unless it is told to use
+      // the direct link; a value the user has set stays.
+      (void)setenv("NCCL_P2P_LEVEL", "SYS", 0);
+#endif
       check_(s, s.api.comm_init_all(made.data(), static_cast<int>(devices.size()), devices.data()), "ncclCommInitAll");
       found = s.comms.emplace(devices, std::move(made)).first;
       static const bool registered = (std::atexit(release_all_), true);
