@@ -78,6 +78,8 @@ runs:
         if [[ "${RUNNER_OS}" == "Windows" ]]; then packages+=(sqlite3 curl); fi
         # A Linux download brings these along too, so that programs link on a machine that has none of them installed.
         if [[ "${RUNNER_OS}" == "Linux" ]]; then packages+=(sqlite3 curl freetype); fi
+        # OpenBLAS, with the kernels of every CPU generation in one library (picked when the program starts), for Series matrix products.
+        if [[ "${RUNNER_OS}" == "Linux" ]]; then packages+=("openblas[dynamic-arch]"); fi
         "${VCPKG_ROOT}/vcpkg" install "${packages[@]}" --triplet "${PLUSSII_VCPKG_TRIPLET}" --clean-after-build
 
     - name: Save vcpkg binary cache
