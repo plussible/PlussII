@@ -5,6 +5,11 @@ name: dependency pack
 # A pack is never changed in place: change PACK to publish a new one.
 on:
   workflow_dispatch:
+    inputs:
+      linux:
+        description: Build the Linux archives anew (otherwise they come from UNCHANGED_FROM)
+        type: boolean
+        default: false
   push:
     branches: [preview]
     paths:
@@ -13,16 +18,20 @@ on:
       - .github/actions/rocky8/**
 
 env:
-  PACK: deps-3
+  PACK: deps-6
+  # deps-6 adds OpenBLAS, built from source with its LAPACK (no Fortran) and the kernels of every CPU generation in one
+  # library, on Linux (gcc-toolset-11, as deps-4) and Windows. The macOS archives are deps-4's, unchanged. (deps-5 had
+  # OpenBLAS from vcpkg, without LAPACK and built with gcc 13; it is not used.)
   # deps-3 differs from deps-2 on Linux only (it adds FreeType, curl and SQLite); the macOS and Windows archives are
   # deps-2's, which are deps-1's, unchanged. Empty UNCHANGED_FROM to build every system anew.
-  UNCHANGED_FROM: deps-2
+  UNCHANGED_FROM: deps-4
 
 permissions:
   contents: write
 
 jobs:
   build:
+    if: ${{ inputs.linux }}
     strategy:
       fail-fast: false
       matrix:
@@ -79,14 +88,253 @@ jobs:
           ls "$pack/lib"
           tar -czf "$pack.tar.gz" "$pack"
 
+      - name: Check that a program links the pack's OpenBLAS and gets the right product
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          pack="plussii-${PACK}-${{ matrix.name }}"
+          find "$pack/include" -name 'cblas*.h' | head
+          test -f "$pack/include/openblas/cblas.h"
+          test -f "$pack/lib/libopenblas.a"
+          cat > blas_check.cpp <<'EOF2'
+          #include <cblas.h>
+          #include <chrono>
+          #include <cstdio>
+          #include <vector>
+          int main() {
+            const float a[4] = {1, 2, 3, 4}, b[4] = {5, 6, 7, 8};
+            float c[4] = {0, 0, 0, 0};
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, 2, 2, 2, 1.f, a, 2, b, 2, 0.f, c, 2);
+            if (c[0] != 19 || c[1] != 22 || c[2] != 43 || c[3] != 50) { std::puts("wrong product"); return 1; }
+            const int n = 1024;
+            std::vector<float> x(n * n, 1.f), y(n * n, 1.f), z(n * n, 0.f);
+            const auto start = std::chrono::steady_clock::now();
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, n, n, n, 1.f, x.data(), n, y.data(), n, 0.f, z.data(), n);
+            const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            if (z[0] != 1024.f || z[n * n - 1] != 1024.f) { std::puts("wrong large product"); return 1; }
+            std::printf("openblas: 1024 x 1024 float product in %.1f ms\n", ms);
+            return 0;
+          }
+          EOF2
+          sed -i 's/^          //' blas_check.cpp
+          g++ -O2 blas_check.cpp -I"$pack/include/openblas" "$pack/lib/libopenblas.a" -lpthread -o blas_check
+          ./blas_check
+          ls "$pack/licenses" | grep -i openblas
+
       - uses: actions/upload-artifact@v4
         with:
           name: pack-${{ matrix.name }}
           path: plussii-*.tar.gz
           if-no-files-found: error
 
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, name: Linux-x86_64 }
+          - { os: ubuntu-24.04-arm, name: Linux-aarch64 }
+    runs-on: ${{ matrix.os }}
+    container: rockylinux/rockylinux:8
+    timeout-minutes: 120
+    steps:
+      - name: Install git for the checkout
+        run: dnf install -y git
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/actions
+
+      - uses: ./.github/actions/rocky8
+        with:
+          toolset: '11'
+
+      - name: Take the archive of the earlier pack
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dnf install -y 'dnf-command(config-manager)' || true
+          curl -fsSL https://github.com/cli/cli/releases/download/v2.63.2/gh_2.63.2_linux_$([ "$(uname -m)" = aarch64 ] && echo arm64 || echo amd64).tar.gz | tar -xz
+          gh_2.63.2_linux_*/bin/gh release download "$UNCHANGED_FROM" --repo "$GITHUB_REPOSITORY" --pattern "plussii-*-${{ matrix.name }}.tar.gz"
+          mkdir "plussii-$PACK-${{ matrix.name }}"
+          tar -xzf plussii-"$UNCHANGED_FROM"-${{ matrix.name }}.tar.gz --strip-components=1 -C "plussii-$PACK-${{ matrix.name }}"
+
+      - name: Fetch OpenBLAS
+        run: |
+          curl -fsSL https://github.com/OpenMathLib/OpenBLAS/archive/v0.3.34.tar.gz -o openblas.tar.gz
+          echo "cd7e129868320cc2d033afa920e31202dfe0b8066a5b66661900ccc0f197dfed  openblas.tar.gz" | sha256sum -c -
+          tar -xzf openblas.tar.gz
+          pip3.11 install --quiet cmake
+
+      - name: Build OpenBLAS with LAPACK and the kernels of every CPU generation
+        run: |
+          cmake -S OpenBLAS-0.3.34 -B ob -G Ninja -DCMAKE_BUILD_TYPE=Release -DDYNAMIC_ARCH=ON -DNOFORTRAN=ON -DC_LAPACK=ON \
+            -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+            -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_INSTALL_PREFIX="$PWD/ob_install"
+          cmake --build ob --parallel "$(nproc)"
+          cmake --install ob
+
+      - name: Add it to the pack
+        run: |
+          pack="plussii-${PACK}-${{ matrix.name }}"
+          find ob_install -maxdepth 3 | head -30
+          mkdir -p "$pack/include/openblas" "$pack/licenses"
+          cp ob_install/include/openblas/*.h "$pack/include/openblas/"
+          cp ob_install/lib/libopenblas.a "$pack/lib/"
+          cp OpenBLAS-0.3.34/LICENSE "$pack/licenses/openblas.txt"
+
+      - name: Check the routines, and that a program links the library and gets the right results
+        run: |
+          pack="plussii-${PACK}-${{ matrix.name }}"
+          for name in dgetrf dgetri dgesv dpotrf dpotri dpotrs dtrtrs dgeqrf dorgqr dgesdd dsyevd zgetrf zgetri zgesv zpotrf zgeqrf zungqr zgesdd zheevd; do
+            nm "$pack/lib/libopenblas.a" 2>/dev/null | grep -q " T ${name}_$" || { echo "missing LAPACK routine ${name}_"; exit 1; }
+          done
+          cat > blas_check.cpp <<'EOF2'
+          #include <cblas.h>
+          #include <cstdio>
+          #include <cstring>
+          #include <vector>
+          extern "C" void dgesv_(const int*, const int*, double*, const int*, int*, double*, const int*, int*);
+          int main() {
+            const float a[4] = {1, 2, 3, 4}, b[4] = {5, 6, 7, 8};
+            float c[4] = {0, 0, 0, 0};
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, 2, 2, 2, 1.f, a, 2, b, 2, 0.f, c, 2);
+            if (c[0] != 19 || c[1] != 22 || c[2] != 43 || c[3] != 50) { std::puts("wrong product"); return 1; }
+            double m[4] = {2, 0, 0, 4}, rhs[2] = {2, 8};  // column-major diag(2, 4) x = (2, 8)
+            int n = 2, one = 1, pivots[2], info = 0;
+            dgesv_(&n, &one, m, &n, pivots, rhs, &n, &info);
+            if (info != 0 || rhs[0] != 1 || rhs[1] != 2) { std::puts("wrong solve"); return 1; }
+            if (!std::strstr(openblas_get_config(), "DYNAMIC_ARCH")) { std::puts("not a DYNAMIC_ARCH build"); return 1; }
+            std::puts(openblas_get_config());
+            return 0;
+          }
+          EOF2
+          sed -i 's/^          //' blas_check.cpp
+          g++ -O2 blas_check.cpp -I"$pack/include/openblas" "$pack/lib/libopenblas.a" -lpthread -o blas_check
+          ./blas_check
+
+      - name: Archive the pack
+        run: |
+          pack="plussii-${PACK}-${{ matrix.name }}"
+          tar -czf "$pack.tar.gz" "$pack"
+          ls -l "$pack.tar.gz"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pack-${{ matrix.name }}
+          path: plussii-*.tar.gz
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Take the Windows archive of the earlier pack
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$UNCHANGED_FROM" --repo "$GITHUB_REPOSITORY" --pattern "plussii-*-Windows-*"
+          mkdir "plussii-$PACK-Windows-AMD64"
+          tar -xzf plussii-"$UNCHANGED_FROM"-Windows-AMD64.tar.gz --strip-components=1 -C "plussii-$PACK-Windows-AMD64"
+          ls plussii-"$PACK"-Windows-AMD64
+
+      - name: Fetch OpenBLAS
+        run: |
+          curl -sL https://github.com/OpenMathLib/OpenBLAS/archive/v0.3.34.tar.gz -o openblas.tar.gz
+          echo "cd7e129868320cc2d033afa920e31202dfe0b8066a5b66661900ccc0f197dfed  openblas.tar.gz" | sha256sum -c -
+          tar -xzf openblas.tar.gz
+
+      - name: Build OpenBLAS with the kernels of every CPU generation
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
+          cmake -S OpenBLAS-0.3.34 -B ob -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_ASM_COMPILER=clang-cl "-DCMAKE_C_FLAGS=-w" "-DCMAKE_CXX_FLAGS=-w" -DDYNAMIC_ARCH=ON -DNOFORTRAN=ON -DC_LAPACK=ON -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DCMAKE_INSTALL_PREFIX=%CD%\ob_install
+          if errorlevel 1 exit /b 1
+          cmake --build ob --parallel > ob_build.log 2>&1
+          if errorlevel 1 (type ob_build.log | findstr /i /c:"error" /c:"FAILED" & exit /b 1)
+          cmake --install ob
+          if errorlevel 1 exit /b 1
+
+      - name: Add it to the pack
+        run: |
+          pack="plussii-${PACK}-Windows-AMD64"
+          find ob_install -maxdepth 3 | head -40
+          mkdir -p "$pack/include/openblas"
+          cp ob_install/include/openblas/*.h "$pack/include/openblas/" 2>/dev/null || cp ob_install/include/*.h "$pack/include/openblas/"
+          cp ob_install/lib/*.lib "$pack/lib/"
+          cp OpenBLAS-0.3.34/LICENSE "$pack/licenses/openblas.txt"
+          ls "$pack/lib" | grep -i blas
+
+      - name: Check the LAPACK routines are in the library
+        run: |
+          pack="plussii-${PACK}-Windows-AMD64"
+          llvm-nm --defined-only "$pack/lib/openblas.lib" > names.txt
+          for name in dgetrf dgetri dgesv dpotrf dpotri dpotrs dtrtrs dgeqrf dorgqr dgesdd dsyevd zgetrf zgetri zgesv zpotrf zgeqrf zungqr zgesdd zheevd; do
+            grep -q " [TtRr] ${name}_$" names.txt || { echo "missing LAPACK routine ${name}_"; exit 1; }
+          done
+
+      - name: Check that a program links it, takes the right kernels and gets the right product
+        run: |
+          pack="plussii-${PACK}-Windows-AMD64"
+          cat > blas_check.cpp <<'EOF2'
+          #include <cblas.h>
+          #include <cstdio>
+          #include <cstring>
+          #include <vector>
+          extern "C" void dgesv_(const int*, const int*, double*, const int*, int*, double*, const int*, int*);
+          int main() {
+            std::setvbuf(stdout, nullptr, _IONBF, 0);
+            std::printf("config: %s\n", openblas_get_config());
+            const float a[4] = {1, 2, 3, 4}, b[4] = {5, 6, 7, 8};
+            float c[4] = {0, 0, 0, 0};
+            std::puts("small product");
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, 2, 2, 2, 1.f, a, 2, b, 2, 0.f, c, 2);
+            if (c[0] != 19 || c[1] != 22 || c[2] != 43 || c[3] != 50) { std::puts("wrong product"); return 1; }
+            double m[4] = {2, 0, 0, 4}, rhs[2] = {2, 8};
+            int n = 2, one = 1, pivots[2], info = 0;
+            std::puts("solve");
+            dgesv_(&n, &one, m, &n, pivots, rhs, &n, &info);
+            if (info != 0 || rhs[0] != 1 || rhs[1] != 2) { std::puts("wrong solve"); return 1; }
+            if (!std::strstr(openblas_get_config(), "DYNAMIC_ARCH")) { std::puts("not a DYNAMIC_ARCH build"); return 1; }
+            std::puts("large product");
+            const int size = 1024;
+            std::vector<float> x(size * size, 1.f), y(size * size, 1.f), z(size * size, 0.f);
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, size, size, size, 1.f, x.data(), size, y.data(), size, 0.f, z.data(), size);
+            if (z[0] != 1024.f || z[size * size - 1] != 1024.f) { std::puts("wrong large product"); return 1; }
+            std::puts(openblas_get_config());
+            return 0;
+          }
+          EOF2
+          sed -i 's/^          //' blas_check.cpp
+          set +e
+          {
+            clang++ -O2 -std=c++17 -fms-runtime-lib=dll blas_check.cpp -I"$pack/include/openblas" "$pack/lib/openblas.lib" -Wl,/NODEFAULTLIB:libcmt -o blas_check.exe
+            echo "compile status: $?"
+            ./blas_check.exe
+            echo "program exit status: $?"
+          } > check_result.txt 2>&1
+          cat check_result.txt
+          grep -q "program exit status: 0" check_result.txt
+
+      - name: Archive the pack
+        run: |
+          pack="plussii-${PACK}-Windows-AMD64"
+          tar -czf "$pack.tar.gz" "$pack"
+          ls -l "$pack.tar.gz"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pack-Windows-AMD64
+          path: plussii-*.tar.gz
+          if-no-files-found: error
+
   publish:
-    needs: build
+    needs: [linux, windows]
+    if: ${{ !cancelled() && needs.linux.result == 'success' && needs.windows.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
@@ -97,8 +345,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download "$UNCHANGED_FROM" --repo "$GITHUB_REPOSITORY" --pattern "plussii-*-Darwin-*" --pattern "plussii-*-Windows-*"
-          for file in plussii-"$UNCHANGED_FROM"-Darwin-* plussii-"$UNCHANGED_FROM"-Windows-*; do
+          gh release download "$UNCHANGED_FROM" --repo "$GITHUB_REPOSITORY" --pattern "plussii-*-Darwin-*"
+          for file in plussii-"$UNCHANGED_FROM"-Darwin-*; do
             mv "$file" "${file/$UNCHANGED_FROM/$PACK}"
           done
 
