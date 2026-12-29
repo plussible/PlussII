@@ -549,7 +549,7 @@ bool copy_device_to_device(void* dst, const void* src, std::size_t nbytes) noexc
     return false;
   }
 #if defined(PLUSS_HAS_CUDA) && PLUSS_HAS_CUDA && defined(PLUSSQIT_HAS_CUDA_RUNTIME_API) && PLUSSQIT_HAS_CUDA_RUNTIME_API
-  return cudaMemcpy(dst, src, nbytes, cudaMemcpyDeviceToDevice) == cudaSuccess;
+  return cudaMemcpyAsync(dst, src, nbytes, cudaMemcpyDeviceToDevice, nullptr) == cudaSuccess;
 #else
   return false;
 #endif
@@ -567,7 +567,8 @@ bool memset_device(void* dst, int value, std::size_t nbytes) noexcept {
     return false;
   }
 #if defined(PLUSS_HAS_CUDA) && PLUSS_HAS_CUDA && defined(PLUSSQIT_HAS_CUDA_RUNTIME_API) && PLUSSQIT_HAS_CUDA_RUNTIME_API
-  return cudaMemset(dst, value, nbytes) == cudaSuccess;
+  // Queued on the default stream, in order with the kernels around it: the host does not wait for the device to drain.
+  return cudaMemsetAsync(dst, value, nbytes, nullptr) == cudaSuccess;
 #else
   return false;
 #endif

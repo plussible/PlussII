@@ -1390,6 +1390,16 @@ static void maybe_link_unary_rule_(
     autodiff_unary::Rule rule) {
   if (!series_tape::recording_enabled() || !series_tape::tracks_slope(a)) return;
   maybe_link_unary_op_(out, a, op, [a, out = series_tape::SavedOutput(out), rule](const Series& out_sens) {
+    // First-order gradient of tanh or sigmoid on a device: one kernel from the saved output, where the general rule
+    // recomputes the function and takes five more. A gradient that is itself recorded takes the general rule.
+    if ((rule == autodiff_unary::Rule::Tanh || rule == autodiff_unary::Rule::Sigmoid) && a.platform() == Platform::CUDA &&
+        !series_tape::recording_enabled() && out_sens.platform() == Platform::CUDA && out_sens.scalar_type() == a.scalar_type() &&
+        out_sens.sizes() == a.sizes()) {
+      const Series y = Series(out).contiguous();
+      const Series g = out_sens.contiguous();
+      Series fused = pluss::series::undefined();
+      if (pluss::codem::cuda_activation_backward(rule == autodiff_unary::Rule::Tanh, g, y, fused)) return fused;
+    }
     return autodiff_unary::apply(rule, out_sens, a, out);
   });
 }

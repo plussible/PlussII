@@ -443,6 +443,18 @@ void adam_(const Series& p, const Series& g, const Series& m, const Series& v, S
   });
 }
 
+// The gradient of tanh or sigmoid from the saved output y: g * (1 - y*y) or g * y * (1 - y), in one pass.
+template <typename T>
+void activation_backward_(bool tanh_rule, const Series& g, const Series& y, Series& out) {
+  const T* gi = device::data<const T>(g);
+  const T* yi = device::data<const T>(y);
+  T* oi = device::data<T>(out);
+  device::each(g.numel(), [=] __device__ (std::int64_t i) {
+    const T v = yi[i];
+    oi[i] = tanh_rule ? gi[i] * (T(1) - v * v) : gi[i] * v * (T(1) - v);
+  });
+}
+
 // One LSTM step. Gates are the sum of the input-side and hidden-side pre-activations (input, forget, cell, output); the
 // kernel reads both, saves the sum for the backward pass, and writes the next hidden and cell state in one pass.
 template <typename T>
@@ -761,6 +773,16 @@ bool run_bitwise(BitwiseOp op, const Series& a, const Series& b, Series& out) {
   return done;
 }
 
+bool run_activation_backward(bool tanh_rule, const Series& g, const Series& y, Series& out) {
+  const ScalarType type = y.scalar_type();
+  if (type != ScalarType::Float32 && type != ScalarType::Float64) return false;
+  for (const Series* s : std::initializer_list<const Series*>{&g, &y, &out}) {
+    if (!on_device_(*s) || !s->is_contiguous() || s->scalar_type() != type || s->numel() != y.numel()) return false;
+  }
+  return device::with_type(type, [&](auto tag) {
+    if constexpr (std::is_floating_point_v<decltype(tag)>) activation_backward_<decltype(tag)>(tanh_rule, g, y, out);
+  });
+}
 bool run_adam(const Series& p, const Series& g, const Series& m, const Series& v, Series& p_out, Series& m_out,
               Series& v_out, double lr, double beta1, double beta2, double epsilon, double weight_decay,
               double b1_correction, double b2_correction) {

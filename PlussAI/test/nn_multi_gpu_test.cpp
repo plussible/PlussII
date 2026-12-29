@@ -498,3 +498,21 @@ TEST_CASE("an_optimizer_for_each_replica_equals_one_optimizer_on_the_cpu") {
   }
   CHECK(throws([&] { par::DataParallel bad(modules, std::vector<pluss::nn::optim::Optimizer*>{&first}); }));
 }
+
+TEST_CASE("cuda_tanh_gradient_equals_the_cpu_gradient") {
+  if (devices() < 1) return;
+  const Config cpu = Config{}.with_dtype(ScalarType::Float64).with_platform(pluss::pCPU);
+  const Config gpu_cfg = gpu(ScalarType::Float64);
+  Mlp on_cpu(cpu), on_gpu(gpu_cfg);
+  on_gpu->restore(on_cpu->snapshot());
+  const Series x = data({9, 4}, 31ULL, cpu), y = data({9, 1}, 32ULL, cpu);
+  for (auto* p : on_cpu->parameters()) p->clear();
+  for (auto* p : on_gpu->parameters()) p->clear();
+  mse(on_cpu->forward(x), y).reverse();
+  mse(on_gpu->forward(x.to(pluss::pCUDA)), y.to(pluss::pCUDA)).reverse();
+  const auto a = on_cpu->parameters();
+  const auto b = on_gpu->parameters();
+  for (std::size_t k = 0; k < a.size(); ++k) {
+    CHECK(distance(a[k]->sensitivity().detach(), b[k]->sensitivity().detach().to(pluss::pCPU)) < 1e-12);
+  }
+}

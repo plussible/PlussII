@@ -60,6 +60,9 @@ CODEM_API bool cuda_lstm_step(const Series& gi, const Series& mm, const Series& 
                               Series& saved);
 CODEM_API bool cuda_lstm_step_backward(const Series& saved, const Series& c_prev, const Series& up, const Series& dh,
                                        const Series& dc, Series& dg, Series& dcp);
+// The gradient of tanh (tanh_rule) or sigmoid from its output y, in one kernel: answers it, or nothing when the operands
+// are not contiguous Float32 or Float64 Series on one CUDA device.
+CODEM_API bool cuda_activation_backward(bool tanh_rule, const Series& g, const Series& y, Series& out);
 // One Adam update on the device of `param`, in a single kernel: answers the new parameter and the new first and second
 // moments, or nothing when an operand is not a contiguous Float32 or Float64 Series on one CUDA device.
 CODEM_API bool cuda_adam_update(const Series& param, const Series& grad, const Series& first, const Series& second,

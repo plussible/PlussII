@@ -85,6 +85,14 @@ bool cuda_lstm_step_backward(const Series& saved, const Series& c_prev, const Se
                              const Series& dc, Series& dg, Series& dcp) {
   return native::cuda::run_lstm_step_backward(saved, c_prev, up, dh, dc, dg, dcp);
 }
+bool cuda_activation_backward(bool tanh_rule, const Series& g, const Series& y, Series& out) {
+  for (const Series* s : {&g, &y}) {
+    if (!s->defined() || s->platform() != Platform::CUDA || s->device_index() != y.device_index()) return false;
+  }
+  const native::cuda::DeviceGuard here(y.device_index());
+  out = pluss::codem::factory::empty(y.sizes(), y.scalar_type(), Platform::CUDA);
+  return native::cuda::run_activation_backward(tanh_rule, g, y, out);
+}
 bool cuda_adam_update(const Series& param, const Series& grad, const Series& first, const Series& second, double lr,
                       double beta1, double beta2, double epsilon, double weight_decay, double b1_correction,
                       double b2_correction, Series& param_out, Series& first_out, Series& second_out) {

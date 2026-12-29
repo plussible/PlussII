@@ -10,6 +10,7 @@
 // when the gradient has to be differentiable again (the backward pass recorded).
 
 #include <NodeK/kernels/plane.h>
+#include <NodeK/kernels/cudnn_rnn.h>
 
 #include <pluss/pluss.h>
 
@@ -130,6 +131,10 @@ inline std::optional<std::tuple<Series, Series, Series>> lstm_layer_fused_cuda(
     const Series& bias, const Series& bias_ih, const Series& bias_hh, bool split_bias) {
   namespace tape = ::pluss::codem::series_tape;
   if (!input.defined() || input.dim() != 3 || h0.dim() != 2 || c0.dim() != 2) return std::nullopt;
+  // cuDNN's sequence API first, as the reference frameworks do; the step kernels below take what it declines.
+  if (auto routed = ::pluss::ai::kernels::cudnn::lstm_layer_train(input, h0, c0, weight_ih, weight_hh, bias, bias_ih, bias_hh, split_bias)) {
+    return routed;
+  }
   const ScalarType type = input.scalar_type();
   if (type != ScalarType::Float32 && type != ScalarType::Float64) return std::nullopt;
   for (const Series* t : {&input, &h0, &c0, &weight_ih, &weight_hh}) {

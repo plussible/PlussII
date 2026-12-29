@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdio>
 #include <cctype>
 #include <cstdlib>
 #include <limits>
@@ -94,6 +95,7 @@ struct CudnnApi {
   decltype(&cudnnGetConvolutionBackwardFilterWorkspaceSize) get_bwd_filter_workspace{nullptr};
   decltype(&cudnnConvolutionBackwardFilter) conv_bwd_filter{nullptr};
   decltype(&cudnnConvolutionBackwardBias) conv_bwd_bias{nullptr};
+  decltype(&cudnnAddTensor) add_tensor{nullptr};  // adds a bias to the output in place; optional
   // Benchmarks the algorithms of one convolution shape once; absent from a library that lacks them.
   decltype(&cudnnFindConvolutionForwardAlgorithm) find_fwd{nullptr};
   decltype(&cudnnFindConvolutionBackwardDataAlgorithm) find_bwd_data{nullptr};
@@ -114,6 +116,7 @@ struct CudnnApi {
     const auto load_optional = [&](auto& fn, const char* name) {
       fn = reinterpret_cast<std::remove_reference_t<decltype(fn)>>(dlsym(handle, name));
     };
+    load_optional(add_tensor, "cudnnAddTensor");
     load_optional(find_fwd, "cudnnFindConvolutionForwardAlgorithm");
     load_optional(find_bwd_data, "cudnnFindConvolutionBackwardDataAlgorithm");
     load_optional(find_bwd_filter, "cudnnFindConvolutionBackwardFilterAlgorithm");
@@ -758,6 +761,11 @@ bool cudnn_forward_(
       if (api.find_fwd(handle.value, x_desc.value, w_desc.value, conv_desc.value, y_desc.value, 8, &found, perf.data()) ==
           CUDNN_STATUS_SUCCESS) {
         for (int k = 0; k < found; ++k) {
+          if (std::getenv("PLUSS_CUDNN_CONV_DEBUG") != nullptr) {
+            std::fprintf(stderr, "cudnn forward: algo %d status %d time %.3f ms workspace %zu\n", static_cast<int>(perf[static_cast<std::size_t>(k)].algo),
+                         static_cast<int>(perf[static_cast<std::size_t>(k)].status), static_cast<double>(perf[static_cast<std::size_t>(k)].time),
+                         perf[static_cast<std::size_t>(k)].memory);
+          }
           if (perf[static_cast<std::size_t>(k)].status == CUDNN_STATUS_SUCCESS) candidates.push_back(perf[static_cast<std::size_t>(k)].algo);
         }
       }
@@ -795,7 +803,22 @@ bool cudnn_forward_(
   }
 
   if (bias.defined()) {
-    output = output.add(bias.reshape({1, bias.sizes()[0], 1, 1}));
+    // The bias goes onto the output where it is, as cuDNN's own add: one pass, where the broadcast add makes a second tensor.
+    bool added = false;
+    if (api.add_tensor != nullptr && bias.scalar_type() == ScalarType::Float32 && output.scalar_type() == ScalarType::Float32 &&
+        output.is_contiguous() && bias.sizes()[0] == output.sizes()[1]) {
+      TensorDescGuard b_desc{&api};
+      const int channels = static_cast<int>(bias.sizes()[0]);
+      const std::array<int, 4> b_dims{1, channels, 1, 1};
+      const std::array<int, 4> b_strides{channels, 1, 1, 1};
+      if (api.create_tensor_desc(&b_desc.value) == CUDNN_STATUS_SUCCESS &&
+          api.set_tensor_nd_desc(b_desc.value, CUDNN_DATA_FLOAT, 4, b_dims.data(), b_strides.data()) == CUDNN_STATUS_SUCCESS) {
+        const float one = 1.0f;
+        added = api.add_tensor(handle.value, &one, b_desc.value, bias.device_data(), &one, y_desc.value, output.device_data()) ==
+                CUDNN_STATUS_SUCCESS;
+      }
+    }
+    if (!added) output = output.add(bias.reshape({1, bias.sizes()[0], 1, 1}));
   }
 
   *out = output;
@@ -900,6 +923,11 @@ bool cudnn_backward_input_(
       if (api.find_bwd_data(handle.value, w_desc.value, y_desc.value, conv_desc.value, x_desc.value, 8, &found, perf.data()) ==
           CUDNN_STATUS_SUCCESS) {
         for (int k = 0; k < found; ++k) {
+          if (std::getenv("PLUSS_CUDNN_CONV_DEBUG") != nullptr) {
+            std::fprintf(stderr, "cudnn backward data: algo %d status %d time %.3f ms workspace %zu\n", static_cast<int>(perf[static_cast<std::size_t>(k)].algo),
+                         static_cast<int>(perf[static_cast<std::size_t>(k)].status), static_cast<double>(perf[static_cast<std::size_t>(k)].time),
+                         perf[static_cast<std::size_t>(k)].memory);
+          }
           if (perf[static_cast<std::size_t>(k)].status == CUDNN_STATUS_SUCCESS) candidates.push_back(perf[static_cast<std::size_t>(k)].algo);
         }
       }
@@ -1035,6 +1063,11 @@ bool cudnn_backward_weight_(
       if (api.find_bwd_filter(handle.value, x_desc.value, y_desc.value, conv_desc.value, w_desc.value, 8, &found,
                               perf.data()) == CUDNN_STATUS_SUCCESS) {
         for (int k = 0; k < found; ++k) {
+          if (std::getenv("PLUSS_CUDNN_CONV_DEBUG") != nullptr) {
+            std::fprintf(stderr, "cudnn backward filter: algo %d status %d time %.3f ms workspace %zu\n", static_cast<int>(perf[static_cast<std::size_t>(k)].algo),
+                         static_cast<int>(perf[static_cast<std::size_t>(k)].status), static_cast<double>(perf[static_cast<std::size_t>(k)].time),
+                         perf[static_cast<std::size_t>(k)].memory);
+          }
           if (perf[static_cast<std::size_t>(k)].status == CUDNN_STATUS_SUCCESS) candidates.push_back(perf[static_cast<std::size_t>(k)].algo);
         }
       }
@@ -1233,7 +1266,8 @@ std::optional<Series> try_conv2d(
           pluss::codem::series_tape::accumulate_sensitivity(weight, grad_weight);
         }
         if (track_bias) {
-          Series grad_bias = go.sum(0).sum(1).sum(1);
+          Series grad_bias = pluss::series::undefined();
+          grad_bias = go.sum(0).sum(1).sum(1);
           if (grad_bias.scalar_type() != bias.scalar_type()) {
             grad_bias = grad_bias.to(bias.scalar_type());
           }

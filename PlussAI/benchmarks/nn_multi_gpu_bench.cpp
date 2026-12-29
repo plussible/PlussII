@@ -247,6 +247,55 @@ void accuracy(const Spec& spec, std::int64_t replicas, par::Reduce reduce) {
 
 // The parts of a two-device step, each timed alone (median of 10, after 3 that are not timed).
 // One device: where the time of a plain training step goes (forward, backward, optimizer step), whole batch.
+// The convolution model one operation at a time (each line is forward alone or forward and backward from a sum), to see
+// which operation the step goes to.
+void profile_conv_ops() {
+  const Config cfg = Config{}.with_dtype(ScalarType::Float32).with_platform(pluss::pCUDA);
+  pluss::nn::Conv conv(pluss::nn::ConvOptions{.in_channels = 1, .out_channels = 16, .kernel_size = {3, 3}, .padding = {1, 1}, .cfg = cfg, .seed = 21ULL});
+  pluss::nn::Fusion head(16 * 32 * 32, 1, true, cfg, 22ULL);
+  const Series x = pluss::series::randn({2048, 1, 32, 32}, cfg, 7ULL);
+  auto settle = [](const Series& s) { (void)s.sum().to(pluss::pCPU, ScalarType::Float64).item<double>(); };
+  auto time_it = [&](const char* what, auto&& fn) {
+    std::vector<double> times;
+    for (int i = 0; i < 13; ++i) {
+      const auto start = std::chrono::steady_clock::now();
+      fn();
+      const double ms = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() * 1e3;
+      if (i >= 3) times.push_back(ms);
+    }
+    std::cout << "  " << std::left << std::setw(58) << what << std::right << std::fixed << std::setprecision(2) << std::setw(10) << median(times) << " ms" << std::endl;
+  };
+  const auto clear_all = [&] {
+    for (auto* p : conv->parameters()) p->clear();
+    for (auto* p : head->parameters()) p->clear();
+  };
+  std::cout << "conv model, operation by operation\n";
+  time_it("convolution forward", [&] { settle(conv->forward(x)); });
+  time_it("convolution forward, tanh", [&] { settle(conv->forward(x).tanh()); });
+  time_it("convolution forward, tanh, head forward", [&] {
+    settle(head->forward(conv->forward(x).tanh().reshape({2048, 16 * 32 * 32})));
+  });
+  time_it("convolution forward and backward (from a sum)", [&] {
+    clear_all();
+    auto l = conv->forward(x).sum();
+    l.reverse();
+    settle(l);
+  });
+  time_it("convolution, tanh: forward and backward (from a sum)", [&] {
+    clear_all();
+    auto l = conv->forward(x).tanh().sum();
+    l.reverse();
+    settle(l);
+  });
+  time_it("whole model: forward and backward (from a sum)", [&] {
+    clear_all();
+    auto l = head->forward(conv->forward(x).tanh().reshape({2048, 16 * 32 * 32})).sum();
+    l.reverse();
+    settle(l);
+  });
+  std::cout << std::endl;
+}
+
 template <class Net>
 void profile_single(const Spec& spec) {
   const Config cfg = Config{}.with_dtype(ScalarType::Float32).with_platform(pluss::pCUDA);
@@ -479,6 +528,7 @@ int main(int argc, char** argv) {
   bool cpu = false;
   bool profiling = false;
   bool single = false;
+  std::string only;
   for (int i = 1; i < argc; ++i) {
     if (!std::strcmp(argv[i], "--devices") && i + 1 < argc) devices = std::min<std::int64_t>(devices, std::atoll(argv[++i]));
     else if (!std::strcmp(argv[i], "--runs") && i + 1 < argc) runs = std::atoi(argv[++i]);
@@ -486,6 +536,7 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[i], "--cpu")) cpu = true;
     else if (!std::strcmp(argv[i], "--profile")) profiling = true;
     else if (!std::strcmp(argv[i], "--single")) single = true;
+    else if (!std::strcmp(argv[i], "--only") && i + 1 < argc) only = argv[++i];
   }
   std::cout << "cuda devices used: " << devices << "\n";
   for (std::int64_t d = 0; d < devices; ++d) std::cout << "  device " << d << ": " << pluss::cuda::device_name(static_cast<std::int32_t>(d)) << "\n";
@@ -494,9 +545,12 @@ int main(int argc, char** argv) {
             << ", hardware threads " << std::thread::hardware_concurrency() << "\n\n";
 
   if (single) {
-    profile_single<Mlp>(Spec{"mlp 1024-4096-4096-1, batch 16384", {16384, 1024}, 0});
-    profile_single<Conv>(Spec{"conv 1->16 channels 3x3 on 32x32, batch 2048", {2048, 1, 32, 32}, 1});
-    profile_single<Lstm>(Spec{"lstm 1->256, 64 steps, batch 2048", {2048, 64, 1}, 2});
+    if (only.empty() || only == "mlp") profile_single<Mlp>(Spec{"mlp 1024-4096-4096-1, batch 16384", {16384, 1024}, 0});
+    if (only.empty() || only == "conv") {
+      profile_single<Conv>(Spec{"conv 1->16 channels 3x3 on 32x32, batch 2048", {2048, 1, 32, 32}, 1});
+      profile_conv_ops();
+    }
+    if (only.empty() || only == "lstm") profile_single<Lstm>(Spec{"lstm 1->256, 64 steps, batch 2048", {2048, 64, 1}, 2});
     return 0;
   }
   if (profiling) {

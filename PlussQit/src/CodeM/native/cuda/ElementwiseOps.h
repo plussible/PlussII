@@ -30,6 +30,9 @@ bool run_clamp(const Series& a, double low, double high, Series& out);
 bool run_lstm_step(const Series& gi, const Series& mm, const Series& c_prev, Series& packed, Series& h_out, Series& saved);
 bool run_lstm_step_backward(const Series& saved, const Series& c_prev, const Series& up, const Series& dh, const Series& dc,
                             Series& dg, Series& dcp);
+// The gradient of tanh (or sigmoid) from its output, in one pass; false when an operand is not a contiguous Float32 or
+// Float64 Series on the device.
+bool run_activation_backward(bool tanh_rule, const Series& g, const Series& y, Series& out);
 // One Adam update into fresh buffers (new parameter, first and second moment). False when an operand is not a contiguous
 // Float32 or Float64 Series on the device, in which case nothing was written.
 bool run_adam(const Series& p, const Series& g, const Series& m, const Series& v, Series& p_out, Series& m_out,

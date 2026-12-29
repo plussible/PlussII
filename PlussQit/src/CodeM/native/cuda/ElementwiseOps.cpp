@@ -116,6 +116,7 @@ bool run_lstm_step(const Series&, const Series&, const Series&, Series&, Series&
 bool run_lstm_step_backward(const Series&, const Series&, const Series&, const Series&, const Series&, Series&, Series&) {
   return false;
 }
+bool run_activation_backward(bool, const Series&, const Series&, Series&) { return false; }
 bool run_adam(const Series&, const Series&, const Series&, const Series&, Series&, Series&, Series&, double, double, double,
               double, double, double, double) { return false; }
 bool run_bitwise(BitwiseOp, const Series&, const Series&, Series&) { return false; }

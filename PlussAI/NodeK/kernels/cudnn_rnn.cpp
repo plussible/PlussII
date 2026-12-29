@@ -6,6 +6,9 @@
 #include <cctype>
 #include <cstdlib>
 #include <limits>
+#include <map>
+#include <tuple>
+#include <pluss/pluss.h>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -1356,6 +1359,343 @@ std::optional<std::tuple<Series, std::tuple<Series, Series>>> try_lstm(
   if (rnn_route_strict()) {
     PLUSS_FAIL("pluss::ai::lstm: strict cuDNN route requested but cuDNN RNN kernels are not compiled in this build");
   }
+  return std::nullopt;
+#endif
+}
+
+// ---- one LSTM layer through cuDNN's sequence API (forward and backward) -------------------------------------------------
+
+#if PLUSS_AI_HAS_CUDNN_RNN_KERNELS && PLUSS_AI_HAS_DLOPEN
+namespace {
+
+struct SeqApi {
+  bool ready{false};
+  std::string error{};
+  decltype(&cudnnCreate) create_handle{nullptr};
+  decltype(&cudnnGetErrorString) error_string{nullptr};
+  decltype(&cudnnCreateTensorDescriptor) create_tensor{nullptr};
+  decltype(&cudnnSetTensorNdDescriptor) set_tensor{nullptr};
+  decltype(&cudnnDestroyTensorDescriptor) destroy_tensor{nullptr};
+  decltype(&cudnnCreateRNNDescriptor) create_rnn{nullptr};
+  decltype(&cudnnDestroyRNNDescriptor) destroy_rnn{nullptr};
+  decltype(&cudnnSetRNNDescriptor_v8) set_rnn{nullptr};
+  decltype(&cudnnCreateRNNDataDescriptor) create_data{nullptr};
+  decltype(&cudnnSetRNNDataDescriptor) set_data{nullptr};
+  decltype(&cudnnDestroyRNNDataDescriptor) destroy_data{nullptr};
+  decltype(&cudnnGetRNNWeightSpaceSize) weight_size{nullptr};
+  decltype(&cudnnGetRNNTempSpaceSizes) temp_sizes{nullptr};
+  decltype(&cudnnGetRNNWeightParams) weight_params{nullptr};
+  decltype(&cudnnRNNForward) forward{nullptr};
+  decltype(&cudnnRNNBackwardData_v8) backward_data{nullptr};
+  decltype(&cudnnRNNBackwardWeights_v8) backward_weights{nullptr};
+};
+
+SeqApi& seq_api_() {
+  static SeqApi api;
+  static std::once_flag once;
+  std::call_once(once, [&]() {
+    if (!pluss::cuda::is_ready()) {
+      api.error = "CUDA runtime unavailable";
+      return;
+    }
+    for (const char* lib : {"libcudnn.so.9", "libcudnn_adv.so.9", "libcudnn_ops.so.9", "libcudnn.so.8", "libcudnn_adv.so.8",
+                            "libcudnn_ops.so.8"}) {
+      (void)dlopen(lib, RTLD_NOW | RTLD_GLOBAL);  // kept open for the life of the program
+    }
+    bool ok = true;
+    const auto get = [&](auto& fn, const char* name) {
+      fn = reinterpret_cast<std::remove_reference_t<decltype(fn)>>(dlsym(RTLD_DEFAULT, name));
+      if (fn == nullptr && ok) {
+        api.error = std::string("cuDNN symbol missing: ") + name;
+        ok = false;
+      }
+    };
+    get(api.create_handle, "cudnnCreate");
+    get(api.error_string, "cudnnGetErrorString");
+    get(api.create_tensor, "cudnnCreateTensorDescriptor");
+    get(api.set_tensor, "cudnnSetTensorNdDescriptor");
+    get(api.destroy_tensor, "cudnnDestroyTensorDescriptor");
+    get(api.create_rnn, "cudnnCreateRNNDescriptor");
+    get(api.destroy_rnn, "cudnnDestroyRNNDescriptor");
+    get(api.set_rnn, "cudnnSetRNNDescriptor_v8");
+    get(api.create_data, "cudnnCreateRNNDataDescriptor");
+    get(api.set_data, "cudnnSetRNNDataDescriptor");
+    get(api.destroy_data, "cudnnDestroyRNNDataDescriptor");
+    get(api.weight_size, "cudnnGetRNNWeightSpaceSize");
+    get(api.temp_sizes, "cudnnGetRNNTempSpaceSizes");
+    get(api.weight_params, "cudnnGetRNNWeightParams");
+    get(api.forward, "cudnnRNNForward");
+    get(api.backward_data, "cudnnRNNBackwardData_v8");
+    get(api.backward_weights, "cudnnRNNBackwardWeights_v8");
+    api.ready = ok;
+  });
+  return api;
+}
+
+// The descriptors of one layer's shape, shared by the forward pass and the backward rule that outlives it.
+struct SeqLayer {
+  const SeqApi* api{nullptr};
+  cudnnRNNDescriptor_t rnn{nullptr};
+  cudnnRNNDataDescriptor_t x{nullptr};
+  cudnnRNNDataDescriptor_t y{nullptr};
+  cudnnTensorDescriptor_t state{nullptr};
+  cudnnTensorDescriptor_t matrix{nullptr};
+  cudnnTensorDescriptor_t bias{nullptr};
+  std::size_t weight_bytes{0};
+  std::size_t work_bytes{0};
+  std::size_t reserve_bytes{0};
+  Series lengths = pluss::series::undefined();
+  SeqLayer() = default;
+  SeqLayer(const SeqLayer&) = delete;
+  SeqLayer& operator=(const SeqLayer&) = delete;
+  ~SeqLayer() {
+    if (api == nullptr) return;
+    if (rnn != nullptr) (void)api->destroy_rnn(rnn);
+    if (x != nullptr) (void)api->destroy_data(x);
+    if (y != nullptr) (void)api->destroy_data(y);
+    if (state != nullptr) (void)api->destroy_tensor(state);
+    if (matrix != nullptr) (void)api->destroy_tensor(matrix);
+    if (bias != nullptr) (void)api->destroy_tensor(bias);
+  }
+};
+
+bool seq_ok_(const SeqApi& api, cudnnStatus_t st, const char* what, std::string* why) {
+  if (st == CUDNN_STATUS_SUCCESS) return true;
+  if (why != nullptr) *why = std::string(what) + " failed: " + (api.error_string != nullptr ? api.error_string(st) : "cuDNN error");
+  return false;
+}
+
+void* seq_ptr_(const Series& s) { return const_cast<void*>(static_cast<const void*>(s.device_data())); }
+
+Series seq_pool_(std::size_t bytes) {
+  return pluss::series::empty({static_cast<std::int64_t>(std::max<std::size_t>(bytes, 1))}, ScalarType::UInt8, pluss::pCUDA);
+}
+
+// Moves the layer's weights in or out of cuDNN's weight space: the four input matrices and four recurrent matrices of an
+// LSTM (gate order input, forget, cell, output, as in the layer's own weights) and their two sets of biases.
+bool seq_copy_weights_(const SeqApi& api, cudnnHandle_t handle, const SeqLayer& layer, void* space, bool into_space, void* w_ih,
+                       void* w_hh, void* b_ih, void* b_hh, std::int64_t hidden, std::int64_t width, std::size_t item, std::string* why) {
+  for (int id = 0; id < 8; ++id) {
+    void* matrix = nullptr;
+    void* bias = nullptr;
+    if (!seq_ok_(api, api.weight_params(handle, layer.rnn, 0, layer.weight_bytes, space, id, layer.matrix, &matrix, layer.bias, &bias),
+                 "cudnnGetRNNWeightParams", why)) return false;
+    const bool recurrent = id >= 4;
+    const std::int64_t gate = recurrent ? id - 4 : id;
+    const std::size_t matrix_bytes = static_cast<std::size_t>(hidden * (recurrent ? hidden : width)) * item;
+    const std::size_t bias_bytes = static_cast<std::size_t>(hidden) * item;
+    char* matrix_side = static_cast<char*>(recurrent ? w_hh : w_ih) + static_cast<std::size_t>(gate) * matrix_bytes;
+    char* bias_side = static_cast<char*>(recurrent ? b_hh : b_ih) + static_cast<std::size_t>(gate) * bias_bytes;
+    if (matrix == nullptr || bias == nullptr) {
+      if (why != nullptr) *why = "cuDNN weight space has no matrix or bias for a gate";
+      return false;
+    }
+    const cudaMemcpyKind kind = cudaMemcpyDeviceToDevice;
+    if (into_space) {
+      if (cudaMemcpyAsync(matrix, matrix_side, matrix_bytes, kind, nullptr) != cudaSuccess ||
+          cudaMemcpyAsync(bias, bias_side, bias_bytes, kind, nullptr) != cudaSuccess) {
+        if (why != nullptr) *why = "copying weights into the cuDNN weight space failed";
+        return false;
+      }
+    } else if (cudaMemcpyAsync(matrix_side, matrix, matrix_bytes, kind, nullptr) != cudaSuccess ||
+               cudaMemcpyAsync(bias_side, bias, bias_bytes, kind, nullptr) != cudaSuccess) {
+      if (why != nullptr) *why = "copying gradients out of the cuDNN weight space failed";
+      return false;
+    }
+  }
+  return true;
+}
+
+}  // namespace
+#endif
+
+std::optional<std::tuple<Series, Series, Series>> lstm_layer_train(
+    const Series& input, const Series& h0, const Series& c0, const Series& weight_ih, const Series& weight_hh,
+    const Series& bias, const Series& bias_ih, const Series& bias_hh, bool split_bias) {
+#if PLUSS_AI_HAS_CUDNN_RNN_KERNELS && PLUSS_AI_HAS_DLOPEN
+  namespace tape = ::pluss::codem::series_tape;
+  if (!rnn_route_enabled()) return std::nullopt;
+  const bool strict = rnn_route_strict();
+  const auto refuse = [&](const std::string& why) -> std::optional<std::tuple<Series, Series, Series>> {
+    if (strict) PLUSS_FAIL("pluss::ai::lstm: strict cuDNN route failed: " + why);
+    return std::nullopt;
+  };
+  if (!input.defined() || input.platform() != pluss::pCUDA || input.dim() != 3 || h0.dim() != 2 || c0.dim() != 2) {
+    return std::nullopt;
+  }
+  const ScalarType type = input.scalar_type();
+  if (type != ScalarType::Float32 && type != ScalarType::Float64) return std::nullopt;
+  for (const Series* t : {&input, &h0, &c0, &weight_ih, &weight_hh}) {
+    if (!t->defined() || t->platform() != pluss::pCUDA || t->scalar_type() != type || t->device_index() != input.device_index()) {
+      return std::nullopt;
+    }
+  }
+  const std::int64_t steps = input.sizes()[0], batch = input.sizes()[1], width = input.sizes()[2], hidden = h0.sizes()[1];
+  if (steps <= 0 || batch <= 0 || hidden <= 0 || width <= 0 || weight_ih.sizes()[0] != 4 * hidden || weight_hh.sizes()[0] != 4 * hidden ||
+      weight_ih.sizes()[1] != width || weight_hh.sizes()[1] != hidden || h0.sizes()[0] != batch || c0.sizes()[0] != batch ||
+      c0.sizes()[1] != hidden || !in_int_range_(steps) || !in_int_range_(batch) || !in_int_range_(width) || !in_int_range_(hidden)) {
+    return std::nullopt;
+  }
+  SeqApi& api = seq_api_();
+  if (!api.ready) return refuse(api.error);
+
+  // The two bias vectors cuDNN keeps: the input side and the recurrent side. A single bias is the input side.
+  const pluss::cuda::DeviceGuard guard(input.device_index());
+  const bool tracked = tape::recording_enabled() &&
+                       (tape::tracks_slope(input) || tape::tracks_slope(h0) || tape::tracks_slope(c0) ||
+                        tape::tracks_slope(weight_ih) || tape::tracks_slope(weight_hh) ||
+                        (bias.defined() && tape::tracks_slope(bias)) || (bias_ih.defined() && tape::tracks_slope(bias_ih)) ||
+                        (bias_hh.defined() && tape::tracks_slope(bias_hh)));
+  std::optional<tape::DisableGrad> no_grad_scope;
+  no_grad_scope.emplace();
+  const Config zero_config = Config{}.with_dtype(type).with_platform(pluss::pCUDA);
+  const Series zero_bias = pluss::series::zeros({4 * hidden}, zero_config);
+  Series b_in = zero_bias, b_rec = zero_bias;
+  if (split_bias) {
+    if (bias_ih.defined()) b_in = bias_ih;
+    if (bias_hh.defined()) b_rec = bias_hh;
+  } else if (bias.defined()) {
+    b_in = bias;
+  }
+  for (const Series* b : {&b_in, &b_rec}) {
+    if (b->platform() != pluss::pCUDA || b->scalar_type() != type || b->numel() != 4 * hidden) return std::nullopt;
+  }
+
+  std::string why;
+  cudnnHandle_t handle = nullptr;
+  if (!seq_ok_(api, ::pluss::ai::kernels::cudnn::thread_handle(api.create_handle, &handle), "cudnnCreate", &why)) return refuse(why);
+
+  auto layer = std::make_shared<SeqLayer>();
+  layer->api = &api;
+  const cudnnDataType_t data_type = type == ScalarType::Float64 ? CUDNN_DATA_DOUBLE : CUDNN_DATA_FLOAT;
+  const cudnnMathType_t math_type = type == ScalarType::Float64 ? CUDNN_DEFAULT_MATH : CUDNN_FMA_MATH;
+  const std::size_t item = type == ScalarType::Float64 ? sizeof(double) : sizeof(float);
+  const int T = static_cast<int>(steps), B = static_cast<int>(batch), H = static_cast<int>(hidden), I = static_cast<int>(width);
+  const std::vector<int> lengths(static_cast<std::size_t>(B), T);
+  if (!seq_ok_(api, api.create_rnn(&layer->rnn), "cudnnCreateRNNDescriptor", &why) ||
+      !seq_ok_(api, api.set_rnn(layer->rnn, CUDNN_RNN_ALGO_STANDARD, CUDNN_LSTM, CUDNN_RNN_DOUBLE_BIAS, CUDNN_UNIDIRECTIONAL,
+                                CUDNN_LINEAR_INPUT, data_type, data_type, math_type, I, H, H, 1, nullptr, CUDNN_RNN_PADDED_IO_ENABLED),
+               "cudnnSetRNNDescriptor_v8", &why) ||
+      !seq_ok_(api, api.create_data(&layer->x), "cudnnCreateRNNDataDescriptor", &why) ||
+      !seq_ok_(api, api.create_data(&layer->y), "cudnnCreateRNNDataDescriptor", &why) ||
+      !seq_ok_(api, api.set_data(layer->x, data_type, CUDNN_RNN_DATA_LAYOUT_SEQ_MAJOR_UNPACKED, T, B, I, lengths.data(), nullptr),
+               "cudnnSetRNNDataDescriptor", &why) ||
+      !seq_ok_(api, api.set_data(layer->y, data_type, CUDNN_RNN_DATA_LAYOUT_SEQ_MAJOR_UNPACKED, T, B, H, lengths.data(), nullptr),
+               "cudnnSetRNNDataDescriptor", &why) ||
+      !seq_ok_(api, api.create_tensor(&layer->state), "cudnnCreateTensorDescriptor", &why) ||
+      !seq_ok_(api, api.create_tensor(&layer->matrix), "cudnnCreateTensorDescriptor", &why) ||
+      !seq_ok_(api, api.create_tensor(&layer->bias), "cudnnCreateTensorDescriptor", &why)) {
+    return refuse(why);
+  }
+  {
+    const int dims[3] = {1, B, H};
+    const int strides[3] = {B * H, H, 1};
+    if (!seq_ok_(api, api.set_tensor(layer->state, data_type, 3, dims, strides), "cudnnSetTensorNdDescriptor", &why)) return refuse(why);
+  }
+  if (!seq_ok_(api, api.weight_size(handle, layer->rnn, &layer->weight_bytes), "cudnnGetRNNWeightSpaceSize", &why) ||
+      !seq_ok_(api, api.temp_sizes(handle, layer->rnn, tracked ? CUDNN_FWD_MODE_TRAINING : CUDNN_FWD_MODE_INFERENCE, layer->x,
+                                   &layer->work_bytes, &layer->reserve_bytes),
+               "cudnnGetRNNTempSpaceSizes", &why)) {
+    return refuse(why);
+  }
+  // The length of every sequence is the full length, on the device, kept per shape.
+  {
+    thread_local std::map<std::tuple<int, int, int>, Series> kept;
+    const auto key = std::make_tuple(pluss::cuda::current_device(), T, B);
+    auto found = kept.find(key);
+    if (found == kept.end()) {
+      Series made = pluss::series::empty({static_cast<std::int64_t>(B)}, ScalarType::Int32, pluss::pCUDA);
+      if (cudaMemcpy(seq_ptr_(made), lengths.data(), static_cast<std::size_t>(B) * sizeof(int), cudaMemcpyHostToDevice) != cudaSuccess) {
+        return refuse("could not place the sequence lengths on the device");
+      }
+      found = kept.emplace(key, std::move(made)).first;
+    }
+    layer->lengths = found->second;
+  }
+
+  const Series x = input.contiguous();
+  const Series h_in = h0.contiguous();
+  const Series c_in = c0.contiguous();
+  const Series w_ih = weight_ih.contiguous();
+  const Series w_hh = weight_hh.contiguous();
+  const Series bi = b_in.contiguous();
+  const Series br = b_rec.contiguous();
+  Series weight_space = seq_pool_(layer->weight_bytes);
+  if (!seq_copy_weights_(api, handle, *layer, seq_ptr_(weight_space), true, seq_ptr_(w_ih), seq_ptr_(w_hh), seq_ptr_(bi), seq_ptr_(br),
+                         hidden, width, item, &why)) {
+    return refuse(why);
+  }
+  // Rows 0..T-1 are the outputs and row T is the last cell state, so that one tape operation has one result.
+  Series packed = pluss::codem::factory::empty(std::vector<std::int64_t>{steps + 1, batch, hidden}, type, pluss::pCUDA);
+  char* packed_base = static_cast<char*>(seq_ptr_(packed));
+  Series work = seq_pool_(layer->work_bytes);
+  Series reserve = seq_pool_(layer->reserve_bytes);
+  if (!seq_ok_(api, api.forward(handle, layer->rnn, tracked ? CUDNN_FWD_MODE_TRAINING : CUDNN_FWD_MODE_INFERENCE,
+                                static_cast<const int32_t*>(seq_ptr_(layer->lengths)), layer->x, seq_ptr_(x), layer->y, packed_base,
+                                layer->state, seq_ptr_(h_in), nullptr, layer->state, seq_ptr_(c_in),
+                                packed_base + static_cast<std::size_t>(steps * batch * hidden) * item, layer->weight_bytes,
+                                seq_ptr_(weight_space), layer->work_bytes, seq_ptr_(work), layer->reserve_bytes, seq_ptr_(reserve)),
+               "cudnnRNNForward", &why)) {
+    return refuse(why);
+  }
+
+  no_grad_scope.reset();
+  if (tracked) {
+    auto link = std::make_shared<tape::SourceLink>();
+    link->op_name = "lstm_layer";
+    link->parents = {input, h0, c0, weight_ih, weight_hh};
+    for (const Series* b : {&bias, &bias_ih, &bias_hh}) if (b->defined()) link->parents.push_back(*b);
+    link->higher_order_support = tape::HigherOrderSupport::Unsupported;
+    const Series packed_values = tape::separate(packed);
+    link->propagate = [=](const Series& arriving) {
+      tape::DisableGrad no_grad;
+      const pluss::cuda::DeviceGuard device(x.device_index());
+      std::string reason;
+      cudnnHandle_t h = nullptr;
+      PLUSS_CHECK(seq_ok_(api, ::pluss::ai::kernels::cudnn::thread_handle(api.create_handle, &h), "cudnnCreate", &reason), reason);
+      const Series up = arriving.contiguous();  // [T+1, B, H]
+      const char* up_base = static_cast<const char*>(seq_ptr_(up));
+      const void* y_ptr = seq_ptr_(packed_values);
+      Series dx = pluss::codem::factory::empty(std::vector<std::int64_t>{steps, batch, width}, type, pluss::pCUDA);
+      Series dh = pluss::codem::factory::empty(std::vector<std::int64_t>{batch, hidden}, type, pluss::pCUDA);
+      Series dc = pluss::codem::factory::empty(std::vector<std::int64_t>{batch, hidden}, type, pluss::pCUDA);
+      Series scratch = seq_pool_(layer->work_bytes);
+      PLUSS_CHECK(seq_ok_(api, api.backward_data(h, layer->rnn, static_cast<const int32_t*>(seq_ptr_(layer->lengths)), layer->y, y_ptr, up_base,
+                                                 layer->x, seq_ptr_(dx), layer->state, seq_ptr_(h_in), nullptr, seq_ptr_(dh), layer->state,
+                                                 seq_ptr_(c_in), up_base + static_cast<std::size_t>(steps * batch * hidden) * item,
+                                                 seq_ptr_(dc), layer->weight_bytes, seq_ptr_(weight_space), layer->work_bytes,
+                                                 seq_ptr_(scratch), layer->reserve_bytes, seq_ptr_(reserve)),
+                           "cudnnRNNBackwardData_v8", &reason), reason);
+      Series grad_space = seq_pool_(layer->weight_bytes);
+      PLUSS_CHECK(cudaMemsetAsync(seq_ptr_(grad_space), 0, layer->weight_bytes, nullptr) == cudaSuccess, "lstm: could not clear the gradient space");
+      PLUSS_CHECK(seq_ok_(api, api.backward_weights(h, layer->rnn, CUDNN_WGRAD_MODE_ADD, static_cast<const int32_t*>(seq_ptr_(layer->lengths)),
+                                                    layer->x, seq_ptr_(x), layer->state, seq_ptr_(h_in), layer->y, y_ptr, layer->weight_bytes,
+                                                    seq_ptr_(grad_space), layer->work_bytes, seq_ptr_(scratch), layer->reserve_bytes,
+                                                    seq_ptr_(reserve)),
+                           "cudnnRNNBackwardWeights_v8", &reason), reason);
+      Series dw_ih = pluss::codem::factory::empty(std::vector<std::int64_t>{4 * hidden, width}, type, pluss::pCUDA);
+      Series dw_hh = pluss::codem::factory::empty(std::vector<std::int64_t>{4 * hidden, hidden}, type, pluss::pCUDA);
+      Series db_ih = pluss::codem::factory::empty(std::vector<std::int64_t>{4 * hidden}, type, pluss::pCUDA);
+      Series db_hh = pluss::codem::factory::empty(std::vector<std::int64_t>{4 * hidden}, type, pluss::pCUDA);
+      PLUSS_CHECK(seq_copy_weights_(api, h, *layer, seq_ptr_(grad_space), false, seq_ptr_(dw_ih), seq_ptr_(dw_hh), seq_ptr_(db_ih),
+                                    seq_ptr_(db_hh), hidden, width, item, &reason), reason);
+      if (tape::tracks_slope(weight_ih)) tape::accumulate_sensitivity(weight_ih, dw_ih);
+      if (tape::tracks_slope(weight_hh)) tape::accumulate_sensitivity(weight_hh, dw_hh);
+      if (bias.defined() && tape::tracks_slope(bias)) tape::accumulate_sensitivity(bias, db_ih);
+      if (bias_ih.defined() && tape::tracks_slope(bias_ih)) tape::accumulate_sensitivity(bias_ih, db_ih);
+      if (bias_hh.defined() && tape::tracks_slope(bias_hh)) tape::accumulate_sensitivity(bias_hh, db_hh);
+      if (tape::tracks_slope(input)) tape::accumulate_sensitivity(input, dx);
+      if (tape::tracks_slope(h0)) tape::accumulate_sensitivity(h0, dh);
+      if (tape::tracks_slope(c0)) tape::accumulate_sensitivity(c0, dc);
+    };
+    tape::bind_source_link(packed, std::move(link));
+  }
+  const Series outputs = ::pluss::detail::nn::narrow_dim_(packed, 0, 0, steps);
+  const Series last_hidden = ::pluss::detail::nn::narrow_dim_(packed, 0, steps - 1, 1).reshape({batch, hidden});
+  const Series last_cell = ::pluss::detail::nn::narrow_dim_(packed, 0, steps, 1).reshape({batch, hidden});
+  return std::make_tuple(outputs, last_hidden, last_cell);
+#else
+  (void)input; (void)h0; (void)c0; (void)weight_ih; (void)weight_hh; (void)bias; (void)bias_ih; (void)bias_hh; (void)split_bias;
   return std::nullopt;
 #endif
 }
