@@ -1320,6 +1320,12 @@ pch = "none"
 [target.plussqit_codem_autodiff_tests.windows]
 flags = ["-include", "${project}/PlussQit/tests/support/windows_posix.h"]
 
+[target.series_cpu_baseline]
+default = false
+sources = ["PlussQit/benchmarks/series_cpu_baseline.cpp"]
+deps = ["plussqit_codem"]
+pch = "none"
+
 # The vector maths of Series (exp, log, sin, cos, softmax, log_softmax, logsumexp) against a double-precision reference. Its own main.
 [target.plussqit_codem_vector_math_tests]
 type = "test"
