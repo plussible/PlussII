@@ -1,6 +1,6 @@
 # Data-parallel training on several GPUs
 
-What this report covers: whether a step on two GPUs ends with the parameters of the one-GPU step, and how long a step takes with 1 and 2 GPUs, on the three GPU types of the University of Calgary ARC cluster that have two GPUs in one node. All runs are single-type: no ARC node holds two different GPU types for one process, so a team of unlike GPUs could not be run, and it is not claimed here. Programs: [`nn_multi_gpu_bench.cpp`](../../PlussAI/benchmarks/nn_multi_gpu_bench.cpp) (this report's tables) and the tests [`nn_multi_gpu_test.cpp`](../../PlussAI/test/nn_multi_gpu_test.cpp). Chapter: the parallel guide, "Training on several GPUs".
+What this report covers: whether a step on two GPUs ends with the parameters of the one-GPU step, and how long a step takes with 1 and 2 GPUs, on the three GPU types of the cluster that have two GPUs in one node. All runs are single-type: no node of the cluster holds two different GPU types for one process, so a team of unlike GPUs could not be run, and it is not claimed here. Programs: [`nn_multi_gpu_bench.cpp`](../../PlussAI/benchmarks/nn_multi_gpu_bench.cpp) (this report's tables) and the tests [`nn_multi_gpu_test.cpp`](../../PlussAI/test/nn_multi_gpu_test.cpp). Chapter: the parallel guide, "Training on several GPUs".
 
 ## Setup
 
@@ -85,7 +85,7 @@ The two cards of a node are identical, so the best sizing is equal shards, and e
 ## Not done, and why
 
 - **Four GPUs.** The 1/2/4-GPU run on the four-H100 node (job queued on `mgh5` in the `gpu-h100` partition) had not started when this report was written. No 4-GPU number is given.
-- **Mixed GPU types.** No ARC node holds two GPU types for one process, so the equal-against-speed-weighted comparison across types was not run.
+- **Mixed GPU types.** No node of the cluster holds two GPU types for one process, so the equal-against-speed-weighted comparison across types was not run.
 - **Speed-up.** The slow gradient copy and the slow concurrent convolution replicas above are the next things to fix; until then the 2-GPU speed-up is below 1 on the MLP and the convolution.
 - **Multi-node.** Not provided: one machine only.
 - **Comparison with torch DistributedDataParallel.** Not run: no torch with working NCCL was available on the cluster without installing it.
