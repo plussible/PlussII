@@ -1766,6 +1766,12 @@ each = ["PlussAI/benchmarks/classic_bench.cpp"]
 name = "{file}"
 deps = ["PlussMic"]
 
+[programs.plussqit_series_bench]
+default = false
+each = ["PlussQit/benchmarks/series_bench.cpp"]
+name = "{file}"
+deps = ["pluss"]
+
 [programs.plussai_executables]
 default = false
 each = ["PlussAI/examples/*.cpp"]

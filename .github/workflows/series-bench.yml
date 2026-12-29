@@ -1,0 +1,83 @@
+name: Series speed on GitHub machines
+
+# Times pluss::Series against torch and numpy on a Windows machine and, as a reference, a Linux machine of the same kind, with
+# the same program and script as the cluster runs. Each machine runs all three libraries in the one job, three times, so every
+# ratio comes from one machine. Started by hand; the numbers are uploaded as files and printed in the job log.
+on:
+  workflow_dispatch:
+
+jobs:
+  bench:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        env:
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: core.protectNTFS
+          GIT_CONFIG_VALUE_0: 'false'
+        with:
+          sparse-checkout: |
+            PlussAI
+            PlussMa
+            PlussMic
+            PlussPl
+            PlussQit
+            PlussTils
+            ExLibs
+            cmake
+            docs
+            examples
+            include
+            pluss
+            tools
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Python packages
+        shell: bash
+        run: |
+          python -m pip install pyyaml numpy
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install Linux development files
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev libx11-dev libxi-dev libfreetype-dev libsqlite3-dev
+
+      - name: The machine
+        shell: bash
+        run: |
+          python -c "import os, platform; print(platform.platform(), platform.processor(), os.cpu_count(), 'logical CPUs')"
+          if [ "$RUNNER_OS" = "Linux" ]; then lscpu | grep -E "Model name|^CPU\(s\)|Thread|Core|Flags" | cut -c1-200; else powershell -Command "Get-CimInstance Win32_Processor | Format-List Name,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed"; fi
+
+      - name: Compile pluss from this commit
+        shell: bash
+        run: python tools/bootstrap_pluss.py
+
+      - name: Build the Series timing program
+        shell: bash
+        run: tool/pluss build --release --build-dir build_bench plussqit_series_bench
+
+      - name: Time it, three times
+        shell: bash
+        run: |
+          exe="$(find build_bench -name 'series_bench*' -type f \( -name series_bench -o -name series_bench.exe \) | head -1)"
+          echo "program: $exe"
+          mkdir -p results
+          for i in 1 2 3; do
+            python PlussQit/benchmarks/series_bench.py "$exe" --json "results/series_${RUNNER_OS}_run$i.json" | tee "results/series_${RUNNER_OS}_run$i.md"
+          done
+
+      - name: Keep the numbers
+        uses: actions/upload-artifact@v4
+        with:
+          name: series-bench-${{ runner.os }}
+          path: results
