@@ -18,13 +18,15 @@ on:
       - .github/actions/rocky8/**
 
 env:
-  PACK: deps-6
+  PACK: deps-7
   # deps-6 adds OpenBLAS, built from source with its LAPACK (no Fortran) and the kernels of every CPU generation in one
   # library, on Linux (gcc-toolset-11, as deps-4) and Windows. The macOS archives are deps-4's, unchanged. (deps-5 had
   # OpenBLAS from vcpkg, without LAPACK and built with gcc 13; it is not used.)
   # deps-3 differs from deps-2 on Linux only (it adds FreeType, curl and SQLite); the macOS and Windows archives are
   # deps-2's, which are deps-1's, unchanged. Empty UNCHANGED_FROM to build every system anew.
-  UNCHANGED_FROM: deps-4
+  UNCHANGED_FROM: deps-6
+  # The Linux and Windows archives start from deps-4's, to which OpenBLAS is added.
+  BASE_FROM: deps-4
 
 permissions:
   contents: write
@@ -124,7 +126,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: pack-${{ matrix.name }}
-          path: plussii-*.tar.gz
+          path: plussii-${{ env.PACK }}-*.tar.gz
           if-no-files-found: error
 
   linux:
@@ -156,9 +158,9 @@ jobs:
         run: |
           dnf install -y 'dnf-command(config-manager)' || true
           curl -fsSL https://github.com/cli/cli/releases/download/v2.63.2/gh_2.63.2_linux_$([ "$(uname -m)" = aarch64 ] && echo arm64 || echo amd64).tar.gz | tar -xz
-          gh_2.63.2_linux_*/bin/gh release download "$UNCHANGED_FROM" --repo "$GITHUB_REPOSITORY" --pattern "plussii-*-${{ matrix.name }}.tar.gz"
+          gh_2.63.2_linux_*/bin/gh release download "$BASE_FROM" --repo "$GITHUB_REPOSITORY" --pattern "plussii-*-${{ matrix.name }}.tar.gz"
           mkdir "plussii-$PACK-${{ matrix.name }}"
-          tar -xzf plussii-"$UNCHANGED_FROM"-${{ matrix.name }}.tar.gz --strip-components=1 -C "plussii-$PACK-${{ matrix.name }}"
+          tar -xzf plussii-"$BASE_FROM"-${{ matrix.name }}.tar.gz --strip-components=1 -C "plussii-$PACK-${{ matrix.name }}"
 
       - name: Fetch OpenBLAS
         run: |
@@ -170,7 +172,7 @@ jobs:
       - name: Build OpenBLAS with LAPACK and the kernels of every CPU generation
         run: |
           cmake -S OpenBLAS-0.3.34 -B ob -G Ninja -DCMAKE_BUILD_TYPE=Release -DDYNAMIC_ARCH=ON -DNOFORTRAN=ON -DC_LAPACK=ON \
-            -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+            -DNUM_THREADS=256 -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
             -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_INSTALL_PREFIX="$PWD/ob_install"
           cmake --build ob --parallel "$(nproc)"
           cmake --install ob
@@ -193,6 +195,7 @@ jobs:
           cat > blas_check.cpp <<'EOF2'
           #include <cblas.h>
           #include <cstdio>
+          #include <cstdlib>
           #include <cstring>
           #include <vector>
           extern "C" void dgesv_(const int*, const int*, double*, const int*, int*, double*, const int*, int*);
@@ -206,6 +209,8 @@ jobs:
             dgesv_(&n, &one, m, &n, pivots, rhs, &n, &info);
             if (info != 0 || rhs[0] != 1 || rhs[1] != 2) { std::puts("wrong solve"); return 1; }
             if (!std::strstr(openblas_get_config(), "DYNAMIC_ARCH")) { std::puts("not a DYNAMIC_ARCH build"); return 1; }
+            const char* limit = std::strstr(openblas_get_config(), "MAX_THREADS=");
+            if (limit == nullptr || std::atoi(limit + 12) < 128) { std::puts("the thread table is too small"); return 1; }
             std::puts(openblas_get_config());
             return 0;
           }
@@ -223,7 +228,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: pack-${{ matrix.name }}
-          path: plussii-*.tar.gz
+          path: plussii-${{ env.PACK }}-*.tar.gz
           if-no-files-found: error
 
   windows:
@@ -237,9 +242,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download "$UNCHANGED_FROM" --repo "$GITHUB_REPOSITORY" --pattern "plussii-*-Windows-*"
+          gh release download "$BASE_FROM" --repo "$GITHUB_REPOSITORY" --pattern "plussii-*-Windows-*"
           mkdir "plussii-$PACK-Windows-AMD64"
-          tar -xzf plussii-"$UNCHANGED_FROM"-Windows-AMD64.tar.gz --strip-components=1 -C "plussii-$PACK-Windows-AMD64"
+          tar -xzf plussii-"$BASE_FROM"-Windows-AMD64.tar.gz --strip-components=1 -C "plussii-$PACK-Windows-AMD64"
           ls plussii-"$PACK"-Windows-AMD64
 
       - name: Fetch OpenBLAS
@@ -252,7 +257,7 @@ jobs:
         shell: cmd
         run: |
           call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
-          cmake -S OpenBLAS-0.3.34 -B ob -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_ASM_COMPILER=clang-cl "-DCMAKE_C_FLAGS=-w" "-DCMAKE_CXX_FLAGS=-w" -DDYNAMIC_ARCH=ON -DNOFORTRAN=ON -DC_LAPACK=ON -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DCMAKE_INSTALL_PREFIX=%CD%\ob_install
+          cmake -S OpenBLAS-0.3.34 -B ob -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_ASM_COMPILER=clang-cl "-DCMAKE_C_FLAGS=-w" "-DCMAKE_CXX_FLAGS=-w" -DDYNAMIC_ARCH=ON -DNOFORTRAN=ON -DC_LAPACK=ON -DNUM_THREADS=256 -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DCMAKE_INSTALL_PREFIX=%CD%\ob_install
           if errorlevel 1 exit /b 1
           cmake --build ob --parallel > ob_build.log 2>&1
           if errorlevel 1 (type ob_build.log | findstr /i /c:"error" /c:"FAILED" & exit /b 1)
@@ -283,6 +288,7 @@ jobs:
           cat > blas_check.cpp <<'EOF2'
           #include <cblas.h>
           #include <cstdio>
+          #include <cstdlib>
           #include <cstring>
           #include <vector>
           extern "C" void dgesv_(const int*, const int*, double*, const int*, int*, double*, const int*, int*);
@@ -300,6 +306,8 @@ jobs:
             dgesv_(&n, &one, m, &n, pivots, rhs, &n, &info);
             if (info != 0 || rhs[0] != 1 || rhs[1] != 2) { std::puts("wrong solve"); return 1; }
             if (!std::strstr(openblas_get_config(), "DYNAMIC_ARCH")) { std::puts("not a DYNAMIC_ARCH build"); return 1; }
+            const char* limit = std::strstr(openblas_get_config(), "MAX_THREADS=");
+            if (limit == nullptr || std::atoi(limit + 12) < 128) { std::puts("the thread table is too small"); return 1; }
             std::puts("large product");
             const int size = 1024;
             std::vector<float> x(size * size, 1.f), y(size * size, 1.f), z(size * size, 0.f);
@@ -329,7 +337,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: pack-Windows-AMD64
-          path: plussii-*.tar.gz
+          path: plussii-${{ env.PACK }}-*.tar.gz
           if-no-files-found: error
 
   publish:
