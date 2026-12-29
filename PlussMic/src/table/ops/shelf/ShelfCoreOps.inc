@@ -1466,6 +1466,30 @@ PLUSS_SHELF_FLOAT_UNARY(erf)
 PLUSS_SHELF_FLOAT_UNARY(erfc)
 PLUSS_SHELF_FLOAT_UNARY(lgamma)
 PLUSS_SHELF_FLOAT_UNARY(sigmoid)
+
+// The cube root keeps the sign, so a negative number has a real root. It is built from the logarithm of the size, which reads a
+// whole-number column as Float64 first.
+Shelf Shelf::cbrt() const {
+  PLUSS_CHECK(kind() == ShelfKind::Series, "Shelf::cbrt is only valid for Series payload");
+  return sign().mul(abs().log().div(3.0).exp());
+}
+
+Shelf Shelf::exp2() const {
+  PLUSS_CHECK(kind() == ShelfKind::Series, "Shelf::exp2 is only valid for Series payload");
+  return rpow(2.0);
+}
+
+// ln(p / (1 - p)); a value outside 0 .. 1 gives NaN and 0 or 1 give infinity, as the logarithm does.
+Shelf Shelf::logit() const {
+  PLUSS_CHECK(kind() == ShelfKind::Series, "Shelf::logit is only valid for Series payload");
+  return astype(pluss::codem::ScalarType::Float64).div(rsub(1.0)).log();
+}
+
+// The part after the point, with the sign of the value: -2.5 gives -0.5.
+Shelf Shelf::frac() const {
+  PLUSS_CHECK(kind() == ShelfKind::Series, "Shelf::frac is only valid for Series payload");
+  return sub(trunc());
+}
 #undef PLUSS_SHELF_FLOAT_UNARY
 
 Shelf& Shelf::fillnull_(double value) {
@@ -2871,6 +2895,12 @@ std::optional<pluss::Series> observed_median_in_place(const Shelf& shelf) {
   auto out = pluss::series::empty({1}, pluss::codem::ScalarType::Float64);
   *reinterpret_cast<double*>(out.raw_data()) = median;
   return out;
+}
+
+// The median of the distances from the median: a spread that one extreme value cannot move.
+ShelfValue Shelf::mad() const {
+  PLUSS_CHECK(kind() == ShelfKind::Series, "Shelf::mad is only valid for Series payload");
+  return sub(median().to_dbl()).abs().median();
 }
 
 ShelfValue Shelf::median() const {

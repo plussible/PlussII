@@ -1749,6 +1749,25 @@ void test_shelf_elementwise_maths() {
   const auto integers = Shelf(pluss::make_series(std::vector<std::int64_t>{4, 9}));
   near(integers.sqrt().as_series().host<double>()[1], 3.0, 1e-12,
        "Shelf::sqrt should read integer columns as Float64");
+  // The cube root keeps the sign, exp2 and logit follow their definitions, frac keeps the sign, and mad is the median of the
+  // distances from the median.
+  const auto signed_values = Shelf(pluss::make_series(std::vector<double>{-27.0, 8.0, 0.0}));
+  const auto roots = signed_values.cbrt().as_series().host<double>();
+  near(roots[0], -3.0, 1e-9, "Shelf::cbrt should keep the sign of a negative number");
+  near(roots[1], 2.0, 1e-9, "Shelf::cbrt should give the cube root");
+  near(roots[2], 0.0, 1e-12, "Shelf::cbrt of zero is zero");
+  near(Shelf(pluss::make_series(std::vector<std::int64_t>{3, 10})).exp2().as_series().host<double>()[1], 1024.0, 1e-9,
+       "Shelf::exp2 should read whole numbers as exponents");
+  const auto odds = Shelf(pluss::make_series(std::vector<double>{0.25, 0.5, 2.0})).logit().as_series().host<double>();
+  near(odds[0], std::log(1.0 / 3.0), 1e-12, "Shelf::logit should be ln(p / (1 - p))");
+  near(odds[1], 0.0, 1e-12, "Shelf::logit of one half is zero");
+  expect(std::isnan(odds[2]), "Shelf::logit outside 0 .. 1 should be NaN");
+  const auto parts = Shelf(pluss::make_series(std::vector<double>{-2.5, 2.25, 3.0})).frac().as_series().host<double>();
+  near(parts[0], -0.5, 1e-12, "Shelf::frac should keep the sign");
+  near(parts[1], 0.25, 1e-12, "Shelf::frac should be the part after the point");
+  near(parts[2], 0.0, 1e-12, "Shelf::frac of a whole number is zero");
+  near(Shelf(pluss::make_series(std::vector<double>{1.0, 2.0, 3.0, 4.0, 100.0})).mad().to_dbl(), 1.0, 1e-12,
+       "Shelf::mad should not move with one extreme value");
   // A scalar with a fraction is not cut to a whole number because the column holds whole numbers.
   near(integers.pow(0.5).as_series().host<double>()[1], 3.0, 1e-12, "Shelf::pow(0.5) of a whole-number column should be a square root");
   near(integers.rpow(0.5).as_series().host<double>()[0], std::pow(0.5, 4.0), 1e-12, "Shelf::rpow(0.5) of a whole-number column should keep the base");

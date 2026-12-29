@@ -555,6 +555,10 @@ public:
   Shelf erfc() const;
   Shelf lgamma() const;
   Shelf sigmoid() const;
+  Shelf cbrt() const;
+  Shelf exp2() const;
+  Shelf logit() const;
+  Shelf frac() const;
 
   // Explicit mutating transforms (copy-on-write when shared).
   Shelf& fillnull_(double value);
@@ -625,6 +629,7 @@ public:
   ShelfValue all(bool skipnull = true) const;
   ShelfValue mean() const;
   ShelfValue median() const;
+  ShelfValue mad() const;
   ShelfValue min() const;
   ShelfValue max() const;
   ShelfValue csmin() const;
