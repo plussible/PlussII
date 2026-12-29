@@ -63,7 +63,7 @@ PLUSS_BINARY(Div, hn::Div, x / y)
 PLUSS_UNARY(Neg, hn::Neg(v), -s)
 PLUSS_UNARY(Abs, hn::Abs(v), std::fabs(s))
 PLUSS_UNARY(Sqrt, hn::Sqrt(v), std::sqrt(s))
-PLUSS_UNARY(Relu, hn::IfThenElse(hn::Or(hn::Gt(v, hn::Zero(d)), hn::Ne(v, v)), v, hn::Zero(d)), (s > 0 || s != s) ? s : 0)
+PLUSS_UNARY(Relu, hn::IfThenElse(hn::Or(hn::Gt(v, hn::Zero(d)), hn::IsNaN(v)), v, hn::Zero(d)), (s > 0 || s != s) ? s : 0)
 #undef PLUSS_UNARY
 
 // ---- float32 functions computed in float64 and rounded once --------------------------------------------------------------------
@@ -95,19 +95,22 @@ void ViaDouble(const float* x, float* o, size_t n, DomainFn domain, VecFn fn, Sc
   }
 // Ranges: the float64 function is valid over the whole range, and the range is narrowed to where the float32 result is neither
 // infinite nor a not-a-number, so that the library handles the edges.
+// A function with f(-0) = -0 and f(+0) = +0 returns the input where it is zero, so the sign of a zero is kept.
+#define PLUSS_KEEP_ZERO(EXPR) hn::IfThenElse(hn::Eq(v, hn::Zero(d)), v, EXPR)
 #define PLUSS_BETWEEN(LO, HI) hn::And(hn::Gt(v, hn::Set(d, LO)), hn::Lt(v, hn::Set(d, HI)))
 PLUSS_VIA_DOUBLE(Exp, PLUSS_BETWEEN(-103.0, 88.0), hn::Exp(d, v), std::exp(s))
 PLUSS_VIA_DOUBLE(Exp2, PLUSS_BETWEEN(-149.0, 127.0), hn::Exp2(d, v), std::exp2(s))
-PLUSS_VIA_DOUBLE(Expm1, PLUSS_BETWEEN(-100.0, 88.0), hn::Expm1(d, v), std::expm1(s))
+PLUSS_VIA_DOUBLE(Expm1, PLUSS_BETWEEN(-100.0, 88.0), PLUSS_KEEP_ZERO(hn::Expm1(d, v)), std::expm1(s))
 PLUSS_VIA_DOUBLE(Log, PLUSS_BETWEEN(0.0, 3.0e38), hn::Log(d, v), std::log(s))
 PLUSS_VIA_DOUBLE(Log2, PLUSS_BETWEEN(0.0, 3.0e38), hn::Log2(d, v), std::log2(s))
 PLUSS_VIA_DOUBLE(Log10, PLUSS_BETWEEN(0.0, 3.0e38), hn::Log10(d, v), std::log10(s))
-PLUSS_VIA_DOUBLE(Log1p, PLUSS_BETWEEN(-1.0, 3.0e38), hn::Log1p(d, v), std::log1p(s))
-PLUSS_VIA_DOUBLE(Sin, PLUSS_BETWEEN(-39000.0, 39000.0), hn::Sin(d, v), std::sin(s))
+PLUSS_VIA_DOUBLE(Log1p, PLUSS_BETWEEN(-1.0, 3.0e38), PLUSS_KEEP_ZERO(hn::Log1p(d, v)), std::log1p(s))
+PLUSS_VIA_DOUBLE(Sin, PLUSS_BETWEEN(-39000.0, 39000.0), PLUSS_KEEP_ZERO(hn::Sin(d, v)), std::sin(s))
 PLUSS_VIA_DOUBLE(Cos, PLUSS_BETWEEN(-39000.0, 39000.0), hn::Cos(d, v), std::cos(s))
-PLUSS_VIA_DOUBLE(Tanh, PLUSS_BETWEEN(-100.0, 100.0), hn::Tanh(d, v), std::tanh(s))
-PLUSS_VIA_DOUBLE(Sinh, PLUSS_BETWEEN(-88.0, 88.0), hn::Sinh(d, v), std::sinh(s))
+PLUSS_VIA_DOUBLE(Tanh, PLUSS_BETWEEN(-100.0, 100.0), PLUSS_KEEP_ZERO(hn::Tanh(d, v)), std::tanh(s))
+PLUSS_VIA_DOUBLE(Sinh, PLUSS_BETWEEN(-88.0, 88.0), PLUSS_KEEP_ZERO(hn::Sinh(d, v)), std::sinh(s))
 #undef PLUSS_BETWEEN
+#undef PLUSS_KEEP_ZERO
 #undef PLUSS_VIA_DOUBLE
 
 const char* TargetOf() { return hwy::TargetName(HWY_TARGET); }

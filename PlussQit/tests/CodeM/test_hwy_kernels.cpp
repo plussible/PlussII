@@ -83,7 +83,10 @@ void check_unary_exact(const char* name, VecFn kernel, ScalarFn scalar) {
       for (std::size_t i = 0; i < n; ++i) want[offset + i] = scalar(a[offset + i]);
       kernel(a.data() + offset, out.data() + offset, n);
       std::size_t bad = 0;
-      for (std::size_t i = 0; i < n + 8; ++i) bad += !same(out[i], want[i]);
+      for (std::size_t i = 0; i < n + 8; ++i) {
+        if (!same(out[i], want[i]) && bad++ == 0 && g_failures < 3)
+          std::cerr << name << " " << ty << ": x=" << a[i] << " got " << out[i] << " want " << want[i] << "\n";
+      }
       expect(bad == 0, std::string(name) + " " + ty + " n=" + std::to_string(n) + " offset=" + std::to_string(offset) + ": " + std::to_string(bad) + " differ");
       auto place = a;
       kernel(place.data() + offset, place.data() + offset, n);
@@ -199,7 +202,7 @@ int main() {
     check_maths("sin", [](auto... p) { hk::sin(p...); }, [](float x) { return std::sin(x); }, [](double x) { return std::sin(x); }, R{{-4, 4}, {-50000, 50000}}, bound);
     check_maths("cos", [](auto... p) { hk::cos(p...); }, [](float x) { return std::cos(x); }, [](double x) { return std::cos(x); }, R{{-4, 4}, {-50000, 50000}}, bound);
     check_maths("tanh", [](auto... p) { hk::tanh(p...); }, [](float x) { return std::tanh(x); }, [](double x) { return std::tanh(x); }, R{{-1, 1}, {-12, 12}}, bound);
-    check_maths("sinh", [](auto... p) { hk::sinh(p...); }, [](float x) { return std::sinh(x); }, [](double x) { return std::sinh(x); }, R{{-1, 1}, {-100, 100}}, bound);
+    check_maths("sinh", [](auto... p) { hk::sinh(p...); }, [](float x) { return std::sinh(x); }, [](double x) { return std::sinh(x); }, R{{-1, 1}, {-100, 100}}, 1.6);  // beyond 88 the C library answers, and its own error there is up to 1.5
     check_series();
   } catch (const std::exception& e) {
     std::cerr << "exception: " << e.what() << "\n";
