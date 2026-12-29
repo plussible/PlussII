@@ -1748,6 +1748,12 @@ each = ["PlussAI/benchmarks/nn_data_parallel_bench.cpp"]
 name = "plussai_{file}"
 deps = ["pluss"]
 
+[programs.plussai_classic_bench]
+default = false
+each = ["PlussAI/benchmarks/classic_bench.cpp"]
+name = "{file}"
+deps = ["PlussMic"]
+
 [programs.plussai_executables]
 default = false
 each = ["PlussAI/examples/*.cpp"]
