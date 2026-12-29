@@ -1315,6 +1315,13 @@ pch = "none"
 [target.plussqit_codem_autodiff_tests.windows]
 flags = ["-include", "${project}/PlussQit/tests/support/windows_posix.h"]
 
+# The vector maths of Series (exp, log, sin, cos, softmax, log_softmax, logsumexp) against a double-precision reference. Its own main.
+[target.plussqit_codem_vector_math_tests]
+type = "test"
+sources = ["PlussQit/tests/CodeM/test_vector_math_cpu.cpp"]
+deps = ["plussqit_codem"]
+pch = "none"
+
 # Series against torch, with the Apple GPU cases (they run on a Mac; elsewhere they are skipped).
 [target.plussqit_codem_series_torch_parity_tests]
 type = "test"
