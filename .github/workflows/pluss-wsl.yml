@@ -1,7 +1,7 @@
 name: pluss on WSL
 
-# PlussII built and tested by `pluss` inside Ubuntu on Windows Subsystem for Linux, on a Windows machine. WSL 2 is tried first; a
-# GitHub-hosted Windows machine may only offer WSL 1, and the log says which version ran. The project is copied into the Linux
+# PlussII built and tested by `pluss` inside Ubuntu on Windows Subsystem for Linux, on a Windows machine. WSL 2 runs on the GitHub-hosted Windows machine; the log
+# shows its kernel. The project is copied into the Linux
 # file system first, as a user should work (the Windows drives are slow and keep different file permissions).
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wsl-version: [2, 1]
+        wsl-version: [2]  # WSL 1 translates system calls and is not a target; its one trial here ended without a result
     runs-on: windows-2022
     timeout-minutes: 150
     env:
