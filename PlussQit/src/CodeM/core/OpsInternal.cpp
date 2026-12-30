@@ -6,6 +6,11 @@
 
 namespace pluss::msharp {
 
+std::atomic<unsigned>& active_tasks() noexcept {
+  static std::atomic<unsigned> count{0};
+  return count;
+}
+
 bool& parallel_worker_flag() noexcept {
   thread_local bool flag = false;
   return flag;

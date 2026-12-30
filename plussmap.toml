@@ -2871,3 +2871,15 @@ sources = ["PlussQit/tests/CodeM/test_series_tape_threads.cpp"]
 deps = ["plussqit_codem"]
 include = ["PlussQit/src"]
 pch = "none"
+
+[target.series_msharp]
+default = false
+sources = ["PlussQit/benchmarks/series_msharp.cpp"]
+deps = ["plussqit_codem"]
+pch = "none"
+
+[target.plussqit_msharp_tests]
+type = "test"
+sources = ["PlussQit/tests/CodeM/test_msharp.cpp"]
+deps = ["plussqit_codem"]
+pch = "none"
