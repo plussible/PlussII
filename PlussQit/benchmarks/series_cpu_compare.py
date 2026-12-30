@@ -37,11 +37,15 @@ def tensor(m, n, seed, dtype):
 def functions(row, dtype, use_torch=False):
     op, m, n, k = (row[key] for key in ("op", "m", "n", "k"))
     a = tensor(m, k or n, 1, dtype)
-    b = tensor(k or (1 if op == "broadcast" else m), n, 2, dtype)
+    b = tensor(k or (1 if op in ("broadcast", "gt_row", "where_row") else m), n, 2, dtype)
+    if op == "div":
+        b += 3
     if op == "offset":
         a.fill(1e8 if row["bits"] == 32 else 1e16)
     if use_torch:
         a, b = torch.from_numpy(a), torch.from_numpy(b)
+
+    mask = b > 0 if op == "where_row" else None
 
     def rows():
         mx = a.max(axis=1, keepdims=True)
@@ -59,6 +63,9 @@ def functions(row, dtype, use_torch=False):
         "mm": lambda: a @ b, "blas": lambda: a @ b,
         "add": lambda: a + b, "broadcast": lambda: a + b, "mul": lambda: a * b,
         "relu": lambda: a.relu() if use_torch else np.maximum(a, 0),
+        "sub": lambda: a-b, "div": lambda: a/b, "gt_row": lambda: a>b,
+        "scalar_add": lambda: a+2.0,
+        "where_row": lambda: torch.where(mask,a,b) if use_torch else np.where(mask,a,b),
         "sum": lambda: a.sum(), "std": lambda: a.std() if use_torch else a.std(ddof=1),
         "row_sum": lambda: a.sum(1), "transpose_sum": lambda: view.sum(1),
         "exp": lambda: a.exp() if use_torch else np.exp(a),

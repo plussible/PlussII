@@ -24,13 +24,9 @@ static void cmp_contiguous_fast_(const Series& a, const Series& b, const Series&
   const auto* ap = reinterpret_cast<const T*>(a.raw_data());
   const auto* bp = reinterpret_cast<const T*>(b.raw_data());
   const auto n = out.numel();
-#if defined(__clang__)
-#pragma clang loop vectorize(enable)
-#pragma clang loop interleave(enable)
-#endif
-  for (std::int64_t i = 0; i < n; ++i) {
-    outp[i] = pred(ap[i], bp[i]) ? 1 : 0;
-  }
+  pluss::msharp::parallel_for(0,n,1LL<<17,[&](auto first, auto last) {
+    for (auto i=first;i<last;++i) outp[i] = pred(ap[i],bp[i]);
+  });
 }
 
 template <class T, class Pred>
@@ -43,8 +39,21 @@ static void cmp_loop(const Series& a, const Series& b, const Series& out, Pred&&
   auto* outp = reinterpret_cast<std::uint8_t*>(const_cast<std::byte*>(out.raw_data()));
   const auto* ap = reinterpret_cast<const T*>(a.raw_data());
   const auto* bp = reinterpret_cast<const T*>(b.raw_data());
-  it.for_each_index([&](std::int64_t lin, std::int64_t ao, std::int64_t bo, std::int64_t) {
-    outp[lin] = pred(ap[ao], bp[bo]) ? 1 : 0;
+  it.for_each_run([&](auto at, auto ao, auto bo, auto n, auto sa, auto sb) {
+    const T* x = ap + ao;
+    const T* y = bp + bo;
+    auto* dst = outp + at;
+    if (sa == 1 && sb == 1) {
+      for (std::int64_t i=0;i<n;++i) dst[i] = pred(x[i], y[i]);
+    } else if (sa == 1 && sb == 0) {
+      const T held = *y;
+      for (std::int64_t i=0;i<n;++i) dst[i] = pred(x[i], held);
+    } else if (sa == 0 && sb == 1) {
+      const T held = *x;
+      for (std::int64_t i=0;i<n;++i) dst[i] = pred(held, y[i]);
+    } else {
+      for (std::int64_t i=0;i<n;++i) dst[i] = pred(x[i*sa], y[i*sb]);
+    }
   });
 }
 

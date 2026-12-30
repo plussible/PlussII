@@ -77,8 +77,8 @@ static void run_span(const Series& a, const Series& b, Series& out,
 }
 
 template <class T, class Op>
-static void binary_apply(const Series& a, const Series& b, Series& out, Op&& op) {
-  if (fast_contiguous_binary_ok_(a,b,out)) { fast_contiguous_binary_<T>(a,b,out,op); return; }
+static void binary_apply(const Series& a, const Series& b, Series& out, Op&& op, dispatch::Binary<T> span = nullptr) {
+  if (!span && fast_contiguous_binary_ok_(a,b,out)) { fast_contiguous_binary_<T>(a,b,out,op); return; }
   SeriesIterator it = SeriesIterator::binary(a, b, out);
   const auto* ap = reinterpret_cast<const T*>(a.raw_data());
   const auto* bp = reinterpret_cast<const T*>(b.raw_data());
@@ -90,6 +90,7 @@ static void binary_apply(const Series& a, const Series& b, Series& out, Op&& op)
     const T* y = bp + bo;
     // The usual shapes (both running, or one of them held) get loops the compiler can vectorise.
     if (sa == 1 && sb == 1) {
+      if (span && n >= 32) return span(x,y,to,n);
       for (std::int64_t i = 0; i < n; ++i) to[i] = op(x[i], y[i]);
     } else if (sa == 1 && sb == 0) {
       const T held = *y;
@@ -104,6 +105,42 @@ static void binary_apply(const Series& a, const Series& b, Series& out, Op&& op)
 }
 
 
+
+// One dispatch per expression, including row broadcasts. The iterator
+// handles outer strides and supplies contiguous runs without expanding rows.
+template<class T, class Op>
+static void arithmetic_apply(const Series& a, const Series& b, Series& out,
+                             dispatch::Binary<T> dispatch::SpanOps<T>::*member, Op op) {
+  const auto& table = dispatch::arithmetic();
+  const auto& ops = [&]() -> const dispatch::SpanOps<T>& {
+    if constexpr (std::is_same_v<T,float>) return table.f32;
+    else return table.f64;
+  }();
+  auto fn = ops.*member;
+  if (fast_contiguous_binary_ok_(a,b,out))
+    return run_span(a,b,out,fn,table.selected.route);
+  // Hold a scalar once for the whole flattened input. No per-row
+  // iterator state, expanded buffer or change to operand order.
+  if (out.numel() == 0) return;
+  if (a.numel() == 1 || b.numel() == 1) {
+    const bool left = a.numel() == 1;
+    const auto& dense = left ? b : a;
+    if (dense.is_contiguous() && out.is_contiguous() && dense.numel() == out.numel()) {
+      const T value = *reinterpret_cast<const T*>((left ? a : b).raw_data());
+      auto* dst = reinterpret_cast<T*>(out.raw_data());
+      const auto* src = reinterpret_cast<const T*>(dense.raw_data());
+      pluss::msharp::parallel_for(0,out.numel(),1LL<<17,[&](auto first, auto last) {
+        if (left) {
+          for (auto i=first;i<last;++i) dst[i] = op(value,src[i]);
+        } else {
+          for (auto i=first;i<last;++i) dst[i] = op(src[i],value);
+        }
+      });
+      return;
+    }
+  }
+  binary_apply<T>(a,b,out,op,fn);
+}
 
 template <class T, class Op>
 static void unary_apply(const Series& a, Series& out, Op&& op) {
@@ -150,8 +187,8 @@ static void unary_half_apply(const Series& a, Series& out, Op&& op, FromF32&& fr
   void name(const Series& a, const Series& b, const Series& out_) { \
     auto& out = const_cast<Series&>(out_); \
     switch (a.scalar_type()) { \
-      case ScalarType::Float64: binary_apply<double>(a,b,out,[](double x,double y){ return (double)(x OP y); }); return; \
-      case ScalarType::Float32: binary_apply<float>(a,b,out,[](float x,float y){ return (float)(x OP y); }); return; \
+      case ScalarType::Float64: arithmetic_apply<double>(a,b,out,&dispatch::SpanOps<double>::name,[](double x,double y){ return (double)(x OP y); }); return; \
+      case ScalarType::Float32: arithmetic_apply<float>(a,b,out,&dispatch::SpanOps<float>::name,[](float x,float y){ return (float)(x OP y); }); return; \
       case ScalarType::Float16: binary_half_apply<Float16>(a,b,out,[](float x,float y){ return (float)(x OP y); }, float16_from_float, float16_to_float); return; \
       case ScalarType::BFloat16: binary_half_apply<BFloat16>(a,b,out,[](float x,float y){ return (float)(x OP y); }, bfloat16_from_float, bfloat16_to_float); return; \
       case ScalarType::Complex64: binary_apply<Complex64>(a,b,out,[](Complex64 x, Complex64 y){ return x OP y; }); return; \
@@ -175,19 +212,9 @@ DISPATCH_BINARY_INTS(div, /)
 
 void add(const Series& a, const Series& b, const Series& out_) {
   auto& out = const_cast<Series&>(out_);
-  if (fast_contiguous_binary_ok_(a, b, out)) {
-    if (a.scalar_type() == ScalarType::Float32) {
-      const auto& table = dispatch::arithmetic();
-      return run_span(a, b, out, table.f32.add, table.selected.route);
-    }
-    if (a.scalar_type() == ScalarType::Float64) {
-      const auto& table = dispatch::arithmetic();
-      return run_span(a, b, out, table.f64.add, table.selected.route);
-    }
-  }
   switch (a.scalar_type()) {
-    case ScalarType::Float64: binary_apply<double>(a,b,out,[](double x,double y){ return x + y; }); return;
-    case ScalarType::Float32: binary_apply<float>(a,b,out,[](float x,float y){ return x + y; }); return;
+    case ScalarType::Float64: arithmetic_apply<double>(a,b,out,&dispatch::SpanOps<double>::add,[](double x,double y){ return x + y; }); return;
+    case ScalarType::Float32: arithmetic_apply<float>(a,b,out,&dispatch::SpanOps<float>::add,[](float x,float y){ return x + y; }); return;
     case ScalarType::Float16: binary_half_apply<Float16>(a,b,out,[](float x,float y){ return x + y; }, float16_from_float, float16_to_float); return;
     case ScalarType::BFloat16: binary_half_apply<BFloat16>(a,b,out,[](float x,float y){ return x + y; }, bfloat16_from_float, bfloat16_to_float); return;
     case ScalarType::Complex64: binary_apply<Complex64>(a,b,out,[](Complex64 x, Complex64 y){ return x + y; }); return;
@@ -206,24 +233,14 @@ void add(const Series& a, const Series& b, const Series& out_) {
 
 void mul(const Series& a, const Series& b, const Series& out_) {
   auto& out = const_cast<Series&>(out_);
-  if (fast_contiguous_binary_ok_(a, b, out)) {
-    if (a.scalar_type() == ScalarType::Float32) {
-      const auto& table = dispatch::arithmetic();
-      return run_span(a, b, out, table.f32.mul, table.selected.route);
-    }
-    if (a.scalar_type() == ScalarType::Float64) {
-      const auto& table = dispatch::arithmetic();
-      return run_span(a, b, out, table.f64.mul, table.selected.route);
-    }
-  }
   switch (a.scalar_type()) {
     case ScalarType::Bool:
       binary_apply<std::uint8_t>(a, b, out, [](std::uint8_t x, std::uint8_t y) {
         return static_cast<std::uint8_t>((x != 0) && (y != 0));
       });
       return;
-    case ScalarType::Float64: binary_apply<double>(a,b,out,[](double x,double y){ return x * y; }); return;
-    case ScalarType::Float32: binary_apply<float>(a,b,out,[](float x,float y){ return x * y; }); return;
+    case ScalarType::Float64: arithmetic_apply<double>(a,b,out,&dispatch::SpanOps<double>::mul,[](double x,double y){ return x * y; }); return;
+    case ScalarType::Float32: arithmetic_apply<float>(a,b,out,&dispatch::SpanOps<float>::mul,[](float x,float y){ return x * y; }); return;
     case ScalarType::Float16: binary_half_apply<Float16>(a,b,out,[](float x,float y){ return x * y; }, float16_from_float, float16_to_float); return;
     case ScalarType::BFloat16: binary_half_apply<BFloat16>(a,b,out,[](float x,float y){ return x * y; }, bfloat16_from_float, bfloat16_to_float); return;
     case ScalarType::Complex64: binary_apply<Complex64>(a,b,out,[](Complex64 x, Complex64 y){ return x * y; }); return;

@@ -33,7 +33,7 @@ def compare(left, right):
         if a.shape != b.shape or not (np.isfinite(a).all() and np.isfinite(b).all()):
             raise ValueError(f"Shape mismatch or nonfinite result: {key}")
         exact = a.tobytes() == b.tobytes()
-        arithmetic = key[0] in ("add", "mul", "broadcast", "relu", "offset")
+        arithmetic = key[0] in ("add", "mul", "sub", "div", "broadcast", "relu", "offset", "where_row", "gt_row", "scalar_add")
         rtol, atol = (3e-5, 2e-6) if key[1] == 32 else (1e-11, 1e-12)
         yield dict(case=key, exact=exact, count=a.size,
                    max_abs=float(np.max(np.abs(a.astype(np.float64)-b))),

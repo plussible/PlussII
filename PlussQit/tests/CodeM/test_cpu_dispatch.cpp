@@ -71,14 +71,14 @@ void spans(d::SpanOps<T> ops) {
       exact += terms[i+1];
     }
     check(ops.sum_native(terms.data()+1, n) == exact, "native sum");
-    for (bool multiply : {false, true}) {
-      auto fn = multiply ? ops.mul : ops.add;
+    for (auto fn : {ops.add, ops.mul, ops.sub, ops.div}) {
       fn(a.data()+1, b.data()+2, result.data()+1, n);
       auto in_place = a;
       fn(in_place.data()+1, b.data()+2, in_place.data()+1, n);
       check(result.front() == 19 && result.back() == 19, "tail overwrote guard");
       for (int i = 0; i < n; ++i) {
-        T ref = multiply ? a[i+1]*b[i+2] : a[i+1]+b[i+2];
+        const T x=a[i+1], y=b[i+2];
+        T ref = fn==ops.add ? x+y : fn==ops.mul ? x*y : fn==ops.sub ? x-y : x/y;
         T got = result[i+1];
         check(std::isnan(ref) ? std::isnan(in_place[i+1]) : in_place[i+1] == ref, "in-place mismatch");
         check(std::isnan(ref) ? std::isnan(got) :
@@ -93,8 +93,24 @@ void series_cases() {
   auto x = pluss::make_series(std::vector<T>{1,2,3,4,5,6}).reshape({2,3});
   auto row = pluss::make_series(std::vector<T>{2,3,4});
   check(x.add(row).sum().template item<double>() == 39, "broadcast");
+  check(x.sub(row).template host<T>() == std::vector<T>({-1,-1,-1,2,2,2}), "row subtraction");
+  check(row.div(x).template host<T>() == std::vector<T>({2,T(1.5),T(4)/3,T(0.5),T(3)/5,T(4)/6}), "reverse division");
+  auto scalar = pluss::make_series(std::vector<T>{2});
+  check(scalar.sub(x).template host<T>() == std::vector<T>({1,0,-1,-2,-3,-4}), "left scalar");
+  check(x.div(scalar).template host<T>() == std::vector<T>({T(.5),1,T(1.5),2,T(2.5),3}), "right scalar");
+  auto mask = x.gt(row);
+  check(pluss::series::where(mask,row,x).template host<T>() == std::vector<T>({1,2,3,2,3,4}), "row selection");
+  auto row_mask = row.gt(2);
+  check(pluss::series::where(row_mask,x,row).template host<T>() == std::vector<T>({2,2,3,2,5,6}), "row mask");
   auto view = x.transpose(0,1);
   check(view.mul(view).sum().template item<double>() == 91, "view");
+  check(pluss::series::where(view.lt(4),view,view.neg()).template host<T>() ==
+        std::vector<T>({1,-4,2,-5,3,-6}), "strided select");
+  auto u = x.clone();
+  u.tracks_slope_(true);
+  u.sub(row).div(row).sum().reverse();
+  auto grad = u.sensitivity().template host<T>();
+  for (int i=0;i<6;++i) check(grad[i] == T(1)/T(i%3+2), "broadcast gradient");
   x.tracks_slope_(true);
   x.mul(x).add(x).sum().reverse();
   check(x.sensitivity().template host<T>() == std::vector<T>({3,5,7,9,11,13}), "gradient");

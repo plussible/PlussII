@@ -19,7 +19,7 @@ namespace HWY_NAMESPACE {
 namespace hn = hwy::HWY_NAMESPACE;
 namespace d = pluss::codem::native::cpu::dispatch;
 
-template<class T, bool Multiply>
+template<class T, int Op>
 void binary(const T* a, const T* b, T* out, std::int64_t n) {
   const hn::ScalableTag<T> tag;
   const std::int64_t width = hn::Lanes(tag);
@@ -27,9 +27,12 @@ void binary(const T* a, const T* b, T* out, std::int64_t n) {
   for (; i <= n - width; i += width) {
     const auto x = hn::LoadU(tag, a+i);
     const auto y = hn::LoadU(tag, b+i);
-    hn::StoreU(Multiply ? hn::Mul(x,y) : hn::Add(x,y), tag, out+i);
+    if constexpr (Op==0) hn::StoreU(hn::Add(x,y),tag,out+i);
+    if constexpr (Op==1) hn::StoreU(hn::Mul(x,y),tag,out+i);
+    if constexpr (Op==3) hn::StoreU(hn::Sub(x,y),tag,out+i);
+    if constexpr (Op==4) hn::StoreU(hn::Div(x,y),tag,out+i);
   }
-  for (; i < n; ++i) out[i] = Multiply ? a[i]*b[i] : a[i]+b[i];
+  for (; i < n; ++i) out[i] = Op==0 ? a[i]+b[i] : Op==1 ? a[i]*b[i] : Op==3 ? a[i]-b[i] : a[i]/b[i];
 }
 
 template<class T>
@@ -45,8 +48,8 @@ T sum(const T* x, std::int64_t n) {
 }
 
 const char* setup(d::SpanOps<float>* f32, d::SpanOps<double>* f64) {
-  *f32 = {binary<float,false>, binary<float,true>, sum<float>};
-  *f64 = {binary<double,false>, binary<double,true>, sum<double>};
+  *f32 = {binary<float,0>, binary<float,1>, sum<float>, binary<float,3>, binary<float,4>};
+  *f64 = {binary<double,0>, binary<double,1>, sum<double>, binary<double,3>, binary<double,4>};
   return hwy::TargetName(HWY_TARGET);
 }
 } // namespace HWY_NAMESPACE
@@ -73,12 +76,12 @@ void compare(d::SpanOps<T> native, d::SpanOps<T> highway) {
     T total = 0;
     for (int i = 1; i <= n; ++i) {
       a[i] = T(i%127 - 63)/64;
-      b[i] = T(i%37 - 18)/16;
+      b[i] = T(i%37 + 1)/16;
       total += a[i];
     }
-    for (int op = 0; op < 3; ++op) {
+    for (int op = 0; op < 5; ++op) {
       auto bind = [&](d::SpanOps<T> ops) {
-        auto binary = op == 0 ? ops.add : ops.mul;
+        auto binary = op == 0 ? ops.add : op == 1 ? ops.mul : op == 3 ? ops.sub : ops.div;
         return [&, binary, ops]() {
           if (op == 2) return ops.sum_native(a.data()+1, n);
           binary(a.data()+1,b.data()+1,out.data()+1,n);
@@ -92,7 +95,7 @@ void compare(d::SpanOps<T> native, d::SpanOps<T> highway) {
           if (result != total) throw std::runtime_error("incorrect sum");
         } else {
           for (int i = 1; i <= n; ++i)
-            if (out[i] != (op == 0 ? a[i]+b[i] : a[i]*b[i])) throw std::runtime_error("incorrect arithmetic");
+            if (out[i] != (op == 0 ? a[i]+b[i] : op==1 ? a[i]*b[i] : op==3 ? a[i]-b[i] : a[i]/b[i])) throw std::runtime_error("incorrect arithmetic");
         }
       }
       std::array<double,31> l, r;
@@ -104,7 +107,7 @@ void compare(d::SpanOps<T> native, d::SpanOps<T> highway) {
       }
       std::sort(l.begin(), l.end());
       std::sort(r.begin(), r.end());
-      std::cout << 8*sizeof(T) << ' ' << n << ' ' << (op==0?"add":op==1?"mul":"sum")
+      std::cout << 8*sizeof(T) << ' ' << n << ' ' << (op==0?"add":op==1?"mul":op==2?"sum":op==3?"sub":"div")
                 << ' ' << l[15] << ' ' << r[15] << '\n';
     }
   }

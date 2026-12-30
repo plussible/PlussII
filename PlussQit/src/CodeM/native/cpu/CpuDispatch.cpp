@@ -129,16 +129,16 @@ template<class T>
 SpanOps<T> bind_ops(Route route) noexcept {
   switch (route) {
 #ifdef PLUSS_DISPATCH_APPLE
-    case Route::Accelerate: return {apple<T, Op::Add>, apple<T, Op::Multiply>, apple_sum<T>};
+    case Route::Accelerate: return {apple<T, Op::Add>, apple<T, Op::Multiply>, apple_sum<T>, simd::binary<Op::Subtract, T, 16>, simd::binary<Op::Divide, T, 16>};
 #endif
 #ifdef PLUSS_DISPATCH_X86
-    case Route::Avx512: return {avx512<T, Op::Add>, avx512<T, Op::Multiply>, avx512_sum<T>};
-    case Route::Avx2: return {avx2<T, Op::Add>, avx2<T, Op::Multiply>, avx2_sum<T>};
+    case Route::Avx512: return {avx512<T, Op::Add>, avx512<T, Op::Multiply>, avx512_sum<T>, avx512<T, Op::Subtract>, avx512<T, Op::Divide>};
+    case Route::Avx2: return {avx2<T, Op::Add>, avx2<T, Op::Multiply>, avx2_sum<T>, avx2<T, Op::Subtract>, avx2<T, Op::Divide>};
 #endif
 #ifdef PLUSS_DISPATCH_NEON
-    case Route::Neon: return {simd::binary<Op::Add, T, 16>, simd::binary<Op::Multiply, T, 16>, simd::sum<T, 16>};
+    case Route::Neon: return {simd::binary<Op::Add, T, 16>, simd::binary<Op::Multiply, T, 16>, simd::sum<T, 16>, simd::binary<Op::Subtract, T, 16>, simd::binary<Op::Divide, T, 16>};
 #endif
-    default: return {simd::binary<Op::Add, T, 0>, simd::binary<Op::Multiply, T, 0>, simd::sum<T, 0>};
+    default: return {simd::binary<Op::Add, T, 0>, simd::binary<Op::Multiply, T, 0>, simd::sum<T, 0>, simd::binary<Op::Subtract, T, 0>, simd::binary<Op::Divide, T, 0>};
   }
 }
 } // namespace

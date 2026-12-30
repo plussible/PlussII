@@ -49,6 +49,8 @@ struct SpanOps {
   Binary<T> add;
   Binary<T> mul;
   T (*sum_native)(const T*, std::int64_t);
+  Binary<T> sub;
+  Binary<T> div;
 };
 struct Arithmetic {
   Selection selected;

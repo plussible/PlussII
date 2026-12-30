@@ -48,6 +48,11 @@ void measure(const char* op, int m, int n, int k, int reps, F fn) {
   std::cerr << "benchmark FP" << 8*sizeof(T) << ' ' << op << ' ' << m << 'x' << n << 'x' << k << std::endl;
 #endif
   auto y = fn();
+  // Store masks in the input dtype for binary comparison only, outside timing.
+  if (std::string(op)=="gt_row") {
+    if (y.scalar_type()!=pluss::ScalarType::Bool) throw std::runtime_error("expected boolean comparison");
+    y=y.to(sizeof(T)==4 ? pluss::ScalarType::Float32 : pluss::ScalarType::Float64);
+  }
   if (y.numel() == 0 || y.scalar_type() != (sizeof(T)==4 ? pluss::ScalarType::Float32 : pluss::ScalarType::Float64))
     throw std::runtime_error(std::string("unexpected output for ") + op);
   if (values.is_open()) {
@@ -80,6 +85,9 @@ void suite(bool quick) {
     auto test = [&](const char* op, auto fn) { measure<T>(op,1,size,0,r,fn); };
     test("add",[&]{return a.add(b);});
     test("mul",[&]{return a.mul(b);});
+    test("sub",[&]{return a.sub(b);});
+    auto positive = b.add(3.0);
+    test("div",[&]{return a.div(positive);});
     test("exp",[&]{return a.exp();});
     test("sin",[&]{return a.sin();});
     test("relu",[&]{return a.relu();});
@@ -91,6 +99,10 @@ void suite(bool quick) {
   auto view = x.transpose(0,1);
   auto test = [&](const char* op, auto fn) { measure<T>(op,m,n,0,reps,fn); };
   test("broadcast",[&]{return x.add(row);});
+  auto mask = row.gt(0.0);
+  test("gt_row",[&]{return x.gt(row);});
+  test("where_row",[&]{return pluss::series::where(mask,x,row);});
+  test("scalar_add",[&]{return x.add(2.0);});
   test("transpose_sum",[&]{return view.sum(1,false);});
   test("row_sum",[&]{return x.sum(1,false);});
   test("softmax",[&]{return x.softmax(1);});

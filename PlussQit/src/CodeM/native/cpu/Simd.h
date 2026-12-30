@@ -43,7 +43,15 @@ struct Block<T, 0> {
   static inline void store(T* dst, const T& v) { *dst = v; }
 };
 
-enum class Op { Add, Multiply };
+enum class Op { Add, Multiply, Subtract, Divide };
+
+template<Op operation, class T>
+PLUSS_SIMD_INLINE void apply(T& out, const T& x, const T& y) {
+  if constexpr (operation == Op::Add) out = x + y;
+  else if constexpr (operation == Op::Multiply) out = x * y;
+  else if constexpr (operation == Op::Subtract) out = x - y;
+  else out = x / y;
+}
 
 template<Op operation, class T, int Bytes>
 PLUSS_SIMD_INLINE void binary(const T* a, const T* b, T* out, std::int64_t n) {
@@ -53,10 +61,11 @@ PLUSS_SIMD_INLINE void binary(const T* a, const T* b, T* out, std::int64_t n) {
     typename B::Value x, y;
     B::load(x, a + i);
     B::load(y, b + i);
-    if constexpr (operation == Op::Add) B::store(out + i, x + y);
-    else B::store(out + i, x * y);
+    typename B::Value z;
+    apply<operation>(z, x, y);
+    B::store(out + i, z);
   }
-  for (; i < n; ++i) out[i] = operation == Op::Add ? a[i] + b[i] : a[i] * b[i];
+  for (; i < n; ++i) apply<operation>(out[i], a[i], b[i]);
 }
 
 // Native-precision lane accumulation. Reduction order depends on the width.
