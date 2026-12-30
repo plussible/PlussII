@@ -1250,6 +1250,10 @@ class Planner {
     };
     add(target.settings.link);
     add(target.settings.public_link);
+#if defined(_WIN32)
+    // A DLL the pack carries (libunistring) is found beside the program, as Windows looks there.
+    if (!options_.pack.empty()) native::copy_download_dlls(options_.pack, options_.build / "bin");
+#endif
     for (const Target* library : needs.targets) {
       // A static library's own needs are linked by whatever takes it in; a shared one has linked its own already.
       if (library->type == "static") add(library->settings.link);

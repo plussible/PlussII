@@ -10,6 +10,10 @@ on:
         description: Build the Linux archives anew (otherwise they come from UNCHANGED_FROM)
         type: boolean
         default: false
+      reuse_linux:
+        description: Take the Linux archives from LINUX_FROM instead of building them
+        type: boolean
+        default: false
   push:
     branches: [preview]
     paths:
@@ -18,7 +22,7 @@ on:
       - .github/actions/rocky8/**
 
 env:
-  PACK: deps-9
+  PACK: deps-10
   # deps-9 adds libunistring (Unicode case mapping, normalisation and text segmentation) to the Linux archives, as a shared
   # library as on macOS, because its licence asks for that. The macOS and Windows archives are deps-7's, unchanged.
   # deps-6 adds OpenBLAS, built from source with its LAPACK (no Fortran) and the kernels of every CPU generation in one
@@ -27,6 +31,10 @@ env:
   # deps-3 differs from deps-2 on Linux only (it adds FreeType, curl and SQLite); the macOS and Windows archives are
   # deps-2's, which are deps-1's, unchanged. Empty UNCHANGED_FROM to build every system anew.
   UNCHANGED_FROM: deps-7
+  # deps-10: the Linux archives are deps-9's (with libunistring), the Windows archive is deps-7's (its OpenBLAS is not built again: a
+  # rebuilt one crashed on some machines) with libunistring added as a DLL, and the macOS archives are deps-7's.
+  LINUX_FROM: deps-9
+  WINDOWS_FROM: deps-7
   # The Linux and Windows archives start from deps-4's, to which OpenBLAS is added.
   BASE_FROM: deps-4
 
@@ -132,6 +140,7 @@ jobs:
           if-no-files-found: error
 
   linux:
+    if: ${{ !inputs.reuse_linux }}
     strategy:
       fail-fast: false
       matrix:
@@ -295,18 +304,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download "$BASE_FROM" --repo "$GITHUB_REPOSITORY" --pattern "plussii-*-Windows-*"
+          gh release download "$WINDOWS_FROM" --repo "$GITHUB_REPOSITORY" --pattern "plussii-*-Windows-*"
           mkdir "plussii-$PACK-Windows-AMD64"
-          tar -xzf plussii-"$BASE_FROM"-Windows-AMD64.tar.gz --strip-components=1 -C "plussii-$PACK-Windows-AMD64"
+          tar -xzf plussii-"$WINDOWS_FROM"-Windows-AMD64.tar.gz --strip-components=1 -C "plussii-$PACK-Windows-AMD64"
           ls plussii-"$PACK"-Windows-AMD64
 
       - name: Fetch OpenBLAS
+        if: ${{ false }}  # deps-7's OpenBLAS is kept as it is
         run: |
           curl -sL https://github.com/OpenMathLib/OpenBLAS/archive/v0.3.34.tar.gz -o openblas.tar.gz
           echo "cd7e129868320cc2d033afa920e31202dfe0b8066a5b66661900ccc0f197dfed  openblas.tar.gz" | sha256sum -c -
           tar -xzf openblas.tar.gz
 
       - name: Build OpenBLAS with the kernels of every CPU generation
+        if: ${{ false }}  # deps-7's OpenBLAS is kept as it is
         shell: cmd
         run: |
           call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
@@ -318,6 +329,7 @@ jobs:
           if errorlevel 1 exit /b 1
 
       - name: Add it to the pack
+        if: ${{ false }}  # deps-7's OpenBLAS is kept as it is
         run: |
           pack="plussii-${PACK}-Windows-AMD64"
           find ob_install -maxdepth 3 | head -40
@@ -381,6 +393,58 @@ jobs:
           cat check_result.txt
           grep -q "program exit status: 0" check_result.txt
 
+      - name: Add libunistring as a DLL
+        run: |
+          pack="plussii-${PACK}-Windows-AMD64"
+          /c/msys64/usr/bin/bash -lc "pacman -S --noconfirm --needed mingw-w64-x86_64-libunistring" > pacman.log 2>&1 || { tail -30 pacman.log; exit 1; }
+          root=/c/msys64/mingw64
+          mkdir -p "$pack/bin" "$pack/include" "$pack/lib" "$pack/licenses"
+          cp $root/include/uni*.h "$pack/include/"
+          cp -R $root/include/unistring "$pack/include/"
+          cp $root/lib/libunistring.dll.a "$pack/lib/"
+          cp $root/bin/libunistring-*.dll "$pack/bin/"
+          # the DLLs it needs besides the system's
+          for dll in $(llvm-objdump -p "$pack"/bin/libunistring-*.dll | sed -n 's/.*DLL Name: //p'); do
+            if [ -f "$root/bin/$dll" ]; then cp "$root/bin/$dll" "$pack/bin/"; echo "also: $dll"; fi
+          done
+          cp $root/share/licenses/libunistring/COPYING.LIB "$pack/licenses/libunistring.txt" 2>/dev/null || cp $root/share/licenses/libunistring/* "$pack/licenses/" 2>/dev/null || true
+          ls "$pack/bin" "$pack/lib" | grep -i "unistring\|iconv\|dll"
+
+      - name: Check that a program links libunistring and maps case and normal forms right
+        run: |
+          pack="plussii-${PACK}-Windows-AMD64"
+          cat > us_check.cpp <<'EOF2'
+          #include <unicase.h>
+          #include <uninorm.h>
+          #include <cstdio>
+          #include <cstdlib>
+          #include <cstring>
+          int main() {
+            size_t n = 0;
+            const char* in = "Stra\xC3\x9F" "e";
+            uint8_t* up = u8_toupper(reinterpret_cast<const uint8_t*>(in), std::strlen(in), nullptr, nullptr, nullptr, &n);
+            if (!up || n != 7 || std::memcmp(up, "STRASSE", 7) != 0) { std::puts("wrong upper case"); return 1; }
+            std::free(up);
+            const char* decomposed = "cafe\xCC\x81";
+            uint8_t* nfc = u8_normalize(UNINORM_NFC, reinterpret_cast<const uint8_t*>(decomposed), std::strlen(decomposed), nullptr, &n);
+            if (!nfc || n != 5 || std::memcmp(nfc, "caf\xC3\xA9", 5) != 0) { std::puts("wrong normal form"); return 1; }
+            std::free(nfc);
+            std::puts("libunistring works");
+            return 0;
+          }
+          EOF2
+          sed -i 's/^          //' us_check.cpp
+          set +e
+          {
+            clang++ -O2 -std=c++17 -fms-runtime-lib=dll us_check.cpp -I"$pack/include" "$pack/lib/libunistring.dll.a" -Wl,/NODEFAULTLIB:libcmt -o us_check.exe
+            echo "compile status: $?"
+            cp "$pack"/bin/*.dll .
+            ./us_check.exe
+            echo "program exit status: $?"
+          } > us_result.txt 2>&1
+          cat us_result.txt
+          grep -q "program exit status: 0" us_result.txt
+
       - name: Archive the pack
         run: |
           pack="plussii-${PACK}-Windows-AMD64"
@@ -395,7 +459,7 @@ jobs:
 
   publish:
     needs: [linux, windows]
-    if: ${{ !cancelled() && needs.linux.result == 'success' && needs.windows.result == 'success' }}
+    if: ${{ !cancelled() && (needs.linux.result == 'success' || needs.linux.result == 'skipped') && needs.windows.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
@@ -409,6 +473,16 @@ jobs:
           gh release download "$UNCHANGED_FROM" --repo "$GITHUB_REPOSITORY" --pattern "plussii-*-Darwin-*"
           for file in plussii-"$UNCHANGED_FROM"-Darwin-*; do
             mv "$file" "${file/$UNCHANGED_FROM/$PACK}"
+          done
+
+      - name: Take the Linux archives from the earlier pack
+        if: ${{ inputs.reuse_linux }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$LINUX_FROM" --repo "$GITHUB_REPOSITORY" --pattern "plussii-*-Linux-*"
+          for file in plussii-"$LINUX_FROM"-Linux-*; do
+            mv "$file" "${file/$LINUX_FROM/$PACK}"
           done
 
       - name: Publish the pack
