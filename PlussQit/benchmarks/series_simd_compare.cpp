@@ -57,6 +57,9 @@ const char* setup(d::SpanOps<float>* f32, d::SpanOps<double>* f64) {
 HWY_AFTER_NAMESPACE();
 
 #if HWY_ONCE
+#include <pluss/pluss.h>
+#include <cmath>
+#include <limits>
 namespace benchmark {
 HWY_EXPORT(setup);
 namespace d = pluss::codem::native::cpu::dispatch;
@@ -113,6 +116,20 @@ void compare(d::SpanOps<T> native, d::SpanOps<T> highway) {
   }
 }
 
+// Diagnostic only. The Highway implementation here uses native-precision
+// lanes. A compensated algorithm could also be implemented with Highway.
+template<class T>
+void cancellation(d::SpanOps<T> highway) {
+  std::vector<T> values(64, T(0));
+  values[0] = std::ldexp(T(1), std::numeric_limits<T>::digits + 4);
+  values[16] = 1;
+  values[32] = -values[0];
+  const auto result = pluss::make_series(values).sum().template item<T>();
+  std::cout << "cancellation bits=" << sizeof(T)*8 << " exact=1 pluss=" << result
+            << " highway_native=" << highway.sum_native(values.data(), values.size()) << "\n";
+  if (result != T(1)) throw std::runtime_error("short sum lost residual");
+}
+
 int run() {
   d::SpanOps<float> f;
   d::SpanOps<double> g;
@@ -122,6 +139,8 @@ int run() {
   std::cout << "bits elements op " << d::name(ops.selected.route) << "_us " << other << "_us\n";
   compare(ops.f32, f);
   compare(ops.f64, g);
+  cancellation(f);
+  cancellation(g);
   return 0;
 }
 } // namespace benchmark

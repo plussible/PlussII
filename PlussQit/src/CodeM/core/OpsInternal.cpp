@@ -2877,6 +2877,14 @@ Series sum(const Series& a) {
   return out;
 }
 
+// A dense matrix transpose can be reduced along the opposite physical axis.
+// The logical output shape and the differentiation axis remain unchanged.
+static bool dense_transpose_cpu(const Series& a) {
+  return a.platform()==Platform::CPU && a.dim()==2 && !a.is_contiguous() &&
+         (a.scalar_type()==ScalarType::Float32 || a.scalar_type()==ScalarType::Float64) &&
+         a.stride(0)==1 && a.stride(1)==a.size(0);
+}
+
 Series sum(const Series& a, std::int64_t dim, bool keepdim) {
   PLUSS_CHECK(a.defined(), "sum: undefined");
   if (a.dim() == 0) {
@@ -2886,7 +2894,7 @@ Series sum(const Series& a, std::int64_t dim, bool keepdim) {
     maybe_link_unary_op_(out, a, [](const Series& g) { return g; });
     return out;
   }
-  auto aa = a.contiguous();
+  auto aa = dense_transpose_cpu(a) ? a : a.contiguous();
   if (aa.scalar_type() == ScalarType::Bool) {
     // Bool sum is a count reduction.
     aa = aa.to(ScalarType::Int64);
@@ -2993,7 +3001,8 @@ Series sum(const Series& a, std::int64_t dim, bool keepdim) {
       require_backend_dispatch_supported_(aa.platform(), "sum(dim)");
     }
   }
-  native::cpu::sum_dim(aa, dim, out);
+  if (dense_transpose_cpu(aa)) native::cpu::sum_dim(aa.transpose(0,1), 1-dim, out);
+  else native::cpu::sum_dim(aa, dim, out);
   auto reduced = maybe_keepdim_(out, aa.sizes(), dim, keepdim);
   if (series_tape::recording_enabled() && series_tape::tracks_slope(a)) {
     const auto norm_dim = dim;
@@ -3212,7 +3221,7 @@ Series mean(const Series& a, std::int64_t dim, bool keepdim) {
     return out;
   }
   // mean = sum / reduce_n, for float types; for integral, promote to float32
-  Series aa = a.contiguous();
+  Series aa = dense_transpose_cpu(a) ? a : a.contiguous();
   const auto nd = aa.dim();
   if (dim < 0) dim += nd;
   PLUSS_CHECK(dim >= 0 && dim < nd, "reduce: dim out of range");
@@ -3273,27 +3282,30 @@ Series mean(const Series& a, std::int64_t dim, bool keepdim) {
     aa = aa.to(ScalarType::Float32);
     dt = ScalarType::Float32;
   }
-  Series s = sum(aa, dim, keepdim);
-  if (dt == ScalarType::Float64) {
-    auto* p = reinterpret_cast<double*>(s.raw_data());
-    for (std::int64_t i=0;i<s.numel();++i) p[i] /= (double)reduce_n;
-  } else if (dt == ScalarType::Float32) {
-    auto* p = reinterpret_cast<float*>(s.raw_data());
-    for (std::int64_t i=0;i<s.numel();++i) p[i] /= (float)reduce_n;
-  } else if (dt == ScalarType::Float16) {
-    auto* p = reinterpret_cast<Float16*>(s.raw_data());
-    for (std::int64_t i=0;i<s.numel();++i) p[i] = float16_from_float(float16_to_float(p[i]) / (float)reduce_n);
-  } else if (dt == ScalarType::BFloat16) {
-    auto* p = reinterpret_cast<BFloat16*>(s.raw_data());
-    for (std::int64_t i=0;i<s.numel();++i) p[i] = bfloat16_from_float(bfloat16_to_float(p[i]) / (float)reduce_n);
-  } else if (dt == ScalarType::Complex64) {
-    auto* p = reinterpret_cast<Complex64*>(s.raw_data());
-    const float inv = 1.0f / (float)reduce_n;
-    for (std::int64_t i=0;i<s.numel();++i) p[i] = p[i] * inv;
-  } else if (dt == ScalarType::Complex128) {
-    auto* p = reinterpret_cast<Complex128*>(s.raw_data());
-    const double inv = 1.0 / (double)reduce_n;
-    for (std::int64_t i=0;i<s.numel();++i) p[i] = p[i] * inv;
+  Series s;
+  if (dt==ScalarType::Float32 || dt==ScalarType::Float64) {
+    auto shape=out_sizes_for_reduce_(aa.sizes(),dim,false);
+    Series out=factory::empty(shape,dt,aa.platform());
+    if (dense_transpose_cpu(aa)) native::cpu::mean_dim_float(aa.transpose(0,1),1-dim,out);
+    else native::cpu::mean_dim_float(aa,dim,out);
+    s=maybe_keepdim_(out,aa.sizes(),dim,keepdim);
+  } else {
+    s=sum(aa,dim,keepdim);
+    if (dt == ScalarType::Float16) {
+      auto* p = reinterpret_cast<Float16*>(s.raw_data());
+      for (std::int64_t i=0;i<s.numel();++i) p[i] = float16_from_float(float16_to_float(p[i]) / (float)reduce_n);
+    } else if (dt == ScalarType::BFloat16) {
+      auto* p = reinterpret_cast<BFloat16*>(s.raw_data());
+      for (std::int64_t i=0;i<s.numel();++i) p[i] = bfloat16_from_float(bfloat16_to_float(p[i]) / (float)reduce_n);
+    } else if (dt == ScalarType::Complex64) {
+      auto* p = reinterpret_cast<Complex64*>(s.raw_data());
+      const float inv = 1.0f / (float)reduce_n;
+      for (std::int64_t i=0;i<s.numel();++i) p[i] = p[i] * inv;
+    } else if (dt == ScalarType::Complex128) {
+      auto* p = reinterpret_cast<Complex128*>(s.raw_data());
+      const double inv = 1.0 / (double)reduce_n;
+      for (std::int64_t i=0;i<s.numel();++i) p[i] = p[i] * inv;
+    }
   }
   if (series_tape::recording_enabled() && series_tape::tracks_slope(a)) {
     const auto norm_dim = dim;
@@ -3359,6 +3371,9 @@ Series amax(const Series& a) {
     }
     if (!out.defined()) {
       Series cur = a.contiguous();
+      if (cur.platform()==Platform::CPU && cur.dim()>1 &&
+          (cur.scalar_type()==ScalarType::Float32 || cur.scalar_type()==ScalarType::Float64))
+        cur = cur.reshape({cur.numel()});
       for (std::int64_t d = (std::int64_t)cur.dim()-1; d>=0; --d) cur = amax(cur, d, false);
       out = cur;
     }
@@ -3373,7 +3388,7 @@ Series amax(const Series& a, std::int64_t dim, bool keepdim) {
 
   PLUSS_CHECK(a.defined(), "amax: undefined");
   if (a.dim() == 0) return a.clone();
-  auto aa = a.contiguous();
+  auto aa = dense_transpose_cpu(a) ? a : a.contiguous();
   {
     const std::int64_t rank = aa.dim();
     const std::int64_t axis = dim < 0 ? dim + rank : dim;
@@ -3431,7 +3446,8 @@ Series amax(const Series& a, std::int64_t dim, bool keepdim) {
       require_backend_dispatch_supported_(aa.platform(), "amax(dim)");
     }
   }
-  native::cpu::amax_dim(aa, dim, out);
+  if (dense_transpose_cpu(aa)) native::cpu::amax_dim(aa.transpose(0,1), 1-dim, out);
+  else native::cpu::amax_dim(aa, dim, out);
   Series reduced = maybe_keepdim_(out, aa.sizes(), dim, keepdim);
   maybe_link_extrema_reduce_(reduced, a, reduced, dim, keepdim, "amax(dim)");
   return reduced;
@@ -3480,6 +3496,9 @@ Series amin(const Series& a) {
     }
     if (!out.defined()) {
       Series cur = a.contiguous();
+      if (cur.platform()==Platform::CPU && cur.dim()>1 &&
+          (cur.scalar_type()==ScalarType::Float32 || cur.scalar_type()==ScalarType::Float64))
+        cur = cur.reshape({cur.numel()});
       for (std::int64_t d = (std::int64_t)cur.dim()-1; d>=0; --d) cur = amin(cur, d, false);
       out = cur;
     }
@@ -3493,7 +3512,7 @@ Series amin(const Series& a, std::int64_t dim, bool keepdim) {
 
   PLUSS_CHECK(a.defined(), "amin: undefined");
   if (a.dim() == 0) return a.clone();
-  auto aa = a.contiguous();
+  auto aa = dense_transpose_cpu(a) ? a : a.contiguous();
   {
     const std::int64_t rank = aa.dim();
     const std::int64_t axis = dim < 0 ? dim + rank : dim;
@@ -3551,7 +3570,8 @@ Series amin(const Series& a, std::int64_t dim, bool keepdim) {
       require_backend_dispatch_supported_(aa.platform(), "amin(dim)");
     }
   }
-  native::cpu::amin_dim(aa, dim, out);
+  if (dense_transpose_cpu(aa)) native::cpu::amin_dim(aa.transpose(0,1), 1-dim, out);
+  else native::cpu::amin_dim(aa, dim, out);
   Series reduced = maybe_keepdim_(out, aa.sizes(), dim, keepdim);
   maybe_link_extrema_reduce_(reduced, a, reduced, dim, keepdim, "amin(dim)");
   return reduced;
@@ -7744,7 +7764,26 @@ static void check_float_for_var(const Series& a, const char* name) {
   PLUSS_CHECK(ok, std::string(name) + ": expects floating dtype");
 }
 
+// Tracked expressions keep the differentiable composition below.
+static bool fused_moment_ok(const Series& x) {
+  return x.defined() && x.platform()==Platform::CPU && x.is_contiguous() &&
+         (x.scalar_type()==ScalarType::Float32 || x.scalar_type()==ScalarType::Float64) &&
+         !series_tape::tracks_slope(x);
+}
+
+static Series fused_moment(const Series& x, bool unbiased, bool root, bool last_axis=false, bool keepdim=false) {
+  std::vector<std::int64_t> shape;
+  if (last_axis) {
+    shape.assign(x.sizes().begin(),x.sizes().end()-1);
+    if (keepdim) shape.push_back(1);
+  }
+  auto out=factory::empty(shape,x.scalar_type(),Platform::CPU);
+  native::cpu::moments_cpu(x,out,last_axis ? x.sizes().back() : x.numel(),unbiased,root);
+  return out;
+}
+
 Series Series::var(bool unbiased) const {
+  if (fused_moment_ok(*this)) return fused_moment(*this,unbiased,false);
   check_float_for_var(*this, "var");
   auto aa = contiguous();
   const auto n = aa.numel();
@@ -7772,6 +7811,8 @@ Series Series::var(bool unbiased) const {
 }
 
 Series Series::var(std::int64_t dim_, bool unbiased, bool keepdim) const {
+  if (fused_moment_ok(*this) && dim()>0 && (dim_==-1 || dim_==dim()-1))
+    return fused_moment(*this,unbiased,false,true,keepdim);
   check_float_for_var(*this, "var(dim)");
   if (dim() == 0 && (dim_ == 0 || dim_ == -1)) {  // a 0-d input is one element (as ATen)
     return this->reshape(std::vector<std::int64_t>{1}).var(0, unbiased, false);
@@ -8027,6 +8068,7 @@ static Series gpu_scaled_std_(const Series& x, const std::function<Series()>& to
 }
 
 Series Series::std(bool unbiased) const {
+  if (fused_moment_ok(*this)) return fused_moment(*this,unbiased,true);
   if (scalar_type() == ScalarType::Float32 && platform() == Platform::CPU)  // the root is taken in double: var may exceed float range
     return to(ScalarType::Float64).var(unbiased).sqrt().to(ScalarType::Float32);
   if (scalar_type() == ScalarType::Float32 && numel() > 0) {
@@ -8037,6 +8079,8 @@ Series Series::std(bool unbiased) const {
 }
 
 Series Series::std(std::int64_t dim_, bool unbiased, bool keepdim) const {
+  if (fused_moment_ok(*this) && dim()>0 && (dim_==-1 || dim_==dim()-1))
+    return fused_moment(*this,unbiased,true,true,keepdim);
   if (scalar_type() == ScalarType::Float32 && platform() == Platform::CPU)
     return to(ScalarType::Float64).var(dim_, unbiased, keepdim).sqrt().to(ScalarType::Float32);
   if (scalar_type() == ScalarType::Float32 && numel() > 0) {

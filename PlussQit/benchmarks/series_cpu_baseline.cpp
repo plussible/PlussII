@@ -92,6 +92,10 @@ void suite(bool quick) {
     test("sin",[&]{return a.sin();});
     test("relu",[&]{return a.relu();});
     test("sum",[&]{return a.sum();});
+    test("mean",[&]{return a.mean();});
+    test("var",[&]{return a.var(true);});
+    test("amax",[&]{return a.amax();});
+    test("amin",[&]{return a.amin();});
     test("std",[&]{return a.std(true);});
   }
   const int m = quick ? 32 : 1000, n = quick ? 127 : 1000;
@@ -104,6 +108,8 @@ void suite(bool quick) {
   test("where_row",[&]{return pluss::series::where(mask,x,row);});
   test("scalar_add",[&]{return x.add(2.0);});
   test("transpose_sum",[&]{return view.sum(1,false);});
+  test("transpose_mean",[&]{return view.mean(1,false);});
+  test("row_std",[&]{return x.std(1,true,false);});
   test("row_sum",[&]{return x.sum(1,false);});
   test("softmax",[&]{return x.softmax(1);});
   test("log_softmax",[&]{return x.log_softmax(1);});

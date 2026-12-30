@@ -4,6 +4,7 @@
 #include "CodeM/core/Complex.h"
 #include "MSharp/Parallel.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <type_traits>
@@ -123,148 +124,172 @@ static bool extremum_last_axis_(const Series& a, std::int64_t dim, Series& out) 
   return true;
 }
 
-template <class T>
-static double sum_real_fast_(const T* ap, std::int64_t n) {
-  if (n <= 0) return 0.0;
-
-  constexpr std::int64_t kParallelThreshold = (1LL << 20); // 1M elems
-#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
-  if constexpr (std::is_same_v<T, float>) {
-    if (n < kParallelThreshold) {
-      float acc = 0.0f;
-      vDSP_sve(ap, 1, &acc, static_cast<vDSP_Length>(n));
-      return static_cast<double>(acc);
-    }
-    const std::int64_t grain = std::max<std::int64_t>(1LL << 18, n / 32);
-    const std::int64_t blocks = (n + grain - 1) / grain;
-    std::vector<double> partial(static_cast<std::size_t>(blocks), 0.0);
-    pluss::msharp::parallel_for(0, blocks, 1, [&](std::int64_t b0, std::int64_t b1) {
-      for (std::int64_t b = b0; b < b1; ++b) {
-        const std::int64_t start = b * grain;
-        const std::int64_t end = std::min<std::int64_t>(n, start + grain);
-        float acc = 0.0f;
-        vDSP_sve(ap + start, 1, &acc, static_cast<vDSP_Length>(end - start));
-        partial[static_cast<std::size_t>(b)] = static_cast<double>(acc);
-      }
-    });
-    double total = 0.0;
-    for (double v : partial) total += v;
-    return total;
-  }
-  if constexpr (std::is_same_v<T, double>) {
-    if (n < kParallelThreshold) {
-      double acc = 0.0;
-      vDSP_sveD(ap, 1, &acc, static_cast<vDSP_Length>(n));
-      return acc;
-    }
-    const std::int64_t grain = std::max<std::int64_t>(1LL << 18, n / 32);
-    const std::int64_t blocks = (n + grain - 1) / grain;
-    std::vector<double> partial(static_cast<std::size_t>(blocks), 0.0);
-    pluss::msharp::parallel_for(0, blocks, 1, [&](std::int64_t b0, std::int64_t b1) {
-      for (std::int64_t b = b0; b < b1; ++b) {
-        const std::int64_t start = b * grain;
-        const std::int64_t end = std::min<std::int64_t>(n, start + grain);
-        double acc = 0.0;
-        vDSP_sveD(ap + start, 1, &acc, static_cast<vDSP_Length>(end - start));
-        partial[static_cast<std::size_t>(b)] = acc;
-      }
-    });
-    double total = 0.0;
-    for (double v : partial) total += v;
-    return total;
-  }
-#endif
-
-  if (n < kParallelThreshold) {
-    double acc0 = 0.0, acc1 = 0.0, acc2 = 0.0, acc3 = 0.0;
-    std::int64_t i = 0;
-    for (; i + 4 <= n; i += 4) {
-      acc0 += static_cast<double>(ap[i + 0]);
-      acc1 += static_cast<double>(ap[i + 1]);
-      acc2 += static_cast<double>(ap[i + 2]);
-      acc3 += static_cast<double>(ap[i + 3]);
-    }
-    double acc = (acc0 + acc1) + (acc2 + acc3);
-    for (; i < n; ++i) acc += static_cast<double>(ap[i]);
-    return acc;
-  }
-
-  const std::int64_t grain = std::max<std::int64_t>(1LL << 18, n / 32);
-  const std::int64_t blocks = (n + grain - 1) / grain;
-  std::vector<double> partial(static_cast<std::size_t>(blocks), 0.0);
-
-  pluss::msharp::parallel_for(0, blocks, 1, [&](std::int64_t b0, std::int64_t b1) {
-    for (std::int64_t b = b0; b < b1; ++b) {
-      const std::int64_t start = b * grain;
-      const std::int64_t end = std::min<std::int64_t>(n, start + grain);
-      double acc0 = 0.0, acc1 = 0.0, acc2 = 0.0, acc3 = 0.0;
-      std::int64_t i = start;
-      for (; i + 4 <= end; i += 4) {
-        acc0 += static_cast<double>(ap[i + 0]);
-        acc1 += static_cast<double>(ap[i + 1]);
-        acc2 += static_cast<double>(ap[i + 2]);
-        acc3 += static_cast<double>(ap[i + 3]);
-      }
-      double acc = (acc0 + acc1) + (acc2 + acc3);
-      for (; i < end; ++i) acc += static_cast<double>(ap[i]);
-      partial[static_cast<std::size_t>(b)] = acc;
-    }
+// Fixed leaves and a pairwise merge independent of the worker count.
+// The hot loops have independent double lanes even for FP32 input.
+template<class F>
+static double block_sum(std::int64_t n, F value) {
+  constexpr std::int64_t leaf = 32768;
+  auto run = [&](std::int64_t first, std::int64_t end) {
+    double lane[8]{};
+    for (; first+8 <= end; first+=8)
+      for (int j=0;j<8;++j) lane[j] += value(first+j);
+    for (; first<end; ++first) lane[0] += value(first);
+    for (int step=4;step;step/=2)
+      for (int j=0;j<step;++j) lane[j] += lane[j+step];
+    return lane[0];
+  };
+  if (n <= leaf) return run(0,n);
+  const auto count = 1+(n-1)/leaf;
+  std::vector<double> parts(count);
+  pluss::msharp::parallel_for(0,count,1,[&](auto begin,auto end) {
+    for (auto i=begin;i<end;++i) parts[i]=run(i*leaf,std::min(n,(i+1)*leaf));
   });
+  for (std::int64_t step=1;step<count;step*=2)
+    for (std::int64_t i=0;i+step<count;i+=2*step) parts[i]+=parts[i+step];
+  return parts[0];
+}
 
-  double total = 0.0;
-  for (double v : partial) total += v;
-  return total;
+// Compensate short runs and recover when a finite sum overflowed on the way
+// to a representable mean. Scale by a power of two to avoid extra rounding.
+template<class T>
+static double precise_sum(const T* p, std::int64_t n, bool mean, int shift=0, std::int64_t stride=1) {
+  double total=0, correction=0;
+  bool positive=false, negative=false;
+  for (std::int64_t i=0;i<n;++i) {
+    const double x=shift ? std::ldexp(double(p[i*stride]),-shift) : double(p[i*stride]);
+    if (!std::isfinite(x)) {
+      if (std::isnan(x)) return x;
+      positive |= x>0;
+      negative |= x<0;
+      continue;
+    }
+    const double next=total+x;
+    if (!std::isfinite(next) && !shift)
+      return precise_sum(p,n,mean,1+int(std::log2(double(n))),stride);
+    correction += std::abs(total)>=std::abs(x) ? (total-next)+x : (x-next)+total;
+    total=next;
+  }
+  if (positive && negative) return std::numeric_limits<double>::quiet_NaN();
+  if (positive || negative) return positive ? INFINITY : -INFINITY;
+  double result = total+correction;
+  return std::ldexp(mean ? result/n : result,shift);
+}
+
+template<class T>
+static double sum_real_fast_(const T* p, std::int64_t n, bool mean=false) {
+  if (n==0) return mean ? std::numeric_limits<double>::quiet_NaN() : 0.;
+  if (n<=64) return precise_sum(p,n,mean);
+  double result;
+#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && PLUSS_HAS_ACCELERATE
+  if constexpr (std::is_same_v<T,double>) {
+    vDSP_sveD(p,1,&result,n);
+  } else
+#endif
+  result=block_sum(n,[&](auto i){return double(p[i]);});
+  if (!std::isfinite(result)) return precise_sum(p,n,mean);
+  return mean ? result/n : result;
+}
+
+// Two passes without a widened input, centered Series or squared Series.
+// Shift the origin before averaging to preserve small differences at large offsets.
+template<class T>
+static double moment(const T* p, std::int64_t n, bool unbiased, bool root) {
+  if (n<=int(unbiased)) return std::numeric_limits<double>::quiet_NaN();
+  const double origin=p[0];
+  const double center=block_sum(n,[&](auto i){return double(p[i])-origin;})/n;
+  const double ss=block_sum(n,[&](auto i){
+    const double delta=(double(p[i])-origin)-center;
+    return delta*delta;
+  });
+  const double denom=double(n-int(unbiased));
+  if (std::isfinite(ss) && ss>=std::numeric_limits<double>::min()) {
+    return root ? std::sqrt(ss)/std::sqrt(denom) : ss/denom;
+  }
+  // Avoid squaring extreme FP64 magnitudes before scaling.
+  double scale=0;
+  for (std::int64_t i=0;i<n;++i) {
+    if (!std::isfinite(p[i])) return std::numeric_limits<double>::quiet_NaN();
+    scale=std::max(scale,std::abs(double(p[i])));
+  }
+  if (!scale) return 0;
+  const int exponent=std::ilogb(scale);
+  auto scaled=[&](auto i){return std::ldexp(double(p[i]),-exponent);};
+  const double mu=block_sum(n,scaled)/n;
+  const double v=block_sum(n,[&](auto i){double d=scaled(i)-mu;return d*d;})/denom;
+  return root ? std::ldexp(std::sqrt(v),exponent) : std::ldexp(v,2*exponent);
+}
+
+template<class T>
+static void moments(const Series& a, Series& out, std::int64_t width, bool unbiased, bool root) {
+  const auto* x=reinterpret_cast<const T*>(a.raw_data());
+  auto* y=reinterpret_cast<T*>(out.raw_data());
+  const auto rows=out.numel();
+  auto compute=[&](auto first,auto last) {
+    for (auto i=first;i<last;++i)
+      y[i]=width ? T(moment(x+i*width,width,unbiased,root)) : std::numeric_limits<T>::quiet_NaN();
+  };
+  if (rows==1) compute(0,1);
+  else pluss::msharp::parallel_for(0,rows,std::max<std::int64_t>(1,32768/std::max<std::int64_t>(1,width)),compute);
+}
+
+void moments_cpu(const Series& a, Series& out, std::int64_t width, bool unbiased, bool root) {
+  if (a.scalar_type()==ScalarType::Float32) moments<float>(a,out,width,unbiased,root);
+  else moments<double>(a,out,width,unbiased,root);
 }
 
 // Sum of floating-point data over one dimension: contiguous rows use the vector sum, a strided reduction adds whole
 // rows into the output so memory is read in order, and the independent outputs are split over threads.
 template <class T>
-static void sum_dim_float_(const Series& a, std::int64_t dim, Series& out) {
+static void sum_dim_float_(const Series& a, std::int64_t dim, Series& out, bool mean=false) {
   std::vector<std::int64_t> out_sz;
   std::int64_t outer, reduce, inner;
   shape_for_reduce(a, dim, out_sz, outer, reduce, inner);
   const T* ap = reinterpret_cast<const T*>(a.raw_data());
   T* op = reinterpret_cast<T*>(out.raw_data());
+  if (!out.numel()) return;
+  if (!reduce) {
+    std::fill_n(op,out.numel(),mean ? std::numeric_limits<T>::quiet_NaN() : T(0));
+    return;
+  }
   const std::int64_t work = outer * reduce * inner;
   const bool par = work >= (1LL << 17);
   if (inner == 1) {
     auto rows = [&](std::int64_t o0, std::int64_t o1) {
       for (std::int64_t o = o0; o < o1; ++o) {
         const T* x = ap + o * reduce;
-#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
-        T r;
-        if constexpr (std::is_same_v<T, float>) vDSP_sve(x, 1, &r, static_cast<vDSP_Length>(reduce));
-        else vDSP_sveD(x, 1, &r, static_cast<vDSP_Length>(reduce));
-        op[o] = r;
-#else
-        T c0 = 0, c1 = 0, c2 = 0, c3 = 0;
-        std::int64_t k = 0;
-        for (; k + 4 <= reduce; k += 4) { c0 += x[k]; c1 += x[k + 1]; c2 += x[k + 2]; c3 += x[k + 3]; }
-        T r = (c0 + c1) + (c2 + c3);
-        for (; k < reduce; ++k) r += x[k];
-        op[o] = r;
-#endif
+        op[o] = static_cast<T>(sum_real_fast_(x,reduce,mean));
       }
     };
     if (par && outer > 1) pluss::msharp::parallel_for(0, outer, std::max<std::int64_t>(1, (1LL << 15) / std::max<std::int64_t>(reduce, 1)), rows);
     else rows(0, outer);
     return;
   }
-  constexpr std::int64_t kBlock = 2048;
+  constexpr std::int64_t kBlock = 256;
   const std::int64_t blocks = (inner + kBlock - 1) / kBlock;
   auto cols = [&](std::int64_t t0, std::int64_t t1) {
     for (std::int64_t t = t0; t < t1; ++t) {
       const std::int64_t o = t / blocks, j0 = (t % blocks) * kBlock, j1 = std::min(inner, j0 + kBlock);
       T* dst = op + o * inner;
-      for (std::int64_t j = j0; j < j1; ++j) dst[j] = 0;
+      std::array<double,kBlock> acc{};
       for (std::int64_t r = 0; r < reduce; ++r) {
         const T* src = ap + (o * reduce + r) * inner;
-        for (std::int64_t j = j0; j < j1; ++j) dst[j] += src[j];
+        for (std::int64_t j = j0; j < j1; ++j) acc[j-j0] += src[j];
+      }
+      for (std::int64_t j = j0; j < j1; ++j) {
+        const double value = acc[j-j0];
+        dst[j] = static_cast<T>(std::isfinite(value) && reduce>4
+            ? (mean ? value/reduce : value)
+            : precise_sum(ap+o*reduce*inner+j,reduce,mean,0,inner));
       }
     }
   };
   if (par && outer * blocks > 1) pluss::msharp::parallel_for(0, outer * blocks, 1, cols);
   else cols(0, outer * blocks);
+}
+
+void mean_dim_float(const Series& a, std::int64_t dim, Series& out) {
+  if (a.scalar_type()==ScalarType::Float32) sum_dim_float_<float>(a,dim,out,true);
+  else sum_dim_float_<double>(a,dim,out,true);
 }
 
 void sum_dim(const Series& a, std::int64_t dim, Series& out) {
@@ -629,10 +654,15 @@ default: break;
 }
 
 void mean_all(const Series& a, Series& out) {
+  if (a.scalar_type()==ScalarType::Float32 || a.scalar_type()==ScalarType::Float64) {
+    PLUSS_CHECK(a.is_contiguous() && out.numel()==1 && a.scalar_type()==out.scalar_type(), "mean_all: incompatible tensors");
+    if (a.scalar_type()==ScalarType::Float32)
+      *reinterpret_cast<float*>(out.raw_data())=float(sum_real_fast_(reinterpret_cast<const float*>(a.raw_data()),a.numel(),true));
+    else *reinterpret_cast<double*>(out.raw_data())=sum_real_fast_(reinterpret_cast<const double*>(a.raw_data()),a.numel(),true);
+    return;
+  }
   sum_all(a, out);
   switch (out.scalar_type()) {
-    case ScalarType::Float64: *reinterpret_cast<double*>(out.raw_data()) /= (double)a.numel(); return;
-    case ScalarType::Float32: *reinterpret_cast<float*>(out.raw_data()) /= (float)a.numel(); return;
     case ScalarType::Float16: *reinterpret_cast<Float16*>(out.raw_data()) = float16_from_float(float16_to_float(*reinterpret_cast<Float16*>(out.raw_data())) / (float)a.numel()); return;
     case ScalarType::BFloat16: *reinterpret_cast<BFloat16*>(out.raw_data()) = bfloat16_from_float(bfloat16_to_float(*reinterpret_cast<BFloat16*>(out.raw_data())) / (float)a.numel()); return;
     case ScalarType::Complex64:

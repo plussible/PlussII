@@ -2883,3 +2883,9 @@ type = "test"
 sources = ["PlussQit/tests/CodeM/test_msharp.cpp"]
 deps = ["plussqit_codem"]
 pch = "none"
+
+[target.plussqit_reduction_accuracy]
+type = "test"
+sources = ["PlussQit/tests/CodeM/test_reduction_accuracy.cpp"]
+deps = ["plussqit_codem"]
+pch = "none"
