@@ -1,5 +1,7 @@
 # DFO against the MATLAB global and derivative-free solvers
 
+> Note: the Linux timings in this report were taken before Linux has its own vector paths for elementwise Series operations, so they reflect the plain-loop fallback and will be remeasured after that work lands.
+
 The derivative-free solvers of PlussMa (`DFO`: Nelder-Mead, pattern search, differential evolution, particle swarm) against MATLAB's `fminsearch`, `patternsearch`, `ga` and `particleswarm`, on six bounded test functions with a fixed budget of 20000 function evaluations and five repeats. Septima and Optima are gradient methods and are compared elsewhere ([Septima](SEPTIMA_BENCHMARKING.md), [Optima](OPTIMA_VS_FMINCON_BENCHMARKING.md)).
 
 ## Environment

@@ -1,5 +1,7 @@
 # Optimization solvers against scipy.optimize
 
+> Note: the Linux timings in this report were taken before Linux has its own vector paths for elementwise Series operations, so they reflect the plain-loop fallback and will be remeasured after that work lands.
+
 `linprog`, `milp`, `qp`, `roots`, `septima` and `optima` timed on problems that scipy.optimize also solves, with the objective
 each solver reached printed beside the time so a fast wrong answer shows. Speed parity is not claimed.
 
