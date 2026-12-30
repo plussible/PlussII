@@ -89,9 +89,9 @@ void suite(bool quick, bool non_matrix) {
     auto positive = b.add(3.0);
     test("div",[&]{return a.div(positive);});
     test("exp",[&]{return a.exp();});
-    auto positive = a.add(2.);
-    test("log",[&]{return positive.log();});
-    test("sqrt",[&]{return positive.sqrt();});
+    auto domain = a.add(2.);
+    test("log",[&]{return domain.log();});
+    test("sqrt",[&]{return domain.sqrt();});
     test("cos",[&]{return a.cos();});
     test("tanh",[&]{return a.tanh();});
     test("sin",[&]{return a.sin();});
