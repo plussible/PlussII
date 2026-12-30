@@ -53,8 +53,7 @@ static void fast_contiguous_binary_(const Series& a, const Series& b, Series& ou
   });
 }
 
-// Resolve once per call, outside the MSharp chunks. Preserve the existing
-// Accelerate grain and the smaller grain used by portable kernels.
+// Resolve the operation before MSharp partitions the span.
 template <class T>
 static void run_span(const Series& a, const Series& b, Series& out,
                      dispatch::Binary<T> fn, dispatch::Route route) {
@@ -67,7 +66,11 @@ static void run_span(const Series& a, const Series& b, Series& out,
     fn(x, y, z, n);
     return;
   }
-  const auto grain = std::max<std::int64_t>(route == dispatch::Route::Accelerate ? 1LL << 18 : 1LL << 17, n / 32);
+  // A 1 MiB minimum per input gives FP64 twice as many blocks as the
+  // previous fixed element count on Apple Silicon. Keep portable defaults.
+  const std::int64_t minimum = route == dispatch::Route::Accelerate
+      ? (1LL << 20) / sizeof(T) : (1LL << 17);
+  const auto grain = std::max<std::int64_t>(minimum, n / 32);
   pluss::msharp::parallel_for(0, n, grain, [&](std::int64_t first, std::int64_t end) {
     fn(x + first, y + first, z + first, end - first);
   });
