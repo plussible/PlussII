@@ -442,7 +442,7 @@ jobs:
             ls -l us_check.exe *.dll
             llvm-objdump -p us_check.exe | grep "DLL Name"
             for d in libunistring-*.dll libiconv-*.dll; do echo "== $d"; llvm-objdump -p "$d" | grep "DLL Name"; done
-            powershell -NoProfile -Command "& ./us_check.exe; Write-Host ('powershell exit: ' + ('{0:X}' -f $LASTEXITCODE))"
+            powershell -NoProfile -Command '& .\us_check.exe; Write-Host ("powershell exit: {0:X}" -f $LASTEXITCODE)'
             ./us_check.exe
             echo "program exit status: $?"
           } > us_result.txt 2>&1
