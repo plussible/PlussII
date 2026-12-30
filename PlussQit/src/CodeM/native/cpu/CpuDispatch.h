@@ -1,0 +1,61 @@
+#pragma once
+
+#include <cstdint>
+#include <string_view>
+
+namespace pluss::codem::native::cpu::dispatch {
+
+// Keep machine capabilities separate from the variants built for a kernel.
+struct Features {
+  bool neon = false;
+  bool avx2 = false;
+  bool avx512f = false;
+};
+
+constexpr bool can_read_xcr0(std::uint32_t ecx) noexcept {
+  constexpr unsigned mask = (1u << 26) | (1u << 27) | (1u << 28); // XSAVE, OSXSAVE, AVX
+  return (ecx & mask) == mask;
+}
+
+// Pure decoding also lets tests model a host missing OS register support.
+constexpr Features decode_x86(std::uint32_t ecx, std::uint32_t ebx7, std::uint64_t xcr0) noexcept {
+  const bool ymm = can_read_xcr0(ecx) && (xcr0 & 0x6) == 0x6;
+  const bool avx2 = ymm && (ebx7 & (1u << 5));
+  const bool zmm = (xcr0 & 0xe0) == 0xe0; // mask, upper ZMM, high registers
+  return {false, avx2, avx2 && zmm && (ebx7 & (1u << 16))};
+}
+
+enum class Route { Baseline, Neon, Avx2, Avx512, Accelerate };
+
+struct Variants {
+  Features built;
+  bool accelerate = false;
+};
+
+struct Selection {
+  Route route;
+  bool rejected;
+};
+
+const Features& capabilities() noexcept;
+const char* name(Route route) noexcept;
+Selection select(Features cpu, Variants variants, std::string_view request) noexcept;
+
+// Plain pointers keep target-specific vector types out of the ABI.
+template<class T>
+using Binary = void (*)(const T*, const T*, T*, std::int64_t);
+template<class T>
+struct BinaryOps {
+  Binary<T> add;
+  Binary<T> mul;
+};
+struct Arithmetic {
+  Selection selected;
+  BinaryOps<float> f32;
+  BinaryOps<double> f64;
+};
+
+Variants arithmetic_variants() noexcept;
+const Arithmetic& arithmetic() noexcept;
+
+} // namespace pluss::codem::native::cpu::dispatch

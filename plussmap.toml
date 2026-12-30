@@ -1320,6 +1320,12 @@ pch = "none"
 [target.plussqit_codem_autodiff_tests.windows]
 flags = ["-include", "${project}/PlussQit/tests/support/windows_posix.h"]
 
+[target.plussqit_cpu_dispatch_tests]
+type = "test"
+sources = ["PlussQit/tests/CodeM/test_cpu_dispatch.cpp"]
+deps = ["plussqit_codem"]
+pch = "none"
+
 [target.series_cpu_baseline]
 default = false
 sources = ["PlussQit/benchmarks/series_cpu_baseline.cpp"]

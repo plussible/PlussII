@@ -13,9 +13,7 @@
 #include <algorithm>
 #include <sstream>
 #include <type_traits>
-#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
-#include <Accelerate/Accelerate.h>
-#endif
+#include "CodeM/native/cpu/CpuDispatch.h"
 
 namespace pluss::codem::native::cpu {
 
@@ -55,86 +53,25 @@ static void fast_contiguous_binary_(const Series& a, const Series& b, Series& ou
   });
 }
 
+// Resolve once per call, outside the MSharp chunks. Preserve the existing
+// Accelerate grain and the smaller grain used by portable kernels.
 template <class T>
-static bool try_accelerate_add_(const Series& a, const Series& b, Series& out) {
-#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
+static void run_span(const Series& a, const Series& b, Series& out,
+                     dispatch::Binary<T> fn, dispatch::Route route) {
   const auto n = out.numel();
-  constexpr std::int64_t kParallelThreshold = (1LL << 20);
-  if constexpr (std::is_same_v<T, float>) {
-    if (n <= 0) return true;
-    const auto* ap = reinterpret_cast<const float*>(a.raw_data());
-    const auto* bp = reinterpret_cast<const float*>(b.raw_data());
-    auto* op = reinterpret_cast<float*>(out.raw_data());
-    if (n < kParallelThreshold) {
-      vDSP_vadd(ap, 1, bp, 1, op, 1, static_cast<vDSP_Length>(n));
-      return true;
-    }
-    const std::int64_t grain = std::max<std::int64_t>(1LL << 18, n / 32);
-    pluss::msharp::parallel_for(0, n, grain, [&](std::int64_t b0, std::int64_t b1) {
-      vDSP_vadd(ap + b0, 1, bp + b0, 1, op + b0, 1, static_cast<vDSP_Length>(b1 - b0));
-    });
-    return true;
+  if (n == 0) return;
+  const auto* x = reinterpret_cast<const T*>(a.raw_data());
+  const auto* y = reinterpret_cast<const T*>(b.raw_data());
+  auto* z = reinterpret_cast<T*>(out.raw_data());
+  if (n < (1LL << 20)) {
+    fn(x, y, z, n);
+    return;
   }
-  if constexpr (std::is_same_v<T, double>) {
-    if (n <= 0) return true;
-    const auto* ap = reinterpret_cast<const double*>(a.raw_data());
-    const auto* bp = reinterpret_cast<const double*>(b.raw_data());
-    auto* op = reinterpret_cast<double*>(out.raw_data());
-    if (n < kParallelThreshold) {
-      vDSP_vaddD(ap, 1, bp, 1, op, 1, static_cast<vDSP_Length>(n));
-      return true;
-    }
-    const std::int64_t grain = std::max<std::int64_t>(1LL << 18, n / 32);
-    pluss::msharp::parallel_for(0, n, grain, [&](std::int64_t b0, std::int64_t b1) {
-      vDSP_vaddD(ap + b0, 1, bp + b0, 1, op + b0, 1, static_cast<vDSP_Length>(b1 - b0));
-    });
-    return true;
-  }
-#endif
-  (void)a; (void)b; (void)out;
-  return false;
+  const auto grain = std::max<std::int64_t>(route == dispatch::Route::Accelerate ? 1LL << 18 : 1LL << 17, n / 32);
+  pluss::msharp::parallel_for(0, n, grain, [&](std::int64_t first, std::int64_t end) {
+    fn(x + first, y + first, z + first, end - first);
+  });
 }
-
-template <class T>
-static bool try_accelerate_mul_(const Series& a, const Series& b, Series& out) {
-#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
-  const auto n = out.numel();
-  constexpr std::int64_t kParallelThreshold = (1LL << 20);
-  if constexpr (std::is_same_v<T, float>) {
-    if (n <= 0) return true;
-    const auto* ap = reinterpret_cast<const float*>(a.raw_data());
-    const auto* bp = reinterpret_cast<const float*>(b.raw_data());
-    auto* op = reinterpret_cast<float*>(out.raw_data());
-    if (n < kParallelThreshold) {
-      vDSP_vmul(ap, 1, bp, 1, op, 1, static_cast<vDSP_Length>(n));
-      return true;
-    }
-    const std::int64_t grain = std::max<std::int64_t>(1LL << 18, n / 32);
-    pluss::msharp::parallel_for(0, n, grain, [&](std::int64_t b0, std::int64_t b1) {
-      vDSP_vmul(ap + b0, 1, bp + b0, 1, op + b0, 1, static_cast<vDSP_Length>(b1 - b0));
-    });
-    return true;
-  }
-  if constexpr (std::is_same_v<T, double>) {
-    if (n <= 0) return true;
-    const auto* ap = reinterpret_cast<const double*>(a.raw_data());
-    const auto* bp = reinterpret_cast<const double*>(b.raw_data());
-    auto* op = reinterpret_cast<double*>(out.raw_data());
-    if (n < kParallelThreshold) {
-      vDSP_vmulD(ap, 1, bp, 1, op, 1, static_cast<vDSP_Length>(n));
-      return true;
-    }
-    const std::int64_t grain = std::max<std::int64_t>(1LL << 18, n / 32);
-    pluss::msharp::parallel_for(0, n, grain, [&](std::int64_t b0, std::int64_t b1) {
-      vDSP_vmulD(ap + b0, 1, bp + b0, 1, op + b0, 1, static_cast<vDSP_Length>(b1 - b0));
-    });
-    return true;
-  }
-#endif
-  (void)a; (void)b; (void)out;
-  return false;
-}
-
 
 template <class T, class Op>
 static void binary_apply(const Series& a, const Series& b, Series& out, Op&& op) {
@@ -236,14 +173,13 @@ DISPATCH_BINARY_INTS(div, /)
 void add(const Series& a, const Series& b, const Series& out_) {
   auto& out = const_cast<Series&>(out_);
   if (fast_contiguous_binary_ok_(a, b, out)) {
-    switch (a.scalar_type()) {
-      case ScalarType::Float32:
-        if (try_accelerate_add_<float>(a, b, out)) return;
-        break;
-      case ScalarType::Float64:
-        if (try_accelerate_add_<double>(a, b, out)) return;
-        break;
-      default: break;
+    if (a.scalar_type() == ScalarType::Float32) {
+      const auto& table = dispatch::arithmetic();
+      return run_span(a, b, out, table.f32.add, table.selected.route);
+    }
+    if (a.scalar_type() == ScalarType::Float64) {
+      const auto& table = dispatch::arithmetic();
+      return run_span(a, b, out, table.f64.add, table.selected.route);
     }
   }
   switch (a.scalar_type()) {
@@ -268,14 +204,13 @@ void add(const Series& a, const Series& b, const Series& out_) {
 void mul(const Series& a, const Series& b, const Series& out_) {
   auto& out = const_cast<Series&>(out_);
   if (fast_contiguous_binary_ok_(a, b, out)) {
-    switch (a.scalar_type()) {
-      case ScalarType::Float32:
-        if (try_accelerate_mul_<float>(a, b, out)) return;
-        break;
-      case ScalarType::Float64:
-        if (try_accelerate_mul_<double>(a, b, out)) return;
-        break;
-      default: break;
+    if (a.scalar_type() == ScalarType::Float32) {
+      const auto& table = dispatch::arithmetic();
+      return run_span(a, b, out, table.f32.mul, table.selected.route);
+    }
+    if (a.scalar_type() == ScalarType::Float64) {
+      const auto& table = dispatch::arithmetic();
+      return run_span(a, b, out, table.f64.mul, table.selected.route);
     }
   }
   switch (a.scalar_type()) {

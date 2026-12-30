@@ -1,0 +1,80 @@
+name: Series CPU dispatch
+on:
+  push:
+    branches: [bench/series-cpu-pass02-20261229]
+permissions:
+  contents: read
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        env:
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: core.protectNTFS
+          GIT_CONFIG_VALUE_0: 'false'
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            PlussAI
+            PlussMa
+            PlussMic
+            PlussPl
+            PlussQit
+            PlussTils
+            ExLibs
+            cmake
+            docs
+            examples
+            include
+            pluss
+            tools
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare benchmark environment
+        run: |
+          python -m pip install pyyaml
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update
+            sudo apt-get install -y libcurl4-openssl-dev libx11-dev libxi-dev libfreetype-dev libsqlite3-dev
+            lscpu | tee machine.txt
+          else
+            powershell -Command "Get-CimInstance Win32_Processor | Format-List Name,NumberOfCores,NumberOfLogicalProcessors" | tee machine.txt
+          fi
+      - name: Bootstrap Pluss
+        run: python tools/bootstrap_pluss.py
+      - name: Verify CPU vector math
+        run: tool/pluss run --target plussqit_codem_vector_math_tests --release --build-dir build_cpu
+      - name: Validate automatic, baseline and forced routes
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          for route in auto baseline avx2 avx512 neon unsupported; do
+            PLUSS_CPU_DISPATCH="$route" tool/pluss run --target plussqit_cpu_dispatch_tests --release --build-dir build_cpu | tee "results/$route.log"
+            grep -q 'dispatch tests passed' "results/$route.log"
+          done
+          grep -q 'selected=baseline rejected=0' results/baseline.log
+          grep -q 'selected=baseline rejected=1' results/unsupported.log
+          if [ "$RUNNER_ARCH" = ARM64 ]; then
+            grep -q 'selected=neon rejected=0' results/auto.log
+          else
+            grep -Eq 'selected=avx(2|512) rejected=0' results/auto.log
+            grep -q 'selected=avx2 rejected=0' results/avx2.log
+          fi
+          echo "::notice::$(grep -h '^request=' results/*.log | paste -sd ';' -)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: series-dispatch-${{ matrix.os }}
+          path: |
+            machine.txt
+            results/*.log
