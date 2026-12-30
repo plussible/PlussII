@@ -18,13 +18,15 @@ on:
       - .github/actions/rocky8/**
 
 env:
-  PACK: deps-7
+  PACK: deps-9
+  # deps-9 adds libunistring (Unicode case mapping, normalisation and text segmentation) to the Linux archives, as a shared
+  # library as on macOS, because its licence asks for that. The macOS and Windows archives are deps-7's, unchanged.
   # deps-6 adds OpenBLAS, built from source with its LAPACK (no Fortran) and the kernels of every CPU generation in one
   # library, on Linux (gcc-toolset-11, as deps-4) and Windows. The macOS archives are deps-4's, unchanged. (deps-5 had
   # OpenBLAS from vcpkg, without LAPACK and built with gcc 13; it is not used.)
   # deps-3 differs from deps-2 on Linux only (it adds FreeType, curl and SQLite); the macOS and Windows archives are
   # deps-2's, which are deps-1's, unchanged. Empty UNCHANGED_FROM to build every system anew.
-  UNCHANGED_FROM: deps-6
+  UNCHANGED_FROM: deps-7
   # The Linux and Windows archives start from deps-4's, to which OpenBLAS is added.
   BASE_FROM: deps-4
 
@@ -218,6 +220,55 @@ jobs:
           sed -i 's/^          //' blas_check.cpp
           g++ -O2 blas_check.cpp -I"$pack/include/openblas" "$pack/lib/libopenblas.a" -lpthread -o blas_check
           ./blas_check
+
+      - name: Fetch libunistring
+        run: |
+          curl -fsSL https://ftp.gnu.org/gnu/libunistring/libunistring-1.4.2.tar.gz -o libunistring.tar.gz
+          echo "e82664b170064e62331962126b259d452d53b227bb4a93ab20040d846fec01d8  libunistring.tar.gz" | sha256sum -c -
+          tar -xzf libunistring.tar.gz
+
+      - name: Build libunistring as a shared library
+        run: |
+          cd libunistring-1.4.2
+          ./configure --prefix="$PWD/../us_install" --enable-shared --disable-static CFLAGS="-O2 -fPIC" > ../us_configure.log 2>&1 || { tail -40 ../us_configure.log; exit 1; }
+          make -j"$(nproc)" > ../us_build.log 2>&1 || { tail -40 ../us_build.log; exit 1; }
+          make install > ../us_install.log 2>&1 || { tail -40 ../us_install.log; exit 1; }
+
+      - name: Add libunistring to the pack
+        run: |
+          pack="plussii-${PACK}-${{ matrix.name }}"
+          cp us_install/include/uni*.h "$pack/include/"
+          cp -R us_install/include/unistring "$pack/include/"
+          cp -P us_install/lib/libunistring.so* "$pack/lib/"
+          cp libunistring-1.4.2/COPYING.LIB "$pack/licenses/libunistring.txt"
+          ls -l "$pack/lib" | grep unistring
+
+      - name: Check that a program links libunistring and maps case and normal forms right
+        run: |
+          pack="plussii-${PACK}-${{ matrix.name }}"
+          cat > us_check.cpp <<'EOF2'
+          #include <unicase.h>
+          #include <uninorm.h>
+          #include <cstdio>
+          #include <cstdlib>
+          #include <cstring>
+          int main() {
+            size_t n = 0;
+            const char* in = "Stra\xC3\x9F" "e";
+            uint8_t* up = u8_toupper(reinterpret_cast<const uint8_t*>(in), std::strlen(in), nullptr, nullptr, nullptr, &n);
+            if (!up || n != 7 || std::memcmp(up, "STRASSE", 7) != 0) { std::puts("wrong upper case"); return 1; }
+            std::free(up);
+            const char* decomposed = "cafe\xCC\x81";
+            uint8_t* nfc = u8_normalize(UNINORM_NFC, reinterpret_cast<const uint8_t*>(decomposed), std::strlen(decomposed), nullptr, &n);
+            if (!nfc || n != 5 || std::memcmp(nfc, "caf\xC3\xA9", 5) != 0) { std::puts("wrong normal form"); return 1; }
+            std::free(nfc);
+            std::puts("libunistring works");
+            return 0;
+          }
+          EOF2
+          sed -i 's/^          //' us_check.cpp
+          g++ -O2 us_check.cpp -I"$pack/include" "$pack/lib/libunistring.so" -Wl,-rpath,"$PWD/$pack/lib" -o us_check
+          ./us_check
 
       - name: Archive the pack
         run: |

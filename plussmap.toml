@@ -346,6 +346,13 @@ public-link = [
   "-Wl,-rpath,${pack}/lib",
 ]
 
+[target.plussqit_coden.linux]
+define = ["PLUSSQIT_HAS_LIBUNISTRING=1"]
+public-link = [
+  "${pack}/lib/libunistring.so",
+  "-Wl,-rpath,${pack}/lib",
+]
+
 [target.plussqit_coden.windows]
 define = ["WIN32", "_WINDOWS"]
 flags = ["-gline-tables-only"]
