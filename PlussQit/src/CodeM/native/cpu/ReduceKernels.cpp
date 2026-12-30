@@ -87,11 +87,36 @@ template <class T, bool IsMax>
 static inline T extremum_run_(const T* p, std::int64_t n) {
   T acc = IsMax ? -std::numeric_limits<T>::infinity() : std::numeric_limits<T>::infinity();
   bool saw_nan = false;
-  for (std::int64_t i = 0; i < n; ++i) {
+  std::int64_t i=0;
+  // Independent accumulators remove the single dependency chain. Keep flags
+  // per lane so a NaN can never disappear when a later finite value wins.
+  if (n>=64) {
+    constexpr int lanes=128/sizeof(T);
+    T best[lanes];
+    bool nan[lanes]{};
+    std::fill_n(best,lanes,acc);
+    for (;i+lanes<=n;i+=lanes) {
+      for (int j=0;j<lanes;++j) {
+        T x=p[i+j];
+        nan[j] |= x!=x;
+        if constexpr (IsMax) best[j]=x>best[j] ? x : best[j];
+        else best[j]=x<best[j] ? x : best[j];
+      }
+    }
+    for (int j=0;j<lanes;++j) {
+      saw_nan |= nan[j];
+      if constexpr (IsMax) acc=std::max(acc,best[j]);
+      else acc=std::min(acc,best[j]);
+    }
+  }
+  for (; i < n; ++i) {
     const T x = p[i];
     saw_nan |= (x != x);
     if constexpr (IsMax) acc = x > acc ? x : acc; else acc = x < acc ? x : acc;
   }
+  // For zero ties the original reduction returns the first zero's sign.
+  if (!saw_nan && acc==0 && n>=64)
+    for (std::int64_t j=0;j<n;++j) if (p[j]==0) return p[j];
   return saw_nan ? std::numeric_limits<T>::quiet_NaN() : acc;
 }
 

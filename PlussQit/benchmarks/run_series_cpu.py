@@ -15,11 +15,14 @@ parser.add_argument("--revision", required=True, help="commit and any local chan
 parser.add_argument("--cli", default="pluss", help="Pluss CLI for the source tree")
 parser.add_argument("--build-dir", type=Path)
 parser.add_argument("--sdk-cli", help="optional installed Pluss CLI for the previous build")
+parser.add_argument("--workers", type=int, help="match Series and Torch worker limits for non-matrix runs")
 parser.add_argument("--non-matrix", action="store_true", help="exclude Series and direct BLAS products")
 parser.add_argument("--quick", action="store_true")
 parser.add_argument("--runs", type=int, default=3)
 parser.add_argument("--series-only", action="store_true", help="omit Python library comparisons and binary dumps")
 args = parser.parse_args()
+if args.workers is not None and (args.workers < 1 or not args.non_matrix):
+    parser.error("--workers needs a positive count and --non-matrix")
 if args.runs < 1:
     parser.error("--runs must be positive")
 output = args.output.resolve()
@@ -46,6 +49,9 @@ if args.sdk_cli:
 
 for policy in ("default", "serial"):
     env = os.environ.copy()
+    if args.workers:
+        count = str(args.workers if policy == "default" else 1)
+        env.update(PLUSS_NUM_THREADS=count, OMP_NUM_THREADS=count, MKL_NUM_THREADS=count)
     flags = ["--quick"] if args.quick else []
     if args.non_matrix:
         flags.append("--non-matrix")

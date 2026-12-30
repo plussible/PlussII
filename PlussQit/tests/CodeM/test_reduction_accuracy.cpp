@@ -33,6 +33,12 @@ void test() {
   check(std::isnan(series({L::infinity(),1}).std(false).template item<T>()),"nonfinite deviation");
   auto z=series({-T(0),T(0)});
   check(std::signbit(z.amin().template item<T>()) && !std::signbit(z.sum().template item<T>()),"signed zeros");
+  std::vector<T> ties(131075,T(1));
+  ties[31]=-T(0);
+  ties[32]=T(0);
+  check(std::signbit(pluss::make_series(ties).amin().template item<T>()),"lane order for tied zeros");
+  ties[63]=L::quiet_NaN();
+  check(std::isnan(pluss::make_series(ties).amax().template item<T>()),"lane NaN retained");
   auto m=series({1,2,3,4,5,6}).reshape({2,3});
   auto t=m.transpose(0,1);
   check(t.sum(-1,false).template host<T>()==std::vector<T>({5,7,9}),"transpose sum");

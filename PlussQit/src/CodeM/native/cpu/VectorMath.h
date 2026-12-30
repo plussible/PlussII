@@ -16,6 +16,9 @@ enum class Op { exp, log, sin, cos, tanh, sqrt };
 
 template<Op op, class T>
 inline T scalar(T x) {
+  // Some float libm implementations lose two ULP even in scalar tails.
+  if constexpr (std::is_same_v<T,float> && op!=Op::sqrt)
+    return static_cast<float>(scalar<op>(static_cast<double>(x)));
   if constexpr (op == Op::exp) return std::exp(x);
   if constexpr (op == Op::log) return std::log(x);
   if constexpr (op == Op::sin) return std::sin(x);
@@ -49,6 +52,7 @@ PLUSS_MATH_INLINE void horner(D& p, const D& t) {
 
 template<Op op, class T, int width>
 PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
+  static_assert(op!=Op::sqrt);
   constexpr int lanes=width/8;
   using D = typename simd::Block<double,width>::Value;
   typedef long long I __attribute__((vector_size(width)));
@@ -60,15 +64,7 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
     D x=__builtin_convertvector(src,D);
     D y{};
     auto valid = (x >= -700.) & (x <= 700.);
-    if constexpr (op==Op::sqrt) {
-#if defined(__x86_64__)
-      if constexpr (width==64) y=_mm512_sqrt_pd(x);
-      else if constexpr (width==32) y=_mm256_sqrt_pd(x);
-      else y=_mm_sqrt_pd(x);
-#else
-      y=vsqrtq_f64(x);
-#endif
-    } else if constexpr (op==Op::log) {
+    if constexpr (op==Op::log) {
       // m in [0.75,1.5), |z| <= 0.2. Sum the odd atanh series through z^23.
       valid=(x>=std::numeric_limits<double>::min()) & (x<=std::numeric_limits<double>::max());
       x=valid ? x : 1.;
@@ -114,10 +110,8 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
       } else y=scale*(1.+residual);
     }
     V result=__builtin_convertvector(y,V);
-    if constexpr (op!=Op::sqrt) {
-      for (int j=0;j<lanes;++j)
-        if (!valid[j]) result[j]=scalar<op>(src[j]);
-    }
+    for (int j=0;j<lanes;++j)
+      if (!valid[j]) result[j]=scalar<op>(src[j]);
     std::memcpy(output+i,&result,sizeof(result));
   }
   for (;i<n;++i) output[i]=scalar<op>(input[i]);
@@ -126,10 +120,30 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
 #if defined(__x86_64__)
 template<Op op, class T>
 __attribute__((target("avx2"),noinline))
-void avx2(const T* a,T* b,std::int64_t n) { blocks<op,T,32>(a,b,n); }
+void avx2(const T* a,T* b,std::int64_t n) {
+  if constexpr (op==Op::sqrt) {
+    constexpr int lanes=32/sizeof(T);
+    std::int64_t i=0;
+    for (;i+lanes<=n;i+=lanes) {
+      if constexpr (sizeof(T)==4) _mm256_storeu_ps(b+i,_mm256_sqrt_ps(_mm256_loadu_ps(a+i)));
+      else _mm256_storeu_pd(b+i,_mm256_sqrt_pd(_mm256_loadu_pd(a+i)));
+    }
+    for (;i<n;++i) b[i]=std::sqrt(a[i]);
+  } else blocks<op,T,32>(a,b,n);
+}
 template<Op op, class T>
 __attribute__((target("avx512f"),noinline))
-void avx512(const T* a,T* b,std::int64_t n) { blocks<op,T,64>(a,b,n); }
+void avx512(const T* a,T* b,std::int64_t n) {
+  if constexpr (op==Op::sqrt) {
+    constexpr int lanes=64/sizeof(T);
+    std::int64_t i=0;
+    for (;i+lanes<=n;i+=lanes) {
+      if constexpr (sizeof(T)==4) _mm512_storeu_ps(b+i,_mm512_sqrt_ps(_mm512_loadu_ps(a+i)));
+      else _mm512_storeu_pd(b+i,_mm512_sqrt_pd(_mm512_loadu_pd(a+i)));
+    }
+    for (;i<n;++i) b[i]=std::sqrt(a[i]);
+  } else blocks<op,T,64>(a,b,n);
+}
 #endif
 #endif
 
@@ -143,7 +157,18 @@ void apply(const T* a,T* b,std::int64_t n) {
     if (route==dispatch::Route::Avx2) return avx2<op>(a,b,n);
 #else
     if (route==dispatch::Route::Neon || route==dispatch::Route::Accelerate)
-      return blocks<op,T,16>(a,b,n);
+    {
+      if constexpr (op==Op::sqrt) {
+        constexpr int lanes=16/sizeof(T);
+        std::int64_t i=0;
+        for (;i+lanes<=n;i+=lanes) {
+          if constexpr (sizeof(T)==4) vst1q_f32(b+i,vsqrtq_f32(vld1q_f32(a+i)));
+          else vst1q_f64(b+i,vsqrtq_f64(vld1q_f64(a+i)));
+        }
+        for (;i<n;++i) b[i]=std::sqrt(a[i]);
+        return;
+      } else return blocks<op,T,16>(a,b,n);
+    }
 #endif
   }
 #endif

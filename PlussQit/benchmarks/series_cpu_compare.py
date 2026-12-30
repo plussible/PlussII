@@ -17,7 +17,7 @@ p.add_argument("--revision", required=True)
 p.add_argument("--sdk", help="label of the optional previous SDK")
 p.add_argument("--runs", type=int, default=3)
 args = p.parse_args()
-controls = ["VECLIB_MAXIMUM_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS",
+controls = ["PLUSS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS",
             "OPENBLAS_DEFAULT_NUM_THREADS", "MKL_NUM_THREADS", "BLIS_NUM_THREADS"]
 if args.policy == "serial":
     os.environ.update(dict.fromkeys(controls, "1"))
@@ -27,6 +27,8 @@ import torch
 
 if args.policy == "serial":
     torch.set_num_threads(1)
+elif os.environ.get("PLUSS_NUM_THREADS", "0").isdigit() and int(os.environ.get("PLUSS_NUM_THREADS", "0")):
+    torch.set_num_threads(int(os.environ["PLUSS_NUM_THREADS"]))
 
 
 def tensor(m, n, seed, dtype):
