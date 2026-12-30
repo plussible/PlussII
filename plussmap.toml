@@ -354,8 +354,9 @@ public-link = [
 ]
 
 [target.plussqit_coden.windows]
-define = ["WIN32", "_WINDOWS"]
+define = ["WIN32", "_WINDOWS", "PLUSSQIT_HAS_LIBUNISTRING=1"]
 flags = ["-gline-tables-only"]
+public-link = ["${pack}/lib/libunistring.dll.a"]
 
 [target.plussqit_codeh]
 type = "static"
