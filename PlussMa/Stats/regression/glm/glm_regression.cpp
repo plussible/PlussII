@@ -510,7 +510,7 @@ GLMFitResult glm_fit(const Series& y, const Series& x, const GLMOptions& options
   const Series p_v = pluss::make_series(pv, {k}, out_cfg);
   double zcrit = norm_quantile_(1.0 - options.alpha * 0.5, out_cfg);
   if (options.family == GLMFamily::Normal && df_resid > 0) {
-    const auto q = pluss::subsp::stats::distr::Distribution(pluss::subsp::stats::distr::dst::StudentT, {static_cast<double>(df_resid)})
+    const auto q = pluss::subsp::stats::distr::Distribution(pluss::subsp::stats::distr::dst::StudentT, std::vector<double>{static_cast<double>(df_resid)})
                        .icdf(pluss::make_series(std::vector<double>{1.0 - options.alpha * 0.5}, {1}).to(ScalarType::Float64));
     zcrit = q.to(pluss::pCPU, ScalarType::Float64).contiguous().host<double>().front();
   }
