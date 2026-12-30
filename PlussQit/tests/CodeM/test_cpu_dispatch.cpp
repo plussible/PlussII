@@ -98,6 +98,12 @@ void series_cases() {
   auto scalar = pluss::make_series(std::vector<T>{2});
   check(scalar.sub(x).template host<T>() == std::vector<T>({1,0,-1,-2,-3,-4}), "left scalar");
   check(x.div(scalar).template host<T>() == std::vector<T>({T(.5),1,T(1.5),2,T(2.5),3}), "right scalar");
+  check(x.add(2.0).sub(1.0).mul(4.0).div(2.0).template host<T>() ==
+        std::vector<T>({4,6,8,10,12,14}), "scalar literals");
+  auto tracked = x.clone();
+  tracked.tracks_slope_(true);
+  tracked.mul(3.0).div(2.0).sum().reverse();
+  check(tracked.sensitivity().template host<T>() == std::vector<T>(6,T(1.5)), "scalar gradient");
   auto mask = x.gt(row);
   check(pluss::series::where(mask,row,x).template host<T>() == std::vector<T>({1,2,3,2,3,4}), "row selection");
   auto row_mask = row.gt(2);

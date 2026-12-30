@@ -1,3 +1,4 @@
+#include "CodeM/native/cpu/ScalarSpan.h"
 #include "CodeM/core/Errors.h"
 #include "CodeM/core/Half.h"
 #include "CodeM/core/Complex.h"
@@ -70,7 +71,9 @@ static void run_span(const Series& a, const Series& b, Series& out,
   // previous fixed element count on Apple Silicon. Keep portable defaults.
   const std::int64_t minimum = route == dispatch::Route::Accelerate
       ? (1LL << 20) / sizeof(T) : (1LL << 17);
-  const auto grain = std::max<std::int64_t>(minimum, n / 32);
+  // On two-worker Arm machines larger spans limit contention on the queue.
+  const bool small_arm = route == dispatch::Route::Neon && pluss::msharp::cpu_budget().workers() <= 2;
+  const auto grain = std::max<std::int64_t>(small_arm ? 1LL << 18 : minimum, n / 32);
   pluss::msharp::parallel_for(0, n, grain, [&](std::int64_t first, std::int64_t end) {
     fn(x + first, y + first, z + first, end - first);
   });
@@ -129,13 +132,7 @@ static void arithmetic_apply(const Series& a, const Series& b, Series& out,
       const T value = *reinterpret_cast<const T*>((left ? a : b).raw_data());
       auto* dst = reinterpret_cast<T*>(out.raw_data());
       const auto* src = reinterpret_cast<const T*>(dense.raw_data());
-      pluss::msharp::parallel_for(0,out.numel(),1LL<<17,[&](auto first, auto last) {
-        if (left) {
-          for (auto i=first;i<last;++i) dst[i] = op(value,src[i]);
-        } else {
-          for (auto i=first;i<last;++i) dst[i] = op(src[i],value);
-        }
-      });
+      scalar_span(src, dst, out.numel(), value, left, op);
       return;
     }
   }

@@ -1,3 +1,4 @@
+#include "CodeM/native/cpu/ScalarSpan.h"
 #include <pluss/detail/result_read.h>
 #include <optional>
 #include "MSharp/Parallel.h"
@@ -9216,10 +9217,44 @@ bool Series::is_set_to(const Series& rhs) const noexcept {
          std::equal(strides().begin(), strides().end(), rhs.strides().begin());
 }
 
-Series Series::add(double rhs) const { return this->add(scalar_to_series_(rhs, scalar_type(), platform())); }
-Series Series::sub(double rhs) const { return this->sub(scalar_to_series_(rhs, scalar_type(), platform())); }
-Series Series::mul(double rhs) const { return this->mul(scalar_to_series_(rhs, scalar_type(), platform())); }
-Series Series::div(double rhs) const { return this->div(scalar_to_series_(rhs, scalar_type(), platform())); }
+// A literal on an untracked floating CPU Series requires only the output
+// allocation. Keep the original promotion and tape paths for all other cases.
+static bool direct_scalar_ok(const Series& s) {
+  return s.defined() && s.platform() == Platform::CPU && s.is_contiguous() &&
+         (s.scalar_type() == ScalarType::Float32 || s.scalar_type() == ScalarType::Float64) &&
+         !series_tape::tracks_slope(s);
+}
+
+template<class Op>
+static Series direct_scalar(const Series& s, double rhs, Op op) {
+  auto out = factory::empty(s.sizes(), s.scalar_type(), s.platform());
+  auto run = [&]<class T>(T scalar) {
+    native::cpu::scalar_span(reinterpret_cast<const T*>(s.raw_data()),
+                             reinterpret_cast<T*>(out.raw_data()), s.numel(), scalar, false, op);
+  };
+  if (s.numel()) {
+    if (s.scalar_type() == ScalarType::Float32) run(static_cast<float>(rhs));
+    else run(rhs);
+  }
+  return out;
+}
+
+Series Series::add(double rhs) const {
+  if (direct_scalar_ok(*this)) return direct_scalar(*this, rhs, [](auto a, auto b) { return a + b; });
+  return this->add(scalar_to_series_(rhs, scalar_type(), platform()));
+}
+Series Series::sub(double rhs) const {
+  if (direct_scalar_ok(*this)) return direct_scalar(*this, rhs, [](auto a, auto b) { return a - b; });
+  return this->sub(scalar_to_series_(rhs, scalar_type(), platform()));
+}
+Series Series::mul(double rhs) const {
+  if (direct_scalar_ok(*this)) return direct_scalar(*this, rhs, [](auto a, auto b) { return a * b; });
+  return this->mul(scalar_to_series_(rhs, scalar_type(), platform()));
+}
+Series Series::div(double rhs) const {
+  if (direct_scalar_ok(*this)) return direct_scalar(*this, rhs, [](auto a, auto b) { return a / b; });
+  return this->div(scalar_to_series_(rhs, scalar_type(), platform()));
+}
 Series Series::pow(double rhs) const { return ops_internal::pow(*this, rhs); }
 Series Series::minimum(double rhs) const { return this->minimum(scalar_to_series_(rhs, scalar_type(), platform())); }
 Series Series::maximum(double rhs) const { return this->maximum(scalar_to_series_(rhs, scalar_type(), platform())); }
