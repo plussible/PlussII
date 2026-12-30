@@ -396,8 +396,8 @@ jobs:
       - name: Add libunistring as a DLL
         run: |
           pack="plussii-${PACK}-Windows-AMD64"
-          /c/msys64/usr/bin/bash -lc "pacman -S --noconfirm --needed mingw-w64-x86_64-libunistring" > pacman.log 2>&1 || { tail -30 pacman.log; exit 1; }
-          root=/c/msys64/mingw64
+          /c/msys64/usr/bin/bash -lc "pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-libunistring" > pacman.log 2>&1 || { tail -30 pacman.log; exit 1; }
+          root=/c/msys64/ucrt64
           mkdir -p "$pack/bin" "$pack/include" "$pack/lib" "$pack/licenses"
           cp $root/include/uni*.h "$pack/include/"
           cp -R $root/include/unistring "$pack/include/"
