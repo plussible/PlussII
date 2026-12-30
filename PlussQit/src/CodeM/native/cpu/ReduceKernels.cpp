@@ -649,6 +649,13 @@ void sum_all(const Series& a, Series& out) {
       *reinterpret_cast<BFloat16*>(out.raw_data()) = bfloat16_from_float(acc);
       return;
     }
+    case ScalarType::UInt64: {
+      const auto* data=reinterpret_cast<const std::uint64_t*>(a.raw_data());
+      std::uint64_t total=0;
+      for (std::int64_t i=0;i<a.numel();++i) total+=data[i];
+      *reinterpret_cast<std::uint64_t*>(out.raw_data())=total;
+      return;
+    }
     case ScalarType::Int64: {
       const auto* ap = reinterpret_cast<const std::int64_t*>(a.raw_data());
       std::int64_t acc=0; for (std::int64_t i=0;i<a.numel();++i) acc += ap[i];
@@ -678,6 +685,55 @@ default: break;
   throw_error("sum_all: dtype not implemented");
 }
 
+// Never round a partial sum to the destination dtype before division.
+// Complex components can be accessed as interleaved real values (std::complex).
+template<class T>
+static void mean_components(const Series& a, Series& out, std::int64_t count, std::int64_t stride) {
+  constexpr bool complex=std::is_same_v<T,Complex64> || std::is_same_v<T,Complex128>;
+  const auto* src=reinterpret_cast<const T*>(a.raw_data());
+  auto* dst=reinterpret_cast<T*>(out.raw_data());
+  const auto grain=std::max<std::int64_t>(1,32768/std::max<std::int64_t>(count,1));
+  auto body=[&](auto first,auto end) {
+    for (auto i=first;i<end;++i) {
+      const auto start=(i/stride)*count*stride+i%stride;
+      if constexpr (complex) {
+        using R=typename T::value_type;
+        auto component=[&](int part) {
+          if (!count) return std::numeric_limits<R>::quiet_NaN();
+          const R* values=reinterpret_cast<const R*>(src+start)+part;
+          const auto step=2*stride;
+          if (count<=64) return R(precise_sum(values,count,true,0,step));
+          const double total=block_sum(count,[&](auto j){return double(values[j*step]);});
+          return R(std::isfinite(total) ? total/count : precise_sum(values,count,true,0,step));
+        };
+        dst[i]=T(component(0),component(1));
+      } else {
+        const double total=block_sum(count,[&](auto j) {
+          if constexpr (std::is_same_v<T,Float16>) return double(float16_to_float(src[start+j*stride]));
+          else return double(bfloat16_to_float(src[start+j*stride]));
+        });
+        const float result=count ? float(total/count) : std::numeric_limits<float>::quiet_NaN();
+        if constexpr (std::is_same_v<T,Float16>) dst[i]=float16_from_float(result);
+        else dst[i]=bfloat16_from_float(result);
+      }
+    }
+  };
+  if (out.numel()==1) body(std::int64_t(0),std::int64_t(1));
+  else pluss::msharp::parallel_for(0,out.numel(),grain,body);
+}
+
+void mean_other(const Series& a, Series& out, std::int64_t count, std::int64_t stride) {
+  PLUSS_CHECK(a.is_contiguous() && a.scalar_type()==out.scalar_type(),"mean: incompatible tensors");
+  if (!out.numel()) return;
+  switch (a.scalar_type()) {
+    case ScalarType::Float16: return mean_components<Float16>(a,out,count,stride);
+    case ScalarType::BFloat16: return mean_components<BFloat16>(a,out,count,stride);
+    case ScalarType::Complex64: return mean_components<Complex64>(a,out,count,stride);
+    case ScalarType::Complex128: return mean_components<Complex128>(a,out,count,stride);
+    default: throw_error("mean: dtype not implemented");
+  }
+}
+
 void mean_all(const Series& a, Series& out) {
   if (a.scalar_type()==ScalarType::Float32 || a.scalar_type()==ScalarType::Float64) {
     PLUSS_CHECK(a.is_contiguous() && out.numel()==1 && a.scalar_type()==out.scalar_type(), "mean_all: incompatible tensors");
@@ -686,19 +742,7 @@ void mean_all(const Series& a, Series& out) {
     else *reinterpret_cast<double*>(out.raw_data())=sum_real_fast_(reinterpret_cast<const double*>(a.raw_data()),a.numel(),true);
     return;
   }
-  sum_all(a, out);
-  switch (out.scalar_type()) {
-    case ScalarType::Float16: *reinterpret_cast<Float16*>(out.raw_data()) = float16_from_float(float16_to_float(*reinterpret_cast<Float16*>(out.raw_data())) / (float)a.numel()); return;
-    case ScalarType::BFloat16: *reinterpret_cast<BFloat16*>(out.raw_data()) = bfloat16_from_float(bfloat16_to_float(*reinterpret_cast<BFloat16*>(out.raw_data())) / (float)a.numel()); return;
-    case ScalarType::Complex64:
-      *reinterpret_cast<Complex64*>(out.raw_data()) /= static_cast<float>(a.numel());
-      return;
-    case ScalarType::Complex128:
-      *reinterpret_cast<Complex128*>(out.raw_data()) /= static_cast<double>(a.numel());
-      return;
-    default: break;
-  }
-  throw_error("mean_all: dtype not implemented");
+  mean_other(a,out,a.numel(),1);
 }
 
 } // namespace

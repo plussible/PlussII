@@ -2901,3 +2901,15 @@ type = "test"
 sources = ["PlussQit/tests/CodeM/test_activation_accuracy.cpp"]
 deps = ["plussqit_codem"]
 pch = "none"
+
+[target.series_dtype_audit]
+default = false
+sources = ["PlussQit/benchmarks/series_dtype_audit.cpp"]
+deps = ["plussqit_codem"]
+pch = "none"
+
+[target.plussqit_dtype_accuracy]
+type = "test"
+sources = ["PlussQit/tests/CodeM/test_dtype_accuracy.cpp"]
+deps = ["plussqit_codem"]
+pch = "none"

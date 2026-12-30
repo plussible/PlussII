@@ -17,6 +17,34 @@
 
 namespace pluss::codem::native::cpu {
 
+// For max >= x, max-x fits the corresponding unsigned width even
+// across the signed range. Convert the difference, never the original
+// logits, so adjacent 64-bit values remain distinguishable.
+Series shifted_integer_logits(const Series& input,const Series& maxima,std::int64_t dim) {
+  auto out=pluss::codem::factory::empty(input.sizes(),ScalarType::Float32);
+  const auto width=input.size(dim);
+  std::int64_t inner=1;
+  for (auto k=dim+1;k<input.dim();++k) inner*=input.size(k);
+  auto* dst=reinterpret_cast<float*>(out.raw_data());
+  auto run=[&]<class U>() {
+    const auto* x=reinterpret_cast<const U*>(input.raw_data());
+    const auto* mx=reinterpret_cast<const U*>(maxima.raw_data());
+    pluss::msharp::parallel_for(0,maxima.numel(),std::max<std::int64_t>(1,32768/width),
+      [&](auto first,auto last) {
+        for (auto r=first;r<last;++r) {
+          const auto base=(r/inner)*width*inner+r%inner;
+          for (std::int64_t j=0;j<width;++j) {
+            const auto at=base+j*inner;
+            dst[at]=-static_cast<float>(mx[r]-x[at]);
+          }
+        }
+      });
+  };
+  if (input.dtype().itemsize==8) run.template operator()<std::uint64_t>();
+  else run.template operator()<std::uint32_t>();
+  return out;
+}
+
 static void check_softmax_dtype(const Series& a, const char* name) {
   PLUSS_CHECK(a.scalar_type() != ScalarType::Complex64 && a.scalar_type() != ScalarType::Complex128,
               std::string(name) + ": complex dtype not supported");

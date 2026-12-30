@@ -3,6 +3,7 @@
 
 namespace pluss::codem::native::cpu {
   void moments_cpu(const Series& a, Series& out, std::int64_t width, bool unbiased, bool root);
+  void mean_other(const Series& a, Series& out, std::int64_t count, std::int64_t stride);
   void mean_dim_float(const Series& a, std::int64_t dim, Series& out);
   void sum_dim(const Series& a, std::int64_t dim, Series& out);
   void prod_dim(const Series& a, std::int64_t dim, Series& out);

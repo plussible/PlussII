@@ -3290,22 +3290,12 @@ Series mean(const Series& a, std::int64_t dim, bool keepdim) {
     else native::cpu::mean_dim_float(aa,dim,out);
     s=maybe_keepdim_(out,aa.sizes(),dim,keepdim);
   } else {
-    s=sum(aa,dim,keepdim);
-    if (dt == ScalarType::Float16) {
-      auto* p = reinterpret_cast<Float16*>(s.raw_data());
-      for (std::int64_t i=0;i<s.numel();++i) p[i] = float16_from_float(float16_to_float(p[i]) / (float)reduce_n);
-    } else if (dt == ScalarType::BFloat16) {
-      auto* p = reinterpret_cast<BFloat16*>(s.raw_data());
-      for (std::int64_t i=0;i<s.numel();++i) p[i] = bfloat16_from_float(bfloat16_to_float(p[i]) / (float)reduce_n);
-    } else if (dt == ScalarType::Complex64) {
-      auto* p = reinterpret_cast<Complex64*>(s.raw_data());
-      const float inv = 1.0f / (float)reduce_n;
-      for (std::int64_t i=0;i<s.numel();++i) p[i] = p[i] * inv;
-    } else if (dt == ScalarType::Complex128) {
-      auto* p = reinterpret_cast<Complex128*>(s.raw_data());
-      const double inv = 1.0 / (double)reduce_n;
-      for (std::int64_t i=0;i<s.numel();++i) p[i] = p[i] * inv;
-    }
+    auto shape=out_sizes_for_reduce_(aa.sizes(),dim,false);
+    Series out=factory::empty(shape,dt,aa.platform());
+    std::int64_t stride=1;
+    for (auto k=dim+1;k<aa.dim();++k) stride*=aa.size(k);
+    native::cpu::mean_other(aa.contiguous(),out,reduce_n,stride);
+    s=maybe_keepdim_(out,aa.sizes(),dim,keepdim);
   }
   if (series_tape::recording_enabled() && series_tape::tracks_slope(a)) {
     const auto norm_dim = dim;
@@ -4329,9 +4319,25 @@ static bool softmax_rows_native_(const Series& a, std::int64_t d) {
 static Series lane_shift_(const Series& a, std::int64_t d) {
   return d >= 0 && d < a.dim() && a.size(d) == 0 ? sum(a, d, true) : amax(a, d, true);
 }
+static bool integral_logits_(const Series& a) {
+  return a.platform()==Platform::CPU &&
+         (a.scalar_type()==ScalarType::Bool || dtype_of(a.scalar_type()).is_integral());
+}
+
+// For narrow inputs every integer is exactly representable in FP32.
+// For wider inputs shift in the original integer domain before further math.
+static Series float_logits_(const Series& a,std::int64_t d,Series* restore=nullptr) {
+  if (a.dtype().itemsize<4 || a.numel()==0) return a.to(ScalarType::Float32);
+  const auto input=a.contiguous();
+  const auto maxima=amax(input,d,true).contiguous();
+  if (restore) *restore=maxima.to(ScalarType::Float32);
+  return native::cpu::shifted_integer_logits(input,maxima,d);
+}
+
 Series softmax(const Series& a, std::int64_t dim) {
   const auto nd = a.dim();
   const std::int64_t d = dim < 0 ? dim + nd : dim;
+  if (d>=0 && d<nd && integral_logits_(a)) return softmax(float_logits_(a,d),d);
   Series out = pluss::series::undefined();
   {
     // The max-subtract/exp/sum/div chain is purely for a numerically stable
@@ -4360,6 +4366,7 @@ Series softmax(const Series& a, std::int64_t dim) {
 Series log_softmax(const Series& a, std::int64_t dim) {
   const auto nd = a.dim();
   const std::int64_t d = dim < 0 ? dim + nd : dim;
+  if (d>=0 && d<nd && integral_logits_(a)) return log_softmax(float_logits_(a,d),d);
   Series out = pluss::series::undefined();
   {
     series_tape::DisableGrad no_grad;  // see softmax() -- forward intermediates are throwaway
@@ -4384,6 +4391,12 @@ Series log_softmax(const Series& a, std::int64_t dim) {
 Series logsumexp(const Series& a, std::int64_t dim, bool keepdim) {
   const auto nd = a.dim();
   const std::int64_t d = dim < 0 ? dim + nd : dim;
+  if (d>=0 && d<nd && integral_logits_(a)) {
+    auto restore=pluss::series::undefined();
+    auto result=logsumexp(float_logits_(a,d,&restore),d,true);
+    if (restore.defined()) result=add(result,restore);
+    return keepdim ? result : result.squeeze(d);
+  }
   Series out = pluss::series::undefined();
   {
     series_tape::DisableGrad no_grad;  // see softmax() -- forward intermediates are throwaway
