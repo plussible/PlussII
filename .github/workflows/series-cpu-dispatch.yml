@@ -92,6 +92,9 @@ jobs:
           cli=tool/pluss
           if [ "$RUNNER_OS" = Windows ]; then cli=tool/pluss.exe; fi
           python PlussQit/benchmarks/run_series_cpu.py baseline --cli "$cli" --revision "$GITHUB_SHA" --build-dir build_cpu
+      - name: Diagnose Windows failures with portable arithmetic
+        if: failure() && runner.os == 'Windows'
+        run: PLUSS_CPU_DISPATCH=baseline tool/pluss.exe run --target series_cpu_baseline --release --build-dir build_cpu -- --values portable.bin
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -100,3 +103,4 @@ jobs:
             machine.txt
             results/*.log
             baseline/*.json
+            baseline/*.log

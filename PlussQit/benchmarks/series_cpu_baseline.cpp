@@ -43,6 +43,10 @@ Series input(int rows, int cols, int seed) {
 // Keep the result alive through the timestamp. Validation and file IO are untimed.
 template<class T, class F>
 void measure(const char* op, int m, int n, int k, int reps, F fn) {
+#if defined(_WIN32)
+  // Leave a case marker even when Windows terminates the process before stdout flushes.
+  std::cerr << "benchmark FP" << 8*sizeof(T) << ' ' << op << ' ' << m << 'x' << n << 'x' << k << std::endl;
+#endif
   auto y = fn();
   if (y.numel() == 0 || y.scalar_type() != (sizeof(T)==4 ? pluss::ScalarType::Float32 : pluss::ScalarType::Float64))
     throw std::runtime_error(std::string("unexpected output for ") + op);
