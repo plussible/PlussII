@@ -15,6 +15,7 @@ parser.add_argument("--revision", required=True, help="commit and any local chan
 parser.add_argument("--cli", default="pluss", help="Pluss CLI for the source tree")
 parser.add_argument("--build-dir", type=Path)
 parser.add_argument("--sdk-cli", help="optional installed Pluss CLI for the previous build")
+parser.add_argument("--non-matrix", action="store_true", help="exclude Series and direct BLAS products")
 parser.add_argument("--quick", action="store_true")
 parser.add_argument("--runs", type=int, default=3)
 parser.add_argument("--series-only", action="store_true", help="omit Python library comparisons and binary dumps")
@@ -46,6 +47,8 @@ if args.sdk_cli:
 for policy in ("default", "serial"):
     env = os.environ.copy()
     flags = ["--quick"] if args.quick else []
+    if args.non_matrix:
+        flags.append("--non-matrix")
     if policy == "serial":
         flags.append("--serial")
         for key in ("VECLIB_MAXIMUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",

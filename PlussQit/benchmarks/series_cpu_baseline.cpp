@@ -77,7 +77,7 @@ void measure(const char* op, int m, int n, int k, int reps, F fn) {
 }
 
 template<class T>
-void suite(bool quick) {
+void suite(bool quick, bool non_matrix) {
   const int reps = quick ? 5 : 31;
   for (int size : {1024, 100000, 1048576}) {
     auto a = input<T>(1,size,1), b = input<T>(1,size,2);
@@ -89,6 +89,11 @@ void suite(bool quick) {
     auto positive = b.add(3.0);
     test("div",[&]{return a.div(positive);});
     test("exp",[&]{return a.exp();});
+    auto positive = a.add(2.);
+    test("log",[&]{return positive.log();});
+    test("sqrt",[&]{return positive.sqrt();});
+    test("cos",[&]{return a.cos();});
+    test("tanh",[&]{return a.tanh();});
     test("sin",[&]{return a.sin();});
     test("relu",[&]{return a.relu();});
     test("sum",[&]{return a.sum();});
@@ -116,6 +121,7 @@ void suite(bool quick) {
   test("logsumexp",[&]{return x.logsumexp(1);});
   auto large = pluss::series::ones({2,4},x.scalar_type()) * (sizeof(T)==4 ? 1e8 : 1e16);
   measure<T>("offset",2,4,0,reps,[&]{return large.softmax(1);});
+  if (non_matrix) return;
   for (int side : {32, 256, 1024}) {
     if (quick && side == 1024) continue;
     // Keep unaccelerated builds usable while retaining a large product.
@@ -141,10 +147,11 @@ void suite(bool quick) {
 } // namespace
 
 int main(int argc, char** argv) {
-  bool serial=false, quick=false;
+  bool serial=false, quick=false, non_matrix=false;
   for (int i=1; i<argc; ++i) {
     const std::string arg=argv[i];
     if (arg=="--serial") serial=true;
+    else if (arg=="--non-matrix") non_matrix=true;
     else if (arg=="--quick") quick=true;
     else if (arg=="--values" && i+1<argc) {
       values.exceptions(std::ios::badbit | std::ios::failbit);
@@ -165,9 +172,10 @@ int main(int argc, char** argv) {
             << "unknown"
 #endif
             << "\"}\n";
-  suite<float>(quick);
-  suite<double>(quick);
+  suite<float>(quick, non_matrix);
+  suite<double>(quick, non_matrix);
   if (values.is_open()) values.close();
+  if (non_matrix) std::cout << "{\"non_matrix_complete\":true}\n";
 #if !defined(_WIN32)
   rusage usage{};
   if (getrusage(RUSAGE_SELF,&usage)==0)

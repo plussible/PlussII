@@ -12,6 +12,7 @@
 #define HWY_TARGET_INCLUDE "series_simd_compare.cpp"
 #include <hwy/foreach_target.h>
 #include <hwy/highway.h>
+#include <hwy/contrib/math/math-inl.h>
 
 HWY_BEFORE_NAMESPACE();
 namespace benchmark {
@@ -47,6 +48,25 @@ T sum(const T* x, std::int64_t n) {
   return value;
 }
 
+template<class T>
+void math_reference(int op,const T* a,T* out,std::int64_t n) {
+  const hn::ScalableTag<T> tag;
+  const std::int64_t width=hn::Lanes(tag);
+  for (std::int64_t i=0;i<n;i+=width) {
+    const auto x=hn::LoadU(tag,a+i);
+    switch (op) {
+      case 0: hn::StoreU(hn::Exp(tag,x),tag,out+i); break;
+      case 1: hn::StoreU(hn::Log(tag,x),tag,out+i); break;
+      case 2: hn::StoreU(hn::Sin(tag,x),tag,out+i); break;
+      case 3: hn::StoreU(hn::Cos(tag,x),tag,out+i); break;
+      case 4: hn::StoreU(hn::Tanh(tag,x),tag,out+i); break;
+      case 5: hn::StoreU(hn::Sqrt(x),tag,out+i); break;
+    }
+  }
+}
+void math32(int op,const float* a,float* out,std::int64_t n) { math_reference(op,a,out,n); }
+void math64(int op,const double* a,double* out,std::int64_t n) { math_reference(op,a,out,n); }
+
 const char* setup(d::SpanOps<float>* f32, d::SpanOps<double>* f64) {
   *f32 = {binary<float,0>, binary<float,1>, sum<float>, binary<float,3>, binary<float,4>};
   *f64 = {binary<double,0>, binary<double,1>, sum<double>, binary<double,3>, binary<double,4>};
@@ -58,10 +78,13 @@ HWY_AFTER_NAMESPACE();
 
 #if HWY_ONCE
 #include <pluss/pluss.h>
+#include "CodeM/native/cpu/VectorMath.h"
 #include <cmath>
 #include <limits>
 namespace benchmark {
 HWY_EXPORT(setup);
+HWY_EXPORT(math32);
+HWY_EXPORT(math64);
 namespace d = pluss::codem::native::cpu::dispatch;
 volatile double sink;
 
@@ -130,6 +153,41 @@ void cancellation(d::SpanOps<T> highway) {
   if (result != T(1)) throw std::runtime_error("short sum lost residual");
 }
 
+template<class T,class Reference>
+void compare_math(Reference reference) {
+  using namespace pluss::codem::native::cpu::math_span;
+  using Fn=void(*)(const T*,T*,std::int64_t);
+  const Fn kernels[]={apply<Op::exp,T>,apply<Op::log,T>,apply<Op::sin,T>,
+                      apply<Op::cos,T>,apply<Op::tanh,T>,apply<Op::sqrt,T>};
+  const char* names[]={"exp","log","sin","cos","tanh","sqrt"};
+  using U=std::conditional_t<sizeof(T)==4,std::uint32_t,std::uint64_t>;
+  constexpr int n=65536;
+  std::vector<T> x(n),a(n),b(n);
+  for (int op=0;op<6;++op) {
+    for (int i=0;i<n;++i) x[i]=T((i*73)%n+.5)/16384 - ((op==1 || op==5) ? 0 : 2);
+    auto ours=[&]{ kernels[op](x.data(),a.data(),n);return a[0]; };
+    auto theirs=[&]{ reference(op,x.data(),b.data(),n);return b[0]; };
+    ours(); theirs();
+    U u=0,v=0;
+    for (int i=0;i<n;++i) {
+      long double z=x[i];
+      long double values[]={std::exp(z),std::log(std::abs(z)),std::sin(z),std::cos(z),
+                            std::tanh(z),std::sqrt(std::abs(z))};
+      U expected=std::bit_cast<U>(T(values[op]));
+      auto err=[&](T value) { U got=std::bit_cast<U>(value);return got>expected ? got-expected : expected-got; };
+      u=std::max(u,err(a[i])); v=std::max(v,err(b[i]));
+    }
+    std::array<double,9> lhs,rhs;
+    for (int j=0;j<9;++j) {
+      if (j%2) lhs[j]=sample(ours,4);
+      rhs[j]=sample(theirs,4);
+      if (!(j%2)) lhs[j]=sample(ours,4);
+    }
+    std::sort(lhs.begin(),lhs.end()); std::sort(rhs.begin(),rhs.end());
+    std::cout<<"math "<<8*sizeof(T)<<" "<<names[op]<<" "<<lhs[4]<<" "<<rhs[4]<<" "<<u<<" "<<v<<"\n";
+  }
+}
+
 int run() {
   d::SpanOps<float> f;
   d::SpanOps<double> g;
@@ -141,6 +199,8 @@ int run() {
   compare(ops.f64, g);
   cancellation(f);
   cancellation(g);
+  compare_math<float>(HWY_DYNAMIC_DISPATCH(math32));
+  compare_math<double>(HWY_DYNAMIC_DISPATCH(math64));
   return 0;
 }
 } // namespace benchmark

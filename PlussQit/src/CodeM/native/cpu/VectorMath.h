@@ -1,0 +1,152 @@
+#pragma once
+#include "CodeM/native/cpu/CpuDispatch.h"
+#include "CodeM/native/cpu/Simd.h"
+#include <bit>
+#include <cfenv>
+#include <cmath>
+#include <limits>
+#if defined(__x86_64__) && (defined(__clang__) || defined(__GNUC__))
+#include <immintrin.h>
+#elif defined(__aarch64__)
+#include <arm_neon.h>
+#endif
+
+namespace pluss::codem::native::cpu::math_span {
+enum class Op { exp, log, sin, cos, tanh, sqrt };
+
+template<Op op, class T>
+inline T scalar(T x) {
+  if constexpr (op == Op::exp) return std::exp(x);
+  if constexpr (op == Op::log) return std::log(x);
+  if constexpr (op == Op::sin) return std::sin(x);
+  if constexpr (op == Op::cos) return std::cos(x);
+  if constexpr (op == Op::tanh) return std::tanh(x);
+  return std::sqrt(x);
+}
+
+#if (defined(__GNUC__) || defined(__clang__)) && (defined(__x86_64__) || defined(__aarch64__))
+#define PLUSS_MATH_INLINE inline __attribute__((always_inline))
+
+// Evaluate in binary64 even for float input. Keep the split constants separate
+// so subtraction is accurate near a multiple of ln(2).
+constexpr double ln2_hi = 0x1.62e42fee00000p-1;
+constexpr double ln2_lo = 0x1.a39ef35793c76p-33;
+constexpr double reciprocal_factorial(int n) {
+  double f=1;
+  for (int i=2;i<=n;++i) f*=i;
+  return 1/f;
+}
+
+// Compile-time degrees prevent factorial evaluation inside the hot loop.
+template<int degree, int step, bool reciprocal=false, class D>
+PLUSS_MATH_INLINE void horner(D& p, const D& t) {
+  if constexpr (degree>=2) {
+    constexpr double c=reciprocal ? 1./degree : reciprocal_factorial(degree);
+    p=c+t*p;
+    horner<degree-step,step,reciprocal>(p,t);
+  }
+}
+
+template<Op op, class T, int width>
+PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
+  constexpr int lanes=width/8;
+  using D = typename simd::Block<double,width>::Value;
+  typedef long long I __attribute__((vector_size(width)));
+  typedef T V __attribute__((vector_size(lanes*sizeof(T))));
+  std::int64_t i=0;
+  for (;i+lanes<=n;i+=lanes) {
+    V src;
+    std::memcpy(&src,input+i,sizeof(src));
+    D x=__builtin_convertvector(src,D);
+    D y{};
+    auto valid = (x >= -700.) & (x <= 700.);
+    if constexpr (op==Op::sqrt) {
+#if defined(__x86_64__)
+      if constexpr (width==64) y=_mm512_sqrt_pd(x);
+      else if constexpr (width==32) y=_mm256_sqrt_pd(x);
+      else y=_mm_sqrt_pd(x);
+#else
+      y=vsqrtq_f64(x);
+#endif
+    } else if constexpr (op==Op::log) {
+      // m in [0.75,1.5), |z| <= 0.2. Sum the odd atanh series through z^23.
+      valid=(x>=std::numeric_limits<double>::min()) & (x<=std::numeric_limits<double>::max());
+      x=valid ? x : 1.;
+      const I bits=std::bit_cast<I>(x);
+      const I e=(bits-0x3fe8000000000000LL)>>52;
+      const D m=std::bit_cast<D>(bits-(e<<52));
+      const D z=(m-1.)/(m+1.), t=z*z;
+      D p=D{}+1./23.;
+      horner<21,2,true>(p,t);
+      const D power=__builtin_convertvector(e,D);
+      y=power*ln2_hi+(2.*z+(power*ln2_lo+2.*z*t*p));
+    } else if constexpr (op==Op::sin || op==Op::cos) {
+      // Stay away from nonzero roots. Large arguments use libm reduction.
+      constexpr bool odd=op==Op::sin;
+      constexpr double limit=odd ? 2. : 1.25;
+      valid=(x>=-limit)&(x<=limit);
+      x=valid ? x : 0.;
+      D t=-x*x;
+      constexpr int degree=odd ? 23 : 20;
+      D p=D{}+reciprocal_factorial(degree);
+      horner<degree-2,2>(p,t);
+      y=1.+t*p;
+      if constexpr (odd) y*=x;
+    } else {
+      constexpr bool hyper=op==Op::tanh;
+      if constexpr (hyper) valid=(x>=-20.)&(x<=20.);
+      D a=valid ? x : 0.;
+      if constexpr (hyper) a=(a<0. ? -a : a)*2.;
+      // Rounding bias also puts the integer exponent in the low mantissa.
+      constexpr double bias=0x1.8p52;
+      const D encoded=a*0x1.71547652b82fep+0+bias;
+      const D k=encoded-bias;
+      const I exponent=std::bit_cast<I>(encoded)-0x4338000000000000LL;
+      const D scale=std::bit_cast<D>((exponent+1023LL)<<52);
+      const D r=(a-k*ln2_hi)-k*ln2_lo;
+      D p=D{}+reciprocal_factorial(14);
+      horner<13,1>(p,r);
+      const D residual=r*(1.+r*p);
+      if constexpr (hyper) {
+        const D em1=(scale-1.)+scale*residual;
+        const D magnitude=em1/(em1+2.);
+        y=x==0. ? x : (x<0. ? -magnitude : magnitude);
+      } else y=scale*(1.+residual);
+    }
+    V result=__builtin_convertvector(y,V);
+    if constexpr (op!=Op::sqrt) {
+      for (int j=0;j<lanes;++j)
+        if (!valid[j]) result[j]=scalar<op>(src[j]);
+    }
+    std::memcpy(output+i,&result,sizeof(result));
+  }
+  for (;i<n;++i) output[i]=scalar<op>(input[i]);
+}
+#undef PLUSS_MATH_INLINE
+#if defined(__x86_64__)
+template<Op op, class T>
+__attribute__((target("avx2"),noinline))
+void avx2(const T* a,T* b,std::int64_t n) { blocks<op,T,32>(a,b,n); }
+template<Op op, class T>
+__attribute__((target("avx512f"),noinline))
+void avx512(const T* a,T* b,std::int64_t n) { blocks<op,T,64>(a,b,n); }
+#endif
+#endif
+
+template<Op op, class T>
+void apply(const T* a,T* b,std::int64_t n) {
+#if (defined(__GNUC__) || defined(__clang__)) && (defined(__x86_64__) || defined(__aarch64__))
+  if (n>=8 && std::fegetround()==FE_TONEAREST) {
+    const auto route=dispatch::arithmetic().selected.route;
+#if defined(__x86_64__)
+    if (route==dispatch::Route::Avx512) return avx512<op>(a,b,n);
+    if (route==dispatch::Route::Avx2) return avx2<op>(a,b,n);
+#else
+    if (route==dispatch::Route::Neon || route==dispatch::Route::Accelerate)
+      return blocks<op,T,16>(a,b,n);
+#endif
+  }
+#endif
+  for (std::int64_t i=0;i<n;++i) b[i]=scalar<op>(a[i]);
+}
+} // namespace pluss::codem::native::cpu::math_span

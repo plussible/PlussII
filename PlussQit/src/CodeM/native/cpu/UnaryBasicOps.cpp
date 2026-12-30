@@ -1,3 +1,5 @@
+#include "VectorMath.h"
+#include "MSharp/Parallel.h"
 #include "CodeM/native/cpu/UnaryBasicOps.h"
 #include "CodeM/core/Complex.h"
 #include "CodeM/core/Errors.h"
@@ -68,10 +70,25 @@ static bool unary_integral_identity_(const Series& a, Series& out) {
   }
 }
 
+template<class T>
+static void sqrt_real(const Series& a, Series& out) {
+#if !defined(__APPLE__)
+  if (fast_contiguous_unary_ok_(a,out) && a.numel()>=8) {
+    const auto* src=reinterpret_cast<const T*>(a.raw_data());
+    auto* dst=reinterpret_cast<T*>(out.raw_data());
+    pluss::msharp::parallel_for(0,a.numel(),32768,[&](auto first,auto end) {
+      math_span::apply<math_span::Op::sqrt>(src+first,dst+first,end-first);
+    });
+    return;
+  }
+#endif
+  unary_loop<T>(a,out,[](T x){ return std::sqrt(x); });
+}
+
 void sqrt(const Series& a, Series& out) {
   switch (a.scalar_type()) {
-    case ScalarType::Float64: unary_loop<double>(a,out,[](double x){ return std::sqrt(x); }); return;
-    case ScalarType::Float32: unary_loop<float>(a,out,[](float x){ return std::sqrt(x); }); return;
+    case ScalarType::Float64: sqrt_real<double>(a,out); return;
+    case ScalarType::Float32: sqrt_real<float>(a,out); return;
     case ScalarType::Float16: unary_half_loop<Float16>(a,out,[](float x){ return std::sqrt(x); }, float16_to_float, float16_from_float); return;
     case ScalarType::BFloat16: unary_half_loop<BFloat16>(a,out,[](float x){ return std::sqrt(x); }, bfloat16_to_float, bfloat16_from_float); return;
     case ScalarType::Complex64: unary_loop<Complex64>(a,out,[](Complex64 x){ return std::sqrt(x); }); return;

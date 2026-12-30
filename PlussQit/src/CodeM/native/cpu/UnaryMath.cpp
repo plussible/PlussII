@@ -1,3 +1,4 @@
+#include "VectorMath.h"
 #include "CodeM/core/Errors.h"
 #include "CodeM/core/SeriesSlim.h"
 #include "CodeM/core/ScalarType.h"
@@ -111,15 +112,28 @@ static bool vector_math_(const Series& a, Series& out, Vv&& vv) {
 #define PLUSS_VV_(T, VV)
 #endif
 
+template<math_span::Op operation, class T>
+static bool apply_math(const Series& a, Series& out) {
+  if (!fast_contiguous_unary_ok_(a,out) || a.numel()<8) return false;
+  const auto* input=reinterpret_cast<const T*>(a.raw_data());
+  auto* output=reinterpret_cast<T*>(out.raw_data());
+  for_each_chunk_(a.numel(), [&](auto first,auto end) {
+    math_span::apply<operation>(input+first,output+first,end-first);
+  });
+  return true;
+}
+
 #define DEFINE_UNARY(name, VVD, VVF, EXPR_D, EXPR_F) \
   void name(const Series& a, Series& out) { \
     switch (a.scalar_type()) { \
       case ScalarType::Float64: \
         PLUSS_VV_(double, VVD) \
+        if (apply_math<math_span::Op::name,double>(a,out)) return; \
         unary_apply<double>(a, out, [](double x) { return (EXPR_D); }); \
         return; \
       case ScalarType::Float32: \
         PLUSS_VV_(float, VVF) \
+        if (apply_math<math_span::Op::name,float>(a,out)) return; \
         unary_apply<float>(a, out, [](float x) { return static_cast<float>(EXPR_F); }); \
         return; \
       case ScalarType::Float16: \
@@ -162,87 +176,7 @@ static bool vector_math_(const Series& a, Series& out, Vv&& vv) {
     throw_error(#name ": dtype not implemented"); \
   }
 
-void exp(const Series& a, Series& out) {
-  switch (a.scalar_type()) {
-    case ScalarType::Float64: {
-      if (fast_contiguous_unary_ok_(a, out)) {
-        const auto n = a.numel();
-        auto* op = reinterpret_cast<double*>(out.raw_data());
-        const auto* ap = reinterpret_cast<const double*>(a.raw_data());
-#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
-        if (n <= static_cast<std::int64_t>(std::numeric_limits<int>::max())) {
-          for_each_chunk_(n, [&](std::int64_t b0, std::int64_t b1) {
-            int nn = static_cast<int>(b1 - b0);
-            vvexp(op + b0, ap + b0, &nn);
-          });
-          return;
-        }
-#endif
-        unary_apply<double>(a, out, [](double x) { return std::exp(x); });
-        return;
-      }
-      unary_apply<double>(a, out, [](double x) { return std::exp(x); });
-      return;
-    }
-    case ScalarType::Float32: {
-      if (fast_contiguous_unary_ok_(a, out)) {
-        const auto n = a.numel();
-        auto* op = reinterpret_cast<float*>(out.raw_data());
-        const auto* ap = reinterpret_cast<const float*>(a.raw_data());
-#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
-        if (n <= static_cast<std::int64_t>(std::numeric_limits<int>::max())) {
-          for_each_chunk_(n, [&](std::int64_t b0, std::int64_t b1) {
-            int nn = static_cast<int>(b1 - b0);
-            vvexpf(op + b0, ap + b0, &nn);
-          });
-          return;
-        }
-#endif
-        unary_apply<float>(a, out, [](float x) { return std::exp(x); });
-        return;
-      }
-      unary_apply<float>(a, out, [](float x) { return std::exp(x); });
-      return;
-    }
-    case ScalarType::Float16:
-      unary_apply_convert<Float16, Float16>(
-          a, out,
-          [](Float16 x) { return float16_to_float(x); },
-          [](float y) { return float16_from_float(y); },
-          [](float x) { return std::exp(x); });
-      return;
-    case ScalarType::BFloat16:
-      unary_apply_convert<BFloat16, BFloat16>(
-          a, out,
-          [](BFloat16 x) { return bfloat16_to_float(x); },
-          [](float y) { return bfloat16_from_float(y); },
-          [](float x) { return std::exp(x); });
-      return;
-    case ScalarType::Float8E4M3FN:
-      unary_apply_convert<Float8E4M3FN, Float8E4M3FN>(
-          a, out,
-          [](Float8E4M3FN x) { return float8e4m3fn_to_float(x); },
-          [](float y) { return float8e4m3fn_from_float(y); },
-          [](float x) { return std::exp(x); });
-      return;
-    case ScalarType::Float8E5M2:
-      unary_apply_convert<Float8E5M2, Float8E5M2>(
-          a, out,
-          [](Float8E5M2 x) { return float8e5m2_to_float(x); },
-          [](float y) { return float8e5m2_from_float(y); },
-          [](float x) { return std::exp(x); });
-      return;
-    case ScalarType::Complex64:
-      unary_apply<Complex64>(a, out, [](Complex64 x) { return std::exp(x); });
-      return;
-    case ScalarType::Complex128:
-      unary_apply<Complex128>(a, out, [](Complex128 x) { return std::exp(x); });
-      return;
-    default: break;
-  }
-  throw_error("exp: dtype not implemented");
-}
-
+DEFINE_UNARY(exp, vvexp, vvexpf, std::exp(x), std::exp(x))
 DEFINE_UNARY(log, vvlog, vvlogf, std::log(x), std::log(x))
 DEFINE_UNARY(sin, vvsin, vvsinf, std::sin(x), std::sin(x))
 DEFINE_UNARY(cos, vvcos, vvcosf, std::cos(x), std::cos(x))

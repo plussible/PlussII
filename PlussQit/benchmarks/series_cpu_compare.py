@@ -40,6 +40,8 @@ def functions(row, dtype, use_torch=False):
     b = tensor(k or (1 if op in ("broadcast", "gt_row", "where_row") else m), n, 2, dtype)
     if op == "div":
         b += 3
+    if op in ("log", "sqrt"):
+        a += 2
     if op == "offset":
         a.fill(1e8 if row["bits"] == 32 else 1e16)
     if use_torch:
@@ -74,6 +76,10 @@ def functions(row, dtype, use_torch=False):
         "sum": lambda: a.sum(), "std": lambda: a.std() if use_torch else a.std(ddof=1),
         "row_sum": lambda: a.sum(1), "transpose_sum": lambda: view.sum(1),
         "exp": lambda: a.exp() if use_torch else np.exp(a),
+        "log": lambda: a.log() if use_torch else np.log(a),
+        "sqrt": lambda: a.sqrt() if use_torch else np.sqrt(a),
+        "cos": lambda: a.cos() if use_torch else np.cos(a),
+        "tanh": lambda: a.tanh() if use_torch else np.tanh(a),
         "sin": lambda: a.sin() if use_torch else np.sin(a),
         "softmax": lambda: a.softmax(1) if use_torch else rows(),
         "offset": lambda: a.softmax(1) if use_torch else rows(),
@@ -106,7 +112,10 @@ def load(name):
         data = [json.loads(line) for line in path.read_text().splitlines() if line.startswith("{")]
         meta = {k: v for d in data if "op" not in d for k, v in d.items()}
         cases = {key(d): d for d in data if "op" in d}
-        if not any(k[0] == "mm" and k[1] == 64 for k in cases) or meta.get("msharp") != args.policy or not cases or len(cases) != sum("op" in d for d in data):
+        complete = any(k[0] == "mm" and k[1] == 64 for k in cases)
+        if meta.get("non_matrix_complete"):
+            complete = all(any(k[0] == "offset" and k[1] == bits for k in cases) for bits in (32,64))
+        if not complete or meta.get("msharp") != args.policy or not cases or len(cases) != sum("op" in d for d in data):
             raise ValueError(f"Incomplete or duplicate runs in {path}")
         if trials and (list(trials[0][1]) != list(cases) or meta["provider"] != trials[0][0]["provider"]):
             raise ValueError(f"Coverage or provider changed in {path}")
