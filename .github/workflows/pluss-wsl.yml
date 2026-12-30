@@ -16,6 +16,8 @@ jobs:
         wsl-version: [2, 1]
     runs-on: windows-2022
     timeout-minutes: 150
+    env:
+      WSLENV: GITHUB_WORKSPACE/p
     steps:
       - name: Checkout
         uses: actions/checkout@v4
