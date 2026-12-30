@@ -55,7 +55,7 @@ static void relu_loop(const Series& a, Series& out) {
   const auto* ap = reinterpret_cast<const T*>(a.raw_data());
   it.for_each_index([&](std::int64_t lin, std::int64_t ao, std::int64_t, std::int64_t) {
     const T x = ap[ao];
-    op[lin] = x > static_cast<T>(0) ? x : static_cast<T>(0);
+    op[lin] = x <= T(0) ? T(0) : x;
   });
 }
 
@@ -69,7 +69,7 @@ void relu(const Series& a, Series& out) {
       const auto* ap = reinterpret_cast<const Float16*>(a.raw_data());
       it.for_each_index([&](std::int64_t lin, std::int64_t ao, std::int64_t, std::int64_t) {
         const float x = float16_to_float(ap[ao]);
-        op[lin] = float16_from_float(x > 0.0f ? x : 0.0f);
+        op[lin] = float16_from_float(x <= 0.0f ? 0.0f : x);
       });
       return;
     }
@@ -79,7 +79,7 @@ void relu(const Series& a, Series& out) {
       const auto* ap = reinterpret_cast<const BFloat16*>(a.raw_data());
       it.for_each_index([&](std::int64_t lin, std::int64_t ao, std::int64_t, std::int64_t) {
         const float x = bfloat16_to_float(ap[ao]);
-        op[lin] = bfloat16_from_float(x > 0.0f ? x : 0.0f);
+        op[lin] = bfloat16_from_float(x <= 0.0f ? 0.0f : x);
       });
       return;
     }
@@ -91,14 +91,14 @@ void relu(const Series& a, Series& out) {
         const auto* ap = reinterpret_cast<const Float8E4M3FN*>(a.raw_data());
         it.for_each_index([&](std::int64_t lin, std::int64_t ao, std::int64_t, std::int64_t) {
           const float x = float8e4m3fn_to_float(ap[ao]);
-          op[lin] = float8e4m3fn_from_float(x > 0.0f ? x : 0.0f);
+          op[lin] = float8e4m3fn_from_float(x <= 0.0f ? 0.0f : x);
         });
       } else {
         auto* op = reinterpret_cast<Float8E5M2*>(out.raw_data());
         const auto* ap = reinterpret_cast<const Float8E5M2*>(a.raw_data());
         it.for_each_index([&](std::int64_t lin, std::int64_t ao, std::int64_t, std::int64_t) {
           const float x = float8e5m2_to_float(ap[ao]);
-          op[lin] = float8e5m2_from_float(x > 0.0f ? x : 0.0f);
+          op[lin] = float8e5m2_from_float(x <= 0.0f ? 0.0f : x);
         });
       }
       return;

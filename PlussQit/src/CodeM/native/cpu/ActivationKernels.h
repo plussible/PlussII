@@ -12,6 +12,7 @@ namespace pluss::codem::native::cpu {
   void silu_inplace(const Series& a);
 
   void gelu(const Series& a, Series& out, bool approximate=true);
+  void gelu_forward_or_backward(const Series& input, const Series& grad, Series& out, bool approximate);
   void gelu_inplace(const Series& a, bool approximate=true);
 
   void leaky_relu(const Series& a, Series& out, double negative_slope=0.01);

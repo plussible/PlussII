@@ -3902,7 +3902,7 @@ Series relu(const Series& a) {
       return out;
     }
   }
-  if (a.platform() == Platform::CPU && a.is_contiguous() &&
+  if (a.platform() == Platform::CPU &&
       (a.scalar_type() == ScalarType::Float32 || a.scalar_type() == ScalarType::Float64)) {
     Series out = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), a.platform());
     native::cpu::relu(a, out);  // one pass, no copy of the input first
@@ -3925,12 +3925,11 @@ Series& relu_(Series& a) {
 Series sigmoid(const Series& a) {
   if (a.scalar_type() == ScalarType::Bool || dtype_of(a.scalar_type()).is_integral()) return sigmoid(a.to(ScalarType::Float32));
   Series out = pluss::series::undefined();
-  {
-    // The forward is a short elementwise composition whose intermediates
-    // (neg/exp/add/div) are never touched again -- Rule::Sigmoid's reverse
-    // formula is expressed directly in `input`/`output`, not through them.
-    // Pausing recording here skips building and discarding four throwaway
-    // tape nodes per call; the one real node is attached right after.
+  if (a.platform()==Platform::CPU &&
+      (a.scalar_type()==ScalarType::Float32 || a.scalar_type()==ScalarType::Float64)) {
+    out=pluss::codem::factory::empty(a.sizes(),a.scalar_type(),a.platform());
+    if (a.numel()) native::cpu::sigmoid(a,out);
+  } else {
     series_tape::DisableGrad no_grad;
     const Series one = scalar_like_(a, 1.0);
     out = div(one, add(one, exp(neg(a))));
@@ -4020,52 +4019,12 @@ static bool gelu_fused_cpu_supported_(const Series& a) {
          (a.scalar_type() == ScalarType::Float32 || a.scalar_type() == ScalarType::Float64);
 }
 
-template <typename T>
-static void gelu_fused_pass_(const T* x, const T* g, T* y, std::int64_t n, bool approximate) {
-  constexpr T kInvSqrt2 = static_cast<T>(0.7071067811865475);
-  constexpr T kInvSqrt2Pi = static_cast<T>(0.3989422804014327);
-  constexpr T kC0 = static_cast<T>(0.7978845608028654);
-  constexpr T kC1 = static_cast<T>(0.044715);
-  pluss::msharp::parallel_for(0, n, 1 << 14, [&](std::int64_t begin, std::int64_t end) {
-    for (std::int64_t i = begin; i < end; ++i) {
-      const T v = x[i];
-      if (approximate) {
-        const T x2 = v * v;
-        const T t = std::tanh(kC0 * (v + kC1 * x2 * v));
-        if (g == nullptr) {
-          y[i] = static_cast<T>(0.5) * v * (static_cast<T>(1) + t);
-        } else {
-          const T dudx = kC0 * (static_cast<T>(1) + static_cast<T>(3) * kC1 * x2);
-          y[i] = g[i] * (static_cast<T>(0.5) * (static_cast<T>(1) + t) +
-                         static_cast<T>(0.5) * v * (static_cast<T>(1) - t * t) * dudx);
-        }
-      } else {
-        const T cdf = static_cast<T>(0.5) * (static_cast<T>(1) + std::erf(v * kInvSqrt2));
-        if (g == nullptr) {
-          y[i] = v * cdf;
-        } else {
-          y[i] = g[i] * (cdf + v * kInvSqrt2Pi * std::exp(static_cast<T>(-0.5) * v * v));
-        }
-      }
-    }
-  });
-}
-
 // y = gelu(x) when grad is undefined, otherwise grad * gelu'(x).
 static Series gelu_fused_cpu_(const Series& x, const Series& grad, bool approximate) {
   const Series xc = x.contiguous();
   const Series gc = grad.defined() ? grad.contiguous() : grad;
   Series out = pluss::codem::factory::empty(x.sizes(), x.scalar_type(), x.platform());
-  const std::int64_t n = x.numel();
-  if (x.scalar_type() == ScalarType::Float32) {
-    gelu_fused_pass_(reinterpret_cast<const float*>(xc.raw_data()),
-                     grad.defined() ? reinterpret_cast<const float*>(gc.raw_data()) : nullptr,
-                     reinterpret_cast<float*>(out.raw_data()), n, approximate);
-  } else {
-    gelu_fused_pass_(reinterpret_cast<const double*>(xc.raw_data()),
-                     grad.defined() ? reinterpret_cast<const double*>(gc.raw_data()) : nullptr,
-                     reinterpret_cast<double*>(out.raw_data()), n, approximate);
-  }
+  native::cpu::gelu_forward_or_backward(xc,gc,out,approximate);
   return out;
 }
 
@@ -7835,8 +7794,48 @@ Series Series::var(std::int64_t dim_, bool unbiased, bool keepdim) const {
   return widen ? v.to(ScalarType::Float32) : v;
 }
 
-// Fused CPU layer norm: one pass per row for the value and, when the backward pass is not itself recorded, one for the
-// gradient. The composed expression it replaces makes about a dozen full passes and allocations.
+// Use identical centered coordinates in the forward and reverse passes.
+// A small spread around a large offset may have an unrepresentable mean.
+struct LayerStatistics {
+  double origin, offset, inverse, scale;
+  double normalize(double x) const { return ((x*scale-origin)-offset)*inverse; }
+  double rstd() const { return scale*inverse; }
+};
+
+template<class T>
+static LayerStatistics layer_statistics_(const T* x,std::int64_t m,double eps) {
+  const double origin=x[0];
+  double sums[8]{}, squares[8]{};
+  for (std::int64_t i=0;i<m;++i) sums[i%8]+=double(x[i])-origin;
+  double offset=0;
+  for (double v:sums) offset+=v;
+  offset/=m;
+  for (std::int64_t i=0;i<m;++i) {
+    const double delta=(double(x[i])-origin)-offset;
+    squares[i%8]+=delta*delta;
+  }
+  double ss=0;
+  for (double v:squares) ss+=v;
+  if (std::isfinite(ss) && (ss>=std::numeric_limits<double>::min() || eps>0))
+    return {origin,offset,1./std::sqrt(ss/m+eps),1.};
+  // Scale rare extreme rows before subtracting or squaring large magnitudes.
+  double peak=0;
+  for (std::int64_t i=0;i<m;++i) peak=std::max(peak,std::abs(double(x[i])));
+  if (!std::isfinite(peak) || peak==0) return {0,0,std::numeric_limits<double>::quiet_NaN(),1};
+  const double scale=std::ldexp(1.,std::min(1023,-std::ilogb(peak)));
+  const double base=origin*scale;
+  double mu=0;
+  for (std::int64_t i=0;i<m;++i) mu+=double(x[i])*scale-base;
+  mu/=m;
+  double var=0;
+  for (std::int64_t i=0;i<m;++i) {
+    const double d=(double(x[i])*scale-base)-mu;
+    var+=d*d;
+  }
+  return {base,mu,1./std::hypot(std::sqrt(var/m),std::sqrt(eps)*scale),scale};
+}
+
+// Compute row statistics and normalize directly without allocating centered tensors.
 template <typename T>
 static void layer_norm_fused_forward_(const T* x, const T* w, const T* b, T* y, std::int64_t rows, std::int64_t m, double eps) {
   pluss::msharp::parallel_for(0, rows, std::max<std::int64_t>(1, (1 << 14) / std::max<std::int64_t>(m, 1)),
@@ -7844,17 +7843,9 @@ static void layer_norm_fused_forward_(const T* x, const T* w, const T* b, T* y, 
     for (std::int64_t r = begin; r < end; ++r) {
       const T* xr = x + r * m;
       T* yr = y + r * m;
-      double sum = 0.0;
-      for (std::int64_t i = 0; i < m; ++i) sum += xr[i];
-      const double mean = sum / static_cast<double>(m);
-      double sq = 0.0;
+      const auto stats=layer_statistics_(xr,m,eps);
       for (std::int64_t i = 0; i < m; ++i) {
-        const double d = xr[i] - mean;
-        sq += d * d;
-      }
-      const double rstd = 1.0 / std::sqrt(sq / static_cast<double>(m) + eps);
-      for (std::int64_t i = 0; i < m; ++i) {
-        double v = (xr[i] - mean) * rstd;
+        double v = stats.normalize(xr[i]);
         if (w != nullptr) v *= w[i];
         if (b != nullptr) v += b[i];
         yr[i] = static_cast<T>(v);
@@ -7875,18 +7866,11 @@ static void layer_norm_fused_backward_(const T* x, const T* g, const T* w, T* dx
     for (std::int64_t r = begin; r < end; ++r) {
       const T* xr = x + r * m;
       const T* gr = g + r * m;
-      double sum = 0.0;
-      for (std::int64_t i = 0; i < m; ++i) sum += xr[i];
-      const double mean = sum / static_cast<double>(m);
-      double sq = 0.0;
-      for (std::int64_t i = 0; i < m; ++i) {
-        const double d = xr[i] - mean;
-        sq += d * d;
-      }
-      const double rstd = 1.0 / std::sqrt(sq / static_cast<double>(m) + eps);
+      const auto stats=layer_statistics_(xr,m,eps);
+      const double rstd=stats.rstd();
       double mean_dxhat = 0.0, mean_dxhat_xhat = 0.0;
       for (std::int64_t i = 0; i < m; ++i) {
-        const double xhat = (xr[i] - mean) * rstd;
+        const double xhat = stats.normalize(xr[i]);
         const double dxhat = w != nullptr ? gr[i] * static_cast<double>(w[i]) : static_cast<double>(gr[i]);
         mean_dxhat += dxhat;
         mean_dxhat_xhat += dxhat * xhat;
@@ -7898,7 +7882,7 @@ static void layer_norm_fused_backward_(const T* x, const T* g, const T* w, T* dx
       if (dx != nullptr) {
         T* dxr = dx + r * m;
         for (std::int64_t i = 0; i < m; ++i) {
-          const double xhat = (xr[i] - mean) * rstd;
+          const double xhat = stats.normalize(xr[i]);
           const double dxhat = w != nullptr ? gr[i] * static_cast<double>(w[i]) : static_cast<double>(gr[i]);
           dxr[i] = static_cast<T>(rstd * (dxhat - mean_dxhat - xhat * mean_dxhat_xhat));
         }

@@ -2895,3 +2895,9 @@ type = "test"
 sources = ["PlussQit/tests/CodeM/test_math_accuracy.cpp"]
 deps = ["plussqit_codem"]
 pch = "none"
+
+[target.plussqit_activation_accuracy]
+type = "test"
+sources = ["PlussQit/tests/CodeM/test_activation_accuracy.cpp"]
+deps = ["plussqit_codem"]
+pch = "none"

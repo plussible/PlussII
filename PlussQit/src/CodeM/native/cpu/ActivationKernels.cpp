@@ -1,3 +1,8 @@
+#include "VectorMath.h"
+#include "MSharp/Parallel.h"
+#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && PLUSS_HAS_ACCELERATE
+#include <Accelerate/Accelerate.h>
+#endif
 #include "CodeM/native/cpu/ActivationKernels.h"
 #include "CodeM/core/Errors.h"
 #include "CodeM/core/ScalarType.h"
@@ -50,38 +55,49 @@ static inline float sigmoidf(float x) {
 
 
 
+template<class T>
+static void exp_tile(T* values, int n) {
+#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && PLUSS_HAS_ACCELERATE
+  if constexpr (sizeof(T)==4) vvexpf(values,values,&n);
+  else vvexp(values,values,&n);
+#else
+  math_span::apply<math_span::Op::exp>(values,values,n);
+#endif
+}
+
+// exp(-|x|) stays in range even when the conventional exp(-x) overflows.
+// Work in cache-sized tiles and reuse the output for the exponential.
+template<class T>
+static void sigmoid_dense(const Series& a, Series& out) {
+  const auto* x=reinterpret_cast<const T*>(a.raw_data());
+  auto* y=reinterpret_cast<T*>(out.raw_data());
+  pluss::msharp::parallel_for(0,a.numel(),16384,[&](std::int64_t first,std::int64_t last) {
+    for (auto base=first;base<last;base+=2048) {
+      const int n=int(std::min<std::int64_t>(2048,last-base));
+      for (int j=0;j<n;++j) y[base+j]=-std::abs(x[base+j]);
+      exp_tile(y+base,n);
+      for (int j=0;j<n;++j) {
+        const T z=y[base+j];
+        y[base+j]=(x[base+j]<0 ? z : T(1))/(T(1)+z);
+      }
+    }
+  });
+}
+
 static bool fast_sigmoid_contig(const Series& a, Series& out) {
-  if (!(a.is_contiguous() && out.is_contiguous())) return false;
-  if (a.scalar_type() != out.scalar_type()) return false;
-  const auto n = a.numel();
-  if (a.scalar_type() == ScalarType::Float32) {
-    const float* ap = reinterpret_cast<const float*>(a.raw_data());
-    float* op = reinterpret_cast<float*>(out.raw_data());
-#if defined(__clang__)
-#pragma clang loop vectorize(enable)
-#pragma clang loop interleave(enable)
-#endif
-    for (std::int64_t i=0;i<n;++i) op[i] = sigmoidf(ap[i]);
-    return true;
-  }
-  if (a.scalar_type() == ScalarType::Float64) {
-    const double* ap = reinterpret_cast<const double*>(a.raw_data());
-    double* op = reinterpret_cast<double*>(out.raw_data());
-#if defined(__clang__)
-#pragma clang loop vectorize(enable)
-#pragma clang loop interleave(enable)
-#endif
-    for (std::int64_t i=0;i<n;++i) op[i] = 1.0 / (1.0 + std::exp(-ap[i]));
-    return true;
-  }
-  return false;
+  if (!a.is_contiguous() || !out.is_contiguous() || a.raw_data()==out.raw_data() ||
+      a.scalar_type()!=out.scalar_type() || a.numel()!=out.numel()) return false;
+  if (a.scalar_type()==ScalarType::Float32) sigmoid_dense<float>(a,out);
+  else if (a.scalar_type()==ScalarType::Float64) sigmoid_dense<double>(a,out);
+  else return false;
+  return true;
 }
 
 void sigmoid(const Series& a, Series& out) {
   if (fast_sigmoid_contig(a,out)) return;
   check_real(a, "sigmoid");
   switch (a.scalar_type()) {
-    case ScalarType::Float64: unary_apply<double>(a, out, [](double x){ return 1.0 / (1.0 + std::exp(-x)); }); return;
+    case ScalarType::Float64: unary_apply<double>(a, out, [](double x){ const double z=std::exp(-std::abs(x)); return (x<0 ? z : 1.)/(1.+z); }); return;
     case ScalarType::Float32: unary_apply<float>(a, out, [](float x){ return sigmoidf(x); }); return;
     case ScalarType::Float16:
       unary_apply_convert<Float16, Float16>(a, out,
@@ -185,6 +201,50 @@ void silu_inplace(const Series& a) {
   Series out = pluss::codem::factory::empty(a.sizes(), a.scalar_type());
   silu(a,out);
   std::memcpy(const_cast<std::byte*>(a.raw_data()), out.raw_data(), (std::size_t)(a.dtype().itemsize * a.numel()));
+}
+
+// The tanh approximation is x * sigmoid(2*u). Use the negative
+// magnitude exponential to keep the negative tail and its gradient.
+template<class T>
+static void gelu_pass(const T* x,const T* g,T* y,std::int64_t n,bool approximate) {
+  constexpr T a=T(0.7978845608028654), b=T(0.044715);
+  pluss::msharp::parallel_for(0,n,16384,[&](auto first,auto end) {
+    if (!approximate) {
+      for (auto i=first;i<end;++i) {
+        const T v=x[i];
+        const T cdf=T(.5)*std::erfc(-v*T(0.7071067811865475244));
+        y[i]=g ? g[i]*(cdf+v*T(0.3989422804014327)*std::exp(T(-.5)*v*v)) : v*cdf;
+      }
+      return;
+    }
+    for (auto base=first;base<end;base+=2048) {
+      const int count=int(std::min<std::int64_t>(2048,end-base));
+      for (int j=0;j<count;++j) {
+        const T v=std::abs(x[base+j]);
+        y[base+j]=(-2*a)*(v+b*v*v*v);
+      }
+      exp_tile(y+base,count);
+      for (int j=0;j<count;++j) {
+        const auto i=base+j;
+        const T v=x[i], z=y[i], inv=T(1)/(1+z);
+        const T cdf=v<0 ? z*inv : inv;
+        if (g) {
+          const T slope=z==0 ? T(0) : 2*a*v*z*inv*inv*(1+3*b*v*v);
+          y[i]=g[i]*(cdf+slope);
+        } else y[i]=v*cdf;
+      }
+    }
+  });
+}
+
+void gelu_forward_or_backward(const Series& input,const Series& grad,Series& out,bool approximate) {
+  auto run=[&]<class T>() {
+    gelu_pass(reinterpret_cast<const T*>(input.raw_data()),
+              grad.defined() ? reinterpret_cast<const T*>(grad.raw_data()) : nullptr,
+              reinterpret_cast<T*>(out.raw_data()),input.numel(),approximate);
+  };
+  if (input.scalar_type()==ScalarType::Float32) run.template operator()<float>();
+  else run.template operator()<double>();
 }
 
 static inline float gelu_tanh_approx(float x) {

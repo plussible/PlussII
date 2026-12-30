@@ -95,6 +95,8 @@ void suite(bool quick, bool non_matrix) {
     test("cos",[&]{return a.cos();});
     test("tanh",[&]{return a.tanh();});
     test("sin",[&]{return a.sin();});
+    test("sigmoid",[&]{return a.sigmoid();});
+    test("gelu_tanh",[&]{return a.gelu(true);});
     test("relu",[&]{return a.relu();});
     test("sum",[&]{return a.sum();});
     test("mean",[&]{return a.mean();});
@@ -116,6 +118,8 @@ void suite(bool quick, bool non_matrix) {
   test("transpose_mean",[&]{return view.mean(1,false);});
   test("row_std",[&]{return x.std(1,true,false);});
   test("row_sum",[&]{return x.sum(1,false);});
+  const auto none=pluss::series::undefined();
+  test("layer_norm",[&]{return x.layer_norm({n},none,none);});
   test("softmax",[&]{return x.softmax(1);});
   test("log_softmax",[&]{return x.log_softmax(1);});
   test("logsumexp",[&]{return x.logsumexp(1);});

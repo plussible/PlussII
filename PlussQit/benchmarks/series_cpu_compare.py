@@ -66,6 +66,11 @@ def functions(row, dtype, use_torch=False):
     return {
         "mm": lambda: a @ b, "blas": lambda: a @ b,
         "add": lambda: a + b, "broadcast": lambda: a + b, "mul": lambda: a * b,
+        "sigmoid": lambda: a.sigmoid() if use_torch else 1/(1+np.exp(-a)),
+        "gelu_tanh": lambda: torch.nn.functional.gelu(a, approximate="tanh") if use_torch else
+            .5*a*(1+np.tanh(np.sqrt(2/np.pi).item()*(a+.044715*a*a*a))),
+        "layer_norm": lambda: torch.nn.functional.layer_norm(a,(n,)) if use_torch else
+            (a-a.mean(axis=1,keepdims=True))/np.sqrt(a.var(axis=1,keepdims=True)+1e-5),
         "relu": lambda: a.relu() if use_torch else np.maximum(a, 0),
         "sub": lambda: a-b, "div": lambda: a/b, "gt_row": lambda: a>b,
         "scalar_add": lambda: a+2.0,

@@ -6,6 +6,7 @@ from statistics import median
 import sys
 
 groups = {
+    'activations': 'relu sigmoid gelu_tanh layer_norm softmax log_softmax logsumexp'.split(),
     'arithmetic': 'add sub mul div scalar_add gt_row where_row broadcast'.split(),
     'reductions': 'sum mean var std amax amin row_std row_sum transpose_sum transpose_mean'.split(),
     'math': 'exp log sin cos tanh sqrt'.split(),

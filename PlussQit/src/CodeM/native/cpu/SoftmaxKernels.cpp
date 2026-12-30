@@ -1,3 +1,4 @@
+#include "VectorMath.h"
 #include "CodeM/native/cpu/SoftmaxKernels.h"
 #include "CodeM/core/Errors.h"
 #include "CodeM/core/Half.h"
@@ -86,13 +87,24 @@ static bool rows_fast_(const T* ap, T* op, std::int64_t outer, std::int64_t dsiz
       RowVec<T>::expv(tmp, dsize);
       const T sum = RowVec<T>::sumv(tmp, dsize);
 #else
-      double acc = 0;
-      for (std::int64_t i = 0; i < dsize; ++i) {
-        const T e = std::exp(x[i] - shift);
-        if (mode == RowOp::Softmax) out[i] = e;
-        acc += e;
+      // Only logsumexp has no output row to reuse. Bound scratch even for
+      // very long rows. Finish reading the shifted values before normalization.
+      constexpr std::int64_t tile=512;
+      T scratch[tile];
+      double lanes[8]{};
+      for (std::int64_t base=0;base<dsize;base+=tile) {
+        const auto count=std::min(tile,dsize-base);
+        T* tmp=mode==RowOp::LogSumExp ? scratch : out+base;
+        for (std::int64_t j=0;j<count;++j) tmp[j]=x[base+j]-shift;
+        math_span::apply<math_span::Op::exp>(tmp,tmp,count);
+        std::int64_t j=0;
+        for (;j+8<=count;j+=8)
+          for (int k=0;k<8;++k) lanes[k]+=tmp[j+k];
+        for (;j<count;++j) lanes[0]+=tmp[j];
       }
-      const T sum = static_cast<T>(acc);
+      for (int step=4;step;step/=2)
+        for (int j=0;j<step;++j) lanes[j]+=lanes[j+step];
+      const T sum=static_cast<T>(lanes[0]);
 #endif
       if (mode == RowOp::LogSumExp) {
         *out = shift + std::log(sum);
