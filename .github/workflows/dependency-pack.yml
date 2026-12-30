@@ -439,6 +439,9 @@ jobs:
             clang++ -O2 -std=c++17 -fms-runtime-lib=dll us_check.cpp -I"$pack/include" "$pack/lib/libunistring.dll.a" -Wl,/NODEFAULTLIB:libcmt -o us_check.exe
             echo "compile status: $?"
             cp "$pack"/bin/*.dll .
+            ls -l us_check.exe *.dll
+            llvm-objdump -p us_check.exe | grep "DLL Name"
+            for d in libunistring-*.dll libiconv-*.dll; do echo "== $d"; llvm-objdump -p "$d" | grep "DLL Name"; done
             ./us_check.exe
             echo "program exit status: $?"
           } > us_result.txt 2>&1
