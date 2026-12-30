@@ -50,9 +50,68 @@ PLUSS_MATH_INLINE void horner(D& p, const D& t) {
   }
 }
 
+// Native-width FP32 polynomials. Only exceptional lanes require libm.
+template<Op op, int width>
+PLUSS_MATH_INLINE void floats(const float* input,float* output,std::int64_t n) {
+  constexpr int lanes=width/4;
+  using F=typename simd::Block<float,width>::Value;
+  typedef int I __attribute__((vector_size(width)));
+  std::int64_t i=0;
+  for (; i+lanes<=n; i+=lanes) {
+    F src;
+    std::memcpy(&src,input+i,width);
+    const I bits=std::bit_cast<I>(src);
+    const F magnitude=std::bit_cast<F>(bits & 0x7fffffff);
+    I valid;
+    F y;
+    if constexpr (op==Op::exp) {
+      valid=magnitude<=87.f;
+      const F x=valid ? src : 0.f;
+      const F encoded=x*0x1.715476p0f+0x1.8p23f;
+      const F k=encoded-0x1.8p23f;
+      const F r=(x-k*0.693145751953125f)-k*1.4286068203094172e-6f;
+      const F scale=std::bit_cast<F>((std::bit_cast<I>(encoded)-0x4b400000+127)<<23);
+      const F t=r*r;
+      const F a=1.f/2+r*(1.f/6);
+      const F b=1.f/24+r*(1.f/120);
+      const F c=1.f/720+r*(1.f/5040)+t*(1.f/40320);
+      y=scale*(1.f+(r+t*(a+t*(b+t*c))));
+    } else if constexpr (op==Op::log) {
+      valid=(src>=std::numeric_limits<float>::min())&(src<=std::numeric_limits<float>::max());
+      const I normalized=valid ? bits : 0x3f800000;
+      const I power=(normalized-0x3f3504f3)>>23;
+      const F r=std::bit_cast<F>(normalized-(power<<23))-1.f;
+      const F e=__builtin_convertvector(power,F);
+      // log(1+r), |r| <= sqrt(2)-1. Pair terms to shorten the dependency chain.
+      const F t=r*r;
+      F p=1.f/19-r*(1.f/20);
+      for (int j=17;j>=3;j-=2) p=(1.f/j-r*(1.f/(j+1)))+t*p;
+      y=e*0.693145751953125f+(r+(t*(-.5f+r*p)+e*1.4286068203094172e-6f));
+    } else {
+      valid=magnitude<=2.35f;
+      if constexpr (op==Op::cos) valid &= (magnitude<1.5707f)|(magnitude>1.5709f);
+      const F a=valid ? magnitude : 0.f;
+      const auto flip=a>0.7853981633974483f;
+      const F r=flip ? ((1.570796251296997f-a)+7.549789415861596e-8f) : a;
+      const F t=-r*r;
+      const F sine=r+r*t*((1.f/6+t*(1.f/120))+t*t*(1.f/5040+t*(1.f/362880)));
+      const F cosine=1.f+t*((.5f+t*(1.f/24))+t*t*(1.f/720+t*(1.f/40320+t*(1.f/3628800))));
+      if constexpr (op==Op::sin) {
+        const F abs_sin=flip ? cosine : sine;
+        y=std::bit_cast<F>(std::bit_cast<I>(abs_sin)^(bits & (-2147483647-1)));
+      } else y=flip ? sine : cosine;
+    }
+    for (int j=0;j<lanes;++j)
+      if (!valid[j]) y[j]=scalar<op>(src[j]);
+    std::memcpy(output+i,&y,width);
+  }
+  for (;i<n;++i) output[i]=scalar<op>(input[i]);
+}
+
 template<Op op, class T, int width>
 PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
   static_assert(op!=Op::sqrt);
+  if constexpr (sizeof(T)==4 && op!=Op::tanh) return floats<op,width>(input,output,n);
   constexpr int lanes=width/8;
   using D = typename simd::Block<double,width>::Value;
   typedef long long I __attribute__((vector_size(width)));
