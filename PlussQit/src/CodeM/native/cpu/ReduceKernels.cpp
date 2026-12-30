@@ -1,3 +1,5 @@
+#include "CodeM/core/Float8.h"
+#include <bit>
 #include "CodeM/native/cpu/ReduceKernels.h"
 #include "CodeM/core/Errors.h"
 #include "CodeM/core/Half.h"
@@ -151,11 +153,11 @@ static bool extremum_last_axis_(const Series& a, std::int64_t dim, Series& out) 
 
 // Fixed leaves and a pairwise merge independent of the worker count.
 // The hot loops have independent double lanes even for FP32 input.
-template<class F>
-static double block_sum(std::int64_t n, F value) {
+template<class Acc=double, class F>
+static Acc block_sum(std::int64_t n, F value) {
   constexpr std::int64_t leaf = 32768;
   auto run = [&](std::int64_t first, std::int64_t end) {
-    double lane[8]{};
+    Acc lane[8]{};
     for (; first+8 <= end; first+=8)
       for (int j=0;j<8;++j) lane[j] += value(first+j);
     for (; first<end; ++first) lane[0] += value(first);
@@ -165,7 +167,7 @@ static double block_sum(std::int64_t n, F value) {
   };
   if (n <= leaf) return run(0,n);
   const auto count = 1+(n-1)/leaf;
-  std::vector<double> parts(count);
+  std::vector<Acc> parts(count);
   pluss::msharp::parallel_for(0,count,1,[&](auto begin,auto end) {
     for (auto i=begin;i<end;++i) parts[i]=run(i*leaf,std::min(n,(i+1)*leaf));
   });
@@ -605,25 +607,44 @@ void any_dim(const Series& a, std::int64_t dim, Series& out) {
   }
 }
 
+// Widen while loading, without a full-size Int64 or Float32 copy.
+// Unsigned addition defines wrapping even for the signed Int64 boundary.
+template<class T, bool count=false>
+static void integer_sum(const Series& a, Series& out) {
+  const auto* p=reinterpret_cast<const T*>(a.raw_data());
+  auto total=block_sum<std::uint64_t>(a.numel(),[&](auto j) {
+    if constexpr (count) return std::uint64_t(p[j]!=0);
+    else return std::uint64_t(p[j]);
+  });
+  if (out.scalar_type()==ScalarType::UInt64)
+    *reinterpret_cast<std::uint64_t*>(out.raw_data())=total;
+  else if (out.scalar_type()==ScalarType::Int64)
+    *reinterpret_cast<std::int64_t*>(out.raw_data())=std::bit_cast<std::int64_t>(total);
+  else if (out.scalar_type()==ScalarType::Int32)
+    *reinterpret_cast<std::int32_t*>(out.raw_data())=static_cast<std::int32_t>(total);
+  else throw_error("sum: unexpected integer result type");
+}
+
+template<class T>
+static void complex_sum(const Series& a, Series& out) {
+  const auto* p=reinterpret_cast<const T*>(a.raw_data());
+  auto result=block_sum<Complex128>(a.numel(),[&](auto j){return Complex128(p[j]);});
+  *reinterpret_cast<T*>(out.raw_data())=T(result);
+}
+
 void sum_all(const Series& a, Series& out) {
   PLUSS_CHECK(a.is_contiguous(), "sum_all: requires contiguous");
   PLUSS_CHECK(out.numel()==1, "sum_all: out must be scalar");
   switch (a.scalar_type()) {
-    case ScalarType::Bool: {
-      const auto* ap = reinterpret_cast<const std::uint8_t*>(a.raw_data());
-      std::int64_t acc = 0;
-      for (std::int64_t i = 0; i < a.numel(); ++i) acc += (ap[i] != 0) ? 1 : 0;
-      if (out.scalar_type() == ScalarType::Int64) {
-        *reinterpret_cast<std::int64_t*>(out.raw_data()) = acc;
-        return;
-      }
-      if (out.scalar_type() == ScalarType::UInt64) {
-        *reinterpret_cast<std::uint64_t*>(out.raw_data()) = static_cast<std::uint64_t>(acc);
-        return;
-      }
-      throw_error("sum_all: bool input expects Int64/UInt64 output");
-      return;
-    }
+    case ScalarType::Bool: return integer_sum<std::uint8_t,true>(a,out);
+    case ScalarType::UInt8: return integer_sum<std::uint8_t>(a,out);
+    case ScalarType::UInt16: return integer_sum<std::uint16_t>(a,out);
+    case ScalarType::UInt32: return integer_sum<std::uint32_t>(a,out);
+    case ScalarType::UInt64: return integer_sum<std::uint64_t>(a,out);
+    case ScalarType::Int8: return integer_sum<std::int8_t>(a,out);
+    case ScalarType::Int16: return integer_sum<std::int16_t>(a,out);
+    case ScalarType::Int32: return integer_sum<std::int32_t>(a,out);
+    case ScalarType::Int64: return integer_sum<std::int64_t>(a,out);
     case ScalarType::Float64: {
       const auto* ap = reinterpret_cast<const double*>(a.raw_data());
       const double acc = sum_real_fast_(ap, a.numel());
@@ -637,50 +658,39 @@ void sum_all(const Series& a, Series& out) {
       return;
     }
 
-    case ScalarType::Float16: {
-      const auto* ap = reinterpret_cast<const Float16*>(a.raw_data());
-      float acc=0; for (std::int64_t i=0;i<a.numel();++i) acc += float16_to_float(ap[i]);
-      *reinterpret_cast<Float16*>(out.raw_data()) = float16_from_float(acc);
-      return;
-    }
+    case ScalarType::Float16:
     case ScalarType::BFloat16: {
-      const auto* ap = reinterpret_cast<const BFloat16*>(a.raw_data());
-      float acc=0; for (std::int64_t i=0;i<a.numel();++i) acc += bfloat16_to_float(ap[i]);
-      *reinterpret_cast<BFloat16*>(out.raw_data()) = bfloat16_from_float(acc);
+      const bool half=a.scalar_type()==ScalarType::Float16;
+      const auto* p=a.raw_data();
+      const float total=float(block_sum(a.numel(),[&](auto j) {
+        return double(half ? float16_to_float(reinterpret_cast<const Float16*>(p)[j])
+                           : bfloat16_to_float(reinterpret_cast<const BFloat16*>(p)[j]));
+      }));
+      if (half) *reinterpret_cast<Float16*>(out.raw_data())=float16_from_float(total);
+      else *reinterpret_cast<BFloat16*>(out.raw_data())=bfloat16_from_float(total);
       return;
     }
-    case ScalarType::UInt64: {
-      const auto* data=reinterpret_cast<const std::uint64_t*>(a.raw_data());
-      std::uint64_t total=0;
-      for (std::int64_t i=0;i<a.numel();++i) total+=data[i];
-      *reinterpret_cast<std::uint64_t*>(out.raw_data())=total;
+    case ScalarType::Float8E4M3FN:
+    case ScalarType::Float8E5M2: {
+      PLUSS_CHECK(out.scalar_type()==ScalarType::Float32,"FP8 sum requires FP32 output");
+      const bool e4=a.scalar_type()==ScalarType::Float8E4M3FN;
+      const auto* p=reinterpret_cast<const std::uint8_t*>(a.raw_data());
+      static const auto table=[] {
+        std::array<std::array<float,256>,2> decode{};
+        for (int j=0;j<256;++j) {
+          auto x=static_cast<std::uint8_t>(j);
+          decode[0][j]=float8e4m3fn_to_float({x});
+          decode[1][j]=float8e5m2_to_float({x});
+        }
+        return decode;
+      }();
+      const auto& values=table[e4 ? 0 : 1];
+      *reinterpret_cast<float*>(out.raw_data())=float(block_sum(a.numel(),[&](auto j){return double(values[p[j]]);}));
       return;
     }
-    case ScalarType::Int64: {
-      const auto* ap = reinterpret_cast<const std::int64_t*>(a.raw_data());
-      std::int64_t acc=0; for (std::int64_t i=0;i<a.numel();++i) acc += ap[i];
-      *reinterpret_cast<std::int64_t*>(out.raw_data()) = acc;
-      return;
-    }
-    case ScalarType::Int32: {
-      const auto* ap = reinterpret_cast<const std::int32_t*>(a.raw_data());
-      std::int64_t acc=0; for (std::int64_t i=0;i<a.numel();++i) acc += ap[i];
-      *reinterpret_cast<std::int32_t*>(out.raw_data()) = (std::int32_t)acc;
-      return;
-    }
-    case ScalarType::Complex64: {
-      const auto* ap = reinterpret_cast<const Complex64*>(a.raw_data());
-      float re=0, im=0; for (std::int64_t i=0;i<a.numel();++i){ re += std::real(ap[i]); im += std::imag(ap[i]); }
-      *reinterpret_cast<Complex64*>(out.raw_data()) = Complex64(re,im);
-      return;
-    }
-    case ScalarType::Complex128: {
-      const auto* ap = reinterpret_cast<const Complex128*>(a.raw_data());
-      double re=0, im=0; for (std::int64_t i=0;i<a.numel();++i){ re += std::real(ap[i]); im += std::imag(ap[i]); }
-      *reinterpret_cast<Complex128*>(out.raw_data()) = Complex128(re,im);
-      return;
-    }
-default: break;
+    case ScalarType::Complex64: return complex_sum<Complex64>(a,out);
+    case ScalarType::Complex128: return complex_sum<Complex128>(a,out);
+    default: break;
   }
   throw_error("sum_all: dtype not implemented");
 }

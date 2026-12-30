@@ -1,3 +1,4 @@
+#include <array>
 #include "VectorMath.h"
 #include "CodeM/core/Errors.h"
 #include "CodeM/core/SeriesSlim.h"
@@ -47,6 +48,22 @@ static void unary_apply_convert(const Series& a, Series& out, ToF&& to_f, FromF&
     const auto n = out.numel();
     auto* op = reinterpret_cast<OutT*>(out.raw_data());
     const auto* ap = reinterpret_cast<const InT*>(a.raw_data());
+    // Each FP8 format has only 256 bit patterns. Decode, evaluate and
+    // round each pattern once per operation instead of once per element.
+    if constexpr (sizeof(InT)==1 && sizeof(OutT)==1) {
+      if (n>=256 && std::fegetround()==FE_TONEAREST) {
+        static const auto table=[&] {
+          std::array<OutT,256> values{};
+          for (int i=0;i<256;++i)
+            values[i]=from_f(fn(to_f(InT{static_cast<std::uint8_t>(i)})));
+          return values;
+        }();
+        for_each_chunk_(n,[&](auto first,auto end) {
+          for (auto j=first;j<end;++j) op[j]=table[ap[j].x];
+        });
+        return;
+      }
+    }
     for_each_chunk_(n, [&](std::int64_t b0, std::int64_t b1) {
 #if defined(__clang__)
 #pragma clang loop vectorize(enable)

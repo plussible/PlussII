@@ -61,6 +61,10 @@ static void relu_loop(const Series& a, Series& out) {
 
 void relu(const Series& a, Series& out) {
   switch (a.scalar_type()) {
+    case ScalarType::Int8: relu_loop<std::int8_t>(a,out); return;
+    case ScalarType::Int16: relu_loop<std::int16_t>(a,out); return;
+    case ScalarType::Int32: relu_loop<std::int32_t>(a,out); return;
+    case ScalarType::Int64: relu_loop<std::int64_t>(a,out); return;
     case ScalarType::Float64: relu_loop<double>(a, out); return;
     case ScalarType::Float32: relu_loop<float>(a, out); return;
     case ScalarType::Float16: {

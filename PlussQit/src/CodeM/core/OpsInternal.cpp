@@ -2797,6 +2797,18 @@ Series mps_int_floor_divide(const Series& a, const Series& b) {
 
 Series sum(const Series& a) {
   PLUSS_CHECK(a.defined(), "sum: undefined");
+  if (a.platform()==Platform::CPU && (dtype_of(a.scalar_type()).is_integral() ||
+      a.scalar_type()==ScalarType::Bool || a.scalar_type()==ScalarType::Float8E4M3FN ||
+      a.scalar_type()==ScalarType::Float8E5M2)) {
+    const auto dt=a.scalar_type();
+    const bool fp8=dt==ScalarType::Float8E4M3FN || dt==ScalarType::Float8E5M2;
+    const auto target=fp8 ? ScalarType::Float32 : dt==ScalarType::UInt64 ? dt : ScalarType::Int64;
+    if (fp8 && series_tape::recording_enabled() && series_tape::tracks_slope(a))
+      return sum(a.to(target));
+    auto out=factory::empty({},target,a.platform());
+    native::cpu::sum_all(a.contiguous(),out);
+    return out;
+  }
   if ((a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
       a.scalar_type() != ScalarType::Int64 && a.scalar_type() != ScalarType::UInt64)))
     return sum(a.to(ScalarType::Int64));  // integer sums and products return int64, as in ATen
@@ -3878,6 +3890,15 @@ Series relu(const Series& a) {
   PLUSS_CHECK(a.defined(), "relu: undefined");
   PLUSS_CHECK(a.scalar_type() != ScalarType::Complex64 && a.scalar_type() != ScalarType::Complex128,
               "relu: complex dtype not supported");
+  if (a.platform()==Platform::CPU && (a.scalar_type()==ScalarType::Bool || dtype_of(a.scalar_type()).is_integral())) {
+    if (a.scalar_type()==ScalarType::Int8 || a.scalar_type()==ScalarType::Int16 ||
+        a.scalar_type()==ScalarType::Int32 || a.scalar_type()==ScalarType::Int64) {
+      auto out=factory::empty(a.sizes(),a.scalar_type(),a.platform());
+      native::cpu::relu(a,out);
+      return out;
+    }
+    return a.clone();
+  }
   if (a.platform() == Platform::MPS && is_int_value_dtype_(a.scalar_type())) {
     return maximum(a, scalar_like_(a, 0.0));
   }
@@ -3893,7 +3914,8 @@ Series relu(const Series& a) {
     }
   }
   if (a.platform() == Platform::CPU &&
-      (a.scalar_type() == ScalarType::Float32 || a.scalar_type() == ScalarType::Float64)) {
+      (a.scalar_type() == ScalarType::Float32 || a.scalar_type() == ScalarType::Float64 ||
+       a.scalar_type()==ScalarType::Float8E4M3FN || a.scalar_type()==ScalarType::Float8E5M2)) {
     Series out = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), a.platform());
     native::cpu::relu(a, out);  // one pass, no copy of the input first
     maybe_link_unary_rule_(out, a, "relu", autodiff_unary::Rule::Relu);
@@ -3913,6 +3935,8 @@ Series& relu_(Series& a) {
 }
 
 Series sigmoid(const Series& a) {
+  if (a.platform()==Platform::CPU && (a.scalar_type()==ScalarType::Float8E4M3FN ||
+      a.scalar_type()==ScalarType::Float8E5M2)) return sigmoid(a.to(ScalarType::Float32));
   if (a.scalar_type() == ScalarType::Bool || dtype_of(a.scalar_type()).is_integral()) return sigmoid(a.to(ScalarType::Float32));
   Series out = pluss::series::undefined();
   if (a.platform()==Platform::CPU &&
@@ -4319,9 +4343,10 @@ static bool softmax_rows_native_(const Series& a, std::int64_t d) {
 static Series lane_shift_(const Series& a, std::int64_t d) {
   return d >= 0 && d < a.dim() && a.size(d) == 0 ? sum(a, d, true) : amax(a, d, true);
 }
-static bool integral_logits_(const Series& a) {
+static bool promoted_logits_(const Series& a) {
   return a.platform()==Platform::CPU &&
-         (a.scalar_type()==ScalarType::Bool || dtype_of(a.scalar_type()).is_integral());
+         (a.scalar_type()==ScalarType::Bool || dtype_of(a.scalar_type()).is_integral() ||
+          a.scalar_type()==ScalarType::Float8E4M3FN || a.scalar_type()==ScalarType::Float8E5M2);
 }
 
 // For narrow inputs every integer is exactly representable in FP32.
@@ -4337,7 +4362,7 @@ static Series float_logits_(const Series& a,std::int64_t d,Series* restore=nullp
 Series softmax(const Series& a, std::int64_t dim) {
   const auto nd = a.dim();
   const std::int64_t d = dim < 0 ? dim + nd : dim;
-  if (d>=0 && d<nd && integral_logits_(a)) return softmax(float_logits_(a,d),d);
+  if (d>=0 && d<nd && promoted_logits_(a)) return softmax(float_logits_(a,d),d);
   Series out = pluss::series::undefined();
   {
     // The max-subtract/exp/sum/div chain is purely for a numerically stable
@@ -4366,7 +4391,7 @@ Series softmax(const Series& a, std::int64_t dim) {
 Series log_softmax(const Series& a, std::int64_t dim) {
   const auto nd = a.dim();
   const std::int64_t d = dim < 0 ? dim + nd : dim;
-  if (d>=0 && d<nd && integral_logits_(a)) return log_softmax(float_logits_(a,d),d);
+  if (d>=0 && d<nd && promoted_logits_(a)) return log_softmax(float_logits_(a,d),d);
   Series out = pluss::series::undefined();
   {
     series_tape::DisableGrad no_grad;  // see softmax() -- forward intermediates are throwaway
@@ -4391,7 +4416,7 @@ Series log_softmax(const Series& a, std::int64_t dim) {
 Series logsumexp(const Series& a, std::int64_t dim, bool keepdim) {
   const auto nd = a.dim();
   const std::int64_t d = dim < 0 ? dim + nd : dim;
-  if (d>=0 && d<nd && integral_logits_(a)) {
+  if (d>=0 && d<nd && promoted_logits_(a)) {
     auto restore=pluss::series::undefined();
     auto result=logsumexp(float_logits_(a,d,&restore),d,true);
     if (restore.defined()) result=add(result,restore);

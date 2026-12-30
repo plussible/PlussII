@@ -56,6 +56,26 @@ int main() {
     check(std::abs(a.softmax(1).host<float>()[0]-.26894142137)<1e-6,"softmax");
     check(std::abs(a.logsumexp(1).host<float>()[0]-2.3132616875)<1e-6,"logsumexp");
   }
+  for (auto d:{D::Bool,D::UInt8,D::UInt16,D::UInt32,D::UInt64,D::Int8,D::Int16,D::Int32,D::Int64,
+               D::Float8E4M3FN,D::Float8E5M2,D::Float16,D::BFloat16,D::Float32,D::Float64,D::Complex64,D::Complex128}) {
+    auto a=pluss::series::ones({257},D::Float32).to(d);
+    const auto add=a.add(a).to(D::Float64).host<double>();
+    check(add==std::vector<double>(257,2.),"typed addition");
+    const auto mul=a.mul(a).to(D::Float64).host<double>();
+    check(mul==std::vector<double>(257,1.),"typed multiplication");
+    const auto expected=d==D::BFloat16 ? 256. : 257.;
+    check(a.sum().to(D::Float64).item<double>()==expected,"typed sum");
+    if (d!=D::Complex64 && d!=D::Complex128)
+      check(a.relu().to(D::Float64).host<double>()==std::vector<double>(257,1.),"typed ReLU");
+  }
+  for (auto d:{D::Float8E4M3FN,D::Float8E5M2}) {
+    std::vector<double> values(512);
+    for (int i=0;i<512;++i) values[i]=(i%33-16)/8.;
+    auto a=pluss::make_series(values).to(d);
+    const auto actual=a.sin().to(D::Float32).host<float>();
+    const auto expected=a.to(D::Float32).sin().to(d).to(D::Float32).host<float>();
+    check(actual==expected,"FP8 lookup");
+  }
   auto mask=x.gt(1.);
   check(mask.sum().item<std::int64_t>()==2 && mask.mean().item<float>()==.5f,"bool reductions");
   adjacent<std::int64_t>();

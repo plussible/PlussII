@@ -1,3 +1,5 @@
+#include "CodeM/native/cpu/TypedAdd.h"
+#include "CodeM/core/ScalarType.h"
 // Optional benchmark. Highway is isolated from the SDK and its public headers.
 #include "CodeM/native/cpu/CpuDispatch.h"
 #include <algorithm>
@@ -19,6 +21,32 @@ namespace benchmark {
 namespace HWY_NAMESPACE {
 namespace hn = hwy::HWY_NAMESPACE;
 namespace d = pluss::codem::native::cpu::dispatch;
+
+template<class T,bool mask=false>
+void integer_reference(const void* lhs,const void* rhs,void* out,std::int64_t n) {
+  const hn::ScalableTag<T> tag;
+  const auto* a=static_cast<const T*>(lhs);
+  const auto* b=static_cast<const T*>(rhs);
+  auto* dst=static_cast<T*>(out);
+  const std::int64_t width=hn::Lanes(tag);
+  std::int64_t i=0;
+  for (;i+width<=n;i+=width) {
+    auto x=hn::LoadU(tag,a+i), y=hn::LoadU(tag,b+i);
+    if constexpr (mask) hn::StoreU(hn::And(x,y),tag,dst+i);
+    else hn::StoreU(hn::Add(x,y),tag,dst+i);
+  }
+  for (;i<n;++i) dst[i]=mask ? (a[i]&b[i]) : T(a[i]+b[i]);
+}
+
+void integers(int size,const void* a,const void* b,void* z,std::int64_t n) {
+  switch (size) {
+    case 0: return integer_reference<std::uint8_t,true>(a,b,z,n);
+    case 1: return integer_reference<std::uint8_t>(a,b,z,n);
+    case 2: return integer_reference<std::uint16_t>(a,b,z,n);
+    case 4: return integer_reference<std::uint32_t>(a,b,z,n);
+    case 8: return integer_reference<std::uint64_t>(a,b,z,n);
+  }
+}
 
 template<class T, int Op>
 void binary(const T* a, const T* b, T* out, std::int64_t n) {
@@ -83,6 +111,7 @@ HWY_AFTER_NAMESPACE();
 #include <limits>
 namespace benchmark {
 HWY_EXPORT(setup);
+HWY_EXPORT(integers);
 HWY_EXPORT(math32);
 HWY_EXPORT(math64);
 namespace d = pluss::codem::native::cpu::dispatch;
@@ -188,6 +217,86 @@ void compare_math(Reference reference) {
   }
 }
 
+// Tests storage formats without a native Highway add via the same Pluss
+// converters on both sides. These are composite references, not native wins.
+template<class T,bool mask=false>
+void typed_trial(const char* name,d::SpanOps<float> f,d::SpanOps<double> g) {
+  using namespace pluss::codem;
+  constexpr int n=65539;
+  auto encode=[](float x) {
+    if constexpr (std::is_same_v<T,Float16>) return float16_from_float(x);
+    else if constexpr (std::is_same_v<T,BFloat16>) return bfloat16_from_float(x);
+    else if constexpr (std::is_same_v<T,Float8E4M3FN>) return float8e4m3fn_from_float(x);
+    else if constexpr (std::is_same_v<T,Float8E5M2>) return float8e5m2_from_float(x);
+    else if constexpr (std::is_same_v<T,Complex64> || std::is_same_v<T,Complex128>) return T(x,-x);
+    else return T(x);
+  };
+  auto decode=[](T v) {
+    if constexpr (std::is_same_v<T,Float16>) return float16_to_float(v);
+    else if constexpr (std::is_same_v<T,BFloat16>) return bfloat16_to_float(v);
+    else if constexpr (std::is_same_v<T,Float8E4M3FN>) return float8e4m3fn_to_float(v);
+    else if constexpr (std::is_same_v<T,Float8E5M2>) return float8e5m2_to_float(v);
+    else return float(std::real(v));
+  };
+  std::vector<T> a(n),b(n),x(n),y(n);
+  for (int i=0;i<n;++i) {
+    a[i]=encode(mask ? i%2 : i%19);
+    b[i]=encode(mask ? (i/2)%2 : (i*5)%11);
+  }
+  auto fn=native::cpu::typed::select<T,mask>();
+  auto h=HWY_DYNAMIC_DISPATCH(integers);
+  auto ours=[&]{fn(a.data(),b.data(),x.data(),n);return decode(x[0]);};
+  auto reference=[&]{
+    if constexpr (std::is_integral_v<T>) h(mask ? 0 : sizeof(T),a.data(),b.data(),y.data(),n);
+    else if constexpr (std::is_same_v<T,Complex64> || std::is_same_v<T,Complex128>) {
+      using R=typename T::value_type;
+      auto* lhs=reinterpret_cast<R*>(a.data());
+      auto* rhs=reinterpret_cast<R*>(b.data());
+      auto* dst=reinterpret_cast<R*>(y.data());
+      if constexpr (sizeof(R)==4) f.add(lhs,rhs,dst,2*n);
+      else g.add(lhs,rhs,dst,2*n);
+    } else {
+      float lhs[512],rhs[512],dst[512];
+      for (int i=0;i<n;i+=512) {
+        int k=std::min(512,n-i);
+        for (int j=0;j<k;++j) {lhs[j]=decode(a[i+j]);rhs[j]=decode(b[i+j]);}
+        f.add(lhs,rhs,dst,k);
+        for (int j=0;j<k;++j) y[i+j]=encode(dst[j]);
+      }
+    }
+    return decode(y[0]);
+  };
+  ours(); reference();
+  if (std::memcmp(x.data(),y.data(),n*sizeof(T))) throw std::runtime_error(name);
+  std::array<double,9> l,r;
+  for (int j=0;j<9;++j) {
+    if (j%2) l[j]=sample(ours,4);
+    r[j]=sample(reference,4);
+    if (!(j%2)) l[j]=sample(ours,4);
+  }
+  std::sort(l.begin(),l.end()); std::sort(r.begin(),r.end());
+  std::cout<<"typed "<<name<<" "<<(mask ? "mul" : "add")<<" "<<l[4]<<" "<<r[4]<<"\n";
+}
+
+void compare_types(d::SpanOps<float> f,d::SpanOps<double> g) {
+  using namespace pluss::codem;
+  typed_trial<std::uint8_t,true>("bool",f,g);
+  typed_trial<std::int8_t>("int8",f,g);
+  typed_trial<std::int16_t>("int16",f,g);
+  typed_trial<std::int32_t>("int32",f,g);
+  typed_trial<std::int64_t>("int64",f,g);
+  typed_trial<std::uint8_t>("uint8",f,g);
+  typed_trial<std::uint16_t>("uint16",f,g);
+  typed_trial<std::uint32_t>("uint32",f,g);
+  typed_trial<std::uint64_t>("uint64",f,g);
+  typed_trial<Float16>("float16",f,g);
+  typed_trial<BFloat16>("bfloat16",f,g);
+  typed_trial<Float8E4M3FN>("float8_e4m3fn",f,g);
+  typed_trial<Float8E5M2>("float8_e5m2",f,g);
+  typed_trial<Complex64>("complex64",f,g);
+  typed_trial<Complex128>("complex128",f,g);
+}
+
 int run() {
   d::SpanOps<float> f;
   d::SpanOps<double> g;
@@ -199,6 +308,7 @@ int run() {
   compare(ops.f64, g);
   cancellation(f);
   cancellation(g);
+  compare_types(f,g);
   compare_math<float>(HWY_DYNAMIC_DISPATCH(math32));
   compare_math<double>(HWY_DYNAMIC_DISPATCH(math64));
   return 0;
