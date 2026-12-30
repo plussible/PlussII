@@ -1,7 +1,7 @@
 name: Series CPU dispatch
 on:
   push:
-    branches: [bench/series-cpu-pass02-20261229]
+    branches: [bench/series-cpu-pass03-20261229]
 permissions:
   contents: read
 jobs:
@@ -42,10 +42,11 @@ jobs:
           python-version: '3.11'
       - name: Prepare benchmark environment
         run: |
-          python -m pip install pyyaml
+          python -m pip install pyyaml numpy threadpoolctl
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
           if [ "$RUNNER_OS" = Linux ]; then
             sudo apt-get update
-            sudo apt-get install -y libcurl4-openssl-dev libx11-dev libxi-dev libfreetype-dev libsqlite3-dev
+            sudo apt-get install -y libcurl4-openssl-dev libx11-dev libxi-dev libfreetype-dev libsqlite3-dev libhwy-dev
             lscpu | tee machine.txt
           else
             powershell -Command "Get-CimInstance Win32_Processor | Format-List Name,NumberOfCores,NumberOfLogicalProcessors" | tee machine.txt
@@ -71,6 +72,26 @@ jobs:
             grep -q 'selected=avx2 rejected=0' results/avx2.log
           fi
           echo "::notice::$(grep -h '^request=' results/*.log | paste -sd ';' -)"
+      - name: Check SIMD code generation and compare Highway
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          objdump -d -C build_cpu/obj/plussqit_codem/CpuDispatch-*.o > results/instructions.log
+          if [ "$RUNNER_ARCH" = ARM64 ]; then
+            grep -E 'f(add|mul).*v[0-9]+\.(4s|2d)' results/instructions.log > results/neon-instructions.log
+          else
+            grep -E '(vadd|vmul)(ps|pd).*%ymm' results/instructions.log > results/avx2-instructions.log
+            grep -E '(vadd|vmul)(ps|pd).*%zmm' results/instructions.log > results/avx512-instructions.log
+          fi
+          dpkg-query -W libhwy-dev
+          for i in 1 2 3; do
+            tool/pluss run --target series_simd_compare --release --build-dir build_cpu | tee "results/highway-$i.log"
+          done
+      - name: Check the complete Series baseline
+        run: |
+          cli=tool/pluss
+          if [ "$RUNNER_OS" = Windows ]; then cli=tool/pluss.exe; fi
+          python PlussQit/benchmarks/run_series_cpu.py baseline --cli "$cli" --revision "$GITHUB_SHA" --build-dir build_cpu
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -78,3 +99,4 @@ jobs:
           path: |
             machine.txt
             results/*.log
+            baseline/*.json

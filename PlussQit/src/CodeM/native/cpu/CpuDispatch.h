@@ -45,14 +45,15 @@ Selection select(Features cpu, Variants variants, std::string_view request) noex
 template<class T>
 using Binary = void (*)(const T*, const T*, T*, std::int64_t);
 template<class T>
-struct BinaryOps {
+struct SpanOps {
   Binary<T> add;
   Binary<T> mul;
+  T (*sum_native)(const T*, std::int64_t);
 };
 struct Arithmetic {
   Selection selected;
-  BinaryOps<float> f32;
-  BinaryOps<double> f64;
+  SpanOps<float> f32;
+  SpanOps<double> f64;
 };
 
 Variants arithmetic_variants() noexcept;

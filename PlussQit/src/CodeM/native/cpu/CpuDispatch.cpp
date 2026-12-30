@@ -1,7 +1,7 @@
 #include "CodeM/native/cpu/CpuDispatch.h"
-
+#include "CodeM/native/cpu/Simd.h"
 #include <cstdlib>
-#include <cstring>
+
 #include <type_traits>
 
 #if defined(__x86_64__) || defined(_M_X64)
@@ -73,72 +73,72 @@ Features probe() noexcept {
 #endif
 }
 
-template<class T, bool Multiply>
-void baseline(const T* a, const T* b, T* out, std::int64_t n) {
-  for (std::int64_t i = 0; i < n; ++i)
-    out[i] = Multiply ? a[i] * b[i] : a[i] + b[i];
-}
-
-#if defined(PLUSS_DISPATCH_NEON) || defined(PLUSS_DISPATCH_X86)
-// Full blocks only. memcpy allows unaligned views without violating aliasing.
-// The target attributes apply to individual entry points, never to the probe.
-template<class T, bool Multiply, int Bytes>
-__attribute__((always_inline)) inline void blocks(const T* a, const T* b, T* out, std::int64_t n) {
-  typedef T Vec __attribute__((vector_size(Bytes)));
-  constexpr std::int64_t width = Bytes / sizeof(T);
-  std::int64_t i = 0;
-  for (; i <= n - width; i += width) {
-    Vec x, y;
-    std::memcpy(&x, a+i, Bytes);
-    std::memcpy(&y, b+i, Bytes);
-    Vec z = Multiply ? x*y : x+y;
-    std::memcpy(out+i, &z, Bytes);
-  }
-  for (; i < n; ++i) out[i] = Multiply ? a[i] * b[i] : a[i] + b[i];
-}
-#endif
-
+using simd::Op;
 #ifdef PLUSS_DISPATCH_X86
-template<class T, bool Multiply>
+// Compile each variant in isolation. The process entry point stays baseline-safe.
+template<class T, Op operation>
 __attribute__((target("avx2"), noinline))
 void avx2(const T* a, const T* b, T* out, std::int64_t n) {
-  blocks<T, Multiply, 32>(a, b, out, n);
+  simd::binary<operation, T, 32>(a, b, out, n);
 }
-template<class T, bool Multiply>
+
+template<class T>
+__attribute__((target("avx2"), noinline))
+T avx2_sum(const T* a, std::int64_t n) {
+  return simd::sum<T, 32>(a, n);
+}
+
+template<class T, Op operation>
 __attribute__((target("avx512f"), noinline))
 void avx512(const T* a, const T* b, T* out, std::int64_t n) {
-  blocks<T, Multiply, 64>(a, b, out, n);
+  simd::binary<operation, T, 64>(a, b, out, n);
+}
+
+template<class T>
+__attribute__((target("avx512f"), noinline))
+T avx512_sum(const T* a, std::int64_t n) {
+  return simd::sum<T, 64>(a, n);
 }
 #endif
 
 #ifdef PLUSS_DISPATCH_APPLE
-template<class T, bool Multiply>
+template<class T>
+T apple_sum(const T* a, std::int64_t n) {
+  T result = 0;
+  if (n > 0) {
+    if constexpr (std::is_same_v<T, float>) vDSP_sve(a, 1, &result, n);
+    else vDSP_sveD(a, 1, &result, n);
+  }
+  return result;
+}
+
+template<class T, Op operation>
 void apple(const T* a, const T* b, T* out, std::int64_t n) {
   if (n == 0) return;
   if constexpr (std::is_same_v<T, float>) {
-    if constexpr (Multiply) vDSP_vmul(a, 1, b, 1, out, 1, n);
+    if constexpr (operation == Op::Multiply) vDSP_vmul(a, 1, b, 1, out, 1, n);
     else vDSP_vadd(a, 1, b, 1, out, 1, n);
   } else {
-    if constexpr (Multiply) vDSP_vmulD(a, 1, b, 1, out, 1, n);
+    if constexpr (operation == Op::Multiply) vDSP_vmulD(a, 1, b, 1, out, 1, n);
     else vDSP_vaddD(a, 1, b, 1, out, 1, n);
   }
 }
 #endif
 
 template<class T>
-BinaryOps<T> bind_ops(Route route) noexcept {
+SpanOps<T> bind_ops(Route route) noexcept {
   switch (route) {
 #ifdef PLUSS_DISPATCH_APPLE
-    case Route::Accelerate: return {apple<T,false>, apple<T,true>};
+    case Route::Accelerate: return {apple<T, Op::Add>, apple<T, Op::Multiply>, apple_sum<T>};
 #endif
 #ifdef PLUSS_DISPATCH_X86
-    case Route::Avx512: return {avx512<T,false>, avx512<T,true>};
-    case Route::Avx2: return {avx2<T,false>, avx2<T,true>};
+    case Route::Avx512: return {avx512<T, Op::Add>, avx512<T, Op::Multiply>, avx512_sum<T>};
+    case Route::Avx2: return {avx2<T, Op::Add>, avx2<T, Op::Multiply>, avx2_sum<T>};
 #endif
 #ifdef PLUSS_DISPATCH_NEON
-    case Route::Neon: return {blocks<T,false,16>, blocks<T,true,16>};
+    case Route::Neon: return {simd::binary<Op::Add, T, 16>, simd::binary<Op::Multiply, T, 16>, simd::sum<T, 16>};
 #endif
-    default: return {baseline<T,false>, baseline<T,true>};
+    default: return {simd::binary<Op::Add, T, 0>, simd::binary<Op::Multiply, T, 0>, simd::sum<T, 0>};
   }
 }
 } // namespace

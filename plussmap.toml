@@ -1326,6 +1326,21 @@ sources = ["PlussQit/tests/CodeM/test_cpu_dispatch.cpp"]
 deps = ["plussqit_codem"]
 pch = "none"
 
+# Optional, benchmark-only comparison with an installed Highway library.
+[target.series_simd_compare]
+default = false
+sources = ["PlussQit/benchmarks/series_simd_compare.cpp"]
+include = ["PlussQit/benchmarks"]
+deps = ["plussqit_codem"]
+pch = "none"
+
+[target.series_simd_compare.linux]
+link = ["-lhwy"]
+
+[target.series_simd_compare.macos]
+include = ["${env:HWY_PREFIX:-/opt/homebrew/opt/highway}/include"]
+link = ["${env:HWY_PREFIX:-/opt/homebrew/opt/highway}/lib/libhwy.dylib"]
+
 [target.series_cpu_baseline]
 default = false
 sources = ["PlussQit/benchmarks/series_cpu_baseline.cpp"]

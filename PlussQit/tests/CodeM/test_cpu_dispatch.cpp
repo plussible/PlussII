@@ -52,7 +52,7 @@ void policy_tests() {
 }
 
 template<class T>
-void spans(d::BinaryOps<T> ops) {
+void spans(d::SpanOps<T> ops) {
   using L = std::numeric_limits<T>;
   const T inf = L::infinity();
   const T values[] = {0, -T(0), T(1.25), -T(7.5), inf, -inf, L::quiet_NaN(),
@@ -63,13 +63,24 @@ void spans(d::BinaryOps<T> ops) {
       a[i+1] = values[i % 12];
       b[i+2] = values[(i+n) % 12];
     }
+    // Dyadic inputs make the exact result independent of the lane order.
+    std::vector<T> terms(n+1);
+    T exact = 0;
+    for (int i = 0; i < n; ++i) {
+      terms[i+1] = T(i%17 - 7) / 64;
+      exact += terms[i+1];
+    }
+    check(ops.sum_native(terms.data()+1, n) == exact, "native sum");
     for (bool multiply : {false, true}) {
       auto fn = multiply ? ops.mul : ops.add;
       fn(a.data()+1, b.data()+2, result.data()+1, n);
+      auto in_place = a;
+      fn(in_place.data()+1, b.data()+2, in_place.data()+1, n);
       check(result.front() == 19 && result.back() == 19, "tail overwrote guard");
       for (int i = 0; i < n; ++i) {
         T ref = multiply ? a[i+1]*b[i+2] : a[i+1]+b[i+2];
         T got = result[i+1];
+        check(std::isnan(ref) ? std::isnan(in_place[i+1]) : in_place[i+1] == ref, "in-place mismatch");
         check(std::isnan(ref) ? std::isnan(got) :
               got == ref && std::signbit(got) == std::signbit(ref), "span mismatch");
       }
