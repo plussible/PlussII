@@ -55,7 +55,7 @@ template<Op op, int width>
 PLUSS_MATH_INLINE void floats(const float* input,float* output,std::int64_t n) {
   constexpr int lanes=width/4;
   using F=typename simd::Block<float,width>::Value;
-  typedef int I __attribute__((vector_size(width)));
+  using I=decltype(F{} < F{});
   std::int64_t i=0;
   for (; i+lanes<=n; i+=lanes) {
     F src;
