@@ -71,10 +71,11 @@ PLUSS_SIMD_INLINE T sum(const T* a, std::int64_t n) {
     B::load(x, a + i);
     accum += x;
   }
-  T lanes[B::lanes];
-  B::store(lanes, accum);
+  // Taking the address of accum for a final memcpy makes GCC spill it
+  // on every FP32 iteration on AArch64. Read the lanes directly instead.
   T result = 0;
-  for (T v : lanes) result += v;
+  if constexpr (Bytes == 0) result += accum;
+  else for (int lane = 0; lane < B::lanes; ++lane) result += accum[lane];
   for (; i < n; ++i) result += a[i];
   return result;
 }
