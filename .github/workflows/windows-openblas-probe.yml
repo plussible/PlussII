@@ -40,7 +40,7 @@ jobs:
           clang++ -O2 -std=c++17 -mxsave -fms-runtime-lib=dll tools/openblas_gate.cpp -I"plussii-${PACK}-Windows-AMD64/include/openblas" "plussii-${PACK}-Windows-AMD64/lib/openblas.lib" -Wl,/NODEFAULTLIB:libcmt -o gate.exe
           # the same program with a 256 MB main-thread stack, to tell a stack overflow from other faults; and with symbols for a debugger
           clang++ -O2 -g -std=c++17 -mxsave -fms-runtime-lib=dll tools/openblas_gate.cpp -I"plussii-${PACK}-Windows-AMD64/include/openblas" "plussii-${PACK}-Windows-AMD64/lib/openblas.lib" -Wl,/NODEFAULTLIB:libcmt -Wl,/STACK:268435456 -o gate_bigstack.exe
-          clang++ -O2 -g -std=c++17 -mxsave -fms-runtime-lib=dll tools/openblas_gate.cpp -I"plussii-${PACK}-Windows-AMD64/include/openblas" "plussii-${PACK}-Windows-AMD64/lib/openblas.lib" -Wl,/NODEFAULTLIB:libcmt -Wl,/DEBUG -o gate_debug.exe
+          clang++ -O2 -g -std=c++17 -mxsave -fms-runtime-lib=dll tools/openblas_gate.cpp -I"plussii-${PACK}-Windows-AMD64/include/openblas" "plussii-${PACK}-Windows-AMD64/lib/openblas.lib" -Wl,/NODEFAULTLIB:libcmt -gcodeview -Wl,/DEBUG:FULL -o gate_debug.exe
 
       - name: Which CPU
         shell: pwsh

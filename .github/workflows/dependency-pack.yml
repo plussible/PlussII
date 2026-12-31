@@ -22,7 +22,7 @@ on:
       - .github/actions/rocky8/**
 
 env:
-  PACK: deps-10
+  PACK: deps-11
   # deps-9 adds libunistring (Unicode case mapping, normalisation and text segmentation) to the Linux archives, as a shared
   # library as on macOS, because its licence asks for that. The macOS and Windows archives are deps-7's, unchanged.
   # deps-6 adds OpenBLAS, built from source with its LAPACK (no Fortran) and the kernels of every CPU generation in one
@@ -30,11 +30,16 @@ env:
   # OpenBLAS from vcpkg, without LAPACK and built with gcc 13; it is not used.)
   # deps-3 differs from deps-2 on Linux only (it adds FreeType, curl and SQLite); the macOS and Windows archives are
   # deps-2's, which are deps-1's, unchanged. Empty UNCHANGED_FROM to build every system anew.
-  UNCHANGED_FROM: deps-7
+  # deps-11: only the Windows OpenBLAS is built again. OpenBLAS 0.3.34 sets large matrix block sizes (dgemm_q = 512) when an AMD CPU
+  # reports AVX-512, which the Windows Haswell and Zen kernels cannot hold: they keep a stack buffer sized for 128. On such a
+  # machine (a Zen 4 virtual machine that shows AVX-512) any double-precision product with a long inner dimension overwrote the
+  # stack and stopped the program (OpenBLAS issue 6013, not fixed in a release). The Windows library is built with that block left
+  # out. Linux keeps it: its AVX-512 kernels are in the library and are the ones such a CPU chooses.
+  UNCHANGED_FROM: deps-10
   # deps-10: the Linux archives are deps-9's (with libunistring), the Windows archive is deps-7's (its OpenBLAS is not built again: a
   # rebuilt one crashed on some machines) with libunistring added as a DLL, and the macOS archives are deps-7's.
-  LINUX_FROM: deps-9
-  WINDOWS_FROM: deps-7
+  LINUX_FROM: deps-10
+  WINDOWS_FROM: deps-10
   # The Linux and Windows archives start from deps-4's, to which OpenBLAS is added.
   BASE_FROM: deps-4
 
@@ -300,6 +305,11 @@ jobs:
       run:
         shell: bash
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+
       - name: Take the Windows archive of the earlier pack
         env:
           GH_TOKEN: ${{ github.token }}
@@ -310,14 +320,23 @@ jobs:
           ls plussii-"$PACK"-Windows-AMD64
 
       - name: Fetch OpenBLAS
-        if: ${{ false }}  # deps-7's OpenBLAS is kept as it is
         run: |
           curl -sL https://github.com/OpenMathLib/OpenBLAS/archive/v0.3.34.tar.gz -o openblas.tar.gz
           echo "cd7e129868320cc2d033afa920e31202dfe0b8066a5b66661900ccc0f197dfed  openblas.tar.gz" | sha256sum -c -
           tar -xzf openblas.tar.gz
 
+      - name: Leave out OpenBLAS's AVX-512 block sizes for AMD, which the Windows kernels cannot hold
+        run: |
+          python - <<'PY'
+          path = "OpenBLAS-0.3.34/kernel/setparam-ref.c"
+          text = open(path).read()
+          old = "if ((ebx == 0x68747541) && (l3_kb > 0) && (l3_kb % 32768 == 0) && (l2_kb == 1024)) { //Auth AMD"
+          assert text.count(old) == 1, "the block this patch leaves out is not in this OpenBLAS"
+          open(path, "w").write(text.replace(old, "if (0 && (ebx == 0x68747541) && (l3_kb > 0) && (l3_kb % 32768 == 0) && (l2_kb == 1024)) { // left out for Windows: see the pack workflow"))
+          print("patched")
+          PY
+
       - name: Build OpenBLAS with the kernels of every CPU generation
-        if: ${{ false }}  # deps-7's OpenBLAS is kept as it is
         shell: cmd
         run: |
           call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
@@ -329,7 +348,6 @@ jobs:
           if errorlevel 1 exit /b 1
 
       - name: Add it to the pack
-        if: ${{ false }}  # deps-7's OpenBLAS is kept as it is
         run: |
           pack="plussii-${PACK}-Windows-AMD64"
           find ob_install -maxdepth 3 | head -40
@@ -392,6 +410,24 @@ jobs:
           } > check_result.txt 2>&1
           cat check_result.txt
           grep -q "program exit status: 0" check_result.txt
+
+      - name: Check the double-precision BLAS and LAPACK calls with every kernel, at one and two threads
+        run: |
+          pack="plussii-${PACK}-Windows-AMD64"
+          clang++ -O2 -std=c++17 -mxsave -fms-runtime-lib=dll tools/openblas_gate.cpp -I"$pack/include/openblas" "$pack/lib/openblas.lib" -Wl,/NODEFAULTLIB:libcmt -o gate.exe
+          set +e
+          failed=0
+          for core in default HASWELL ZEN SANDYBRIDGE NEHALEM; do
+            for threads in 1 2; do
+              if [ "$core" = default ]; then unset OPENBLAS_CORETYPE; else export OPENBLAS_CORETYPE=$core; fi
+              OPENBLAS_NUM_THREADS=$threads ./gate.exe > gate_out.txt 2>&1
+              status=$?
+              echo "kernel=$core threads=$threads status=$status ($(grep -m1 '^core:' gate_out.txt))"
+              if [ $status -ne 0 ]; then failed=1; tail -8 gate_out.txt; fi
+            done
+          done
+          grep -m1 '^cpu:' gate_out.txt
+          exit $failed
 
       - name: Add libunistring as a DLL
         run: |
