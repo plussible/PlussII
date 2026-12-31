@@ -52,14 +52,35 @@ PLUSS_MATH_INLINE void horner(D& p, const D& t) {
 
 // Test the mask once per register. Only inspect individual lanes on the
 // exceptional path. Comparison masks contain all ones for true lanes.
+#if defined(__x86_64__)
+__attribute__((target("avx512f")))
+inline bool all_valid512(const void* mask) {
+  const auto v=_mm512_loadu_si512(mask);
+  return _mm512_test_epi32_mask(v,v)==0xffff;
+}
+__attribute__((target("avx2")))
+inline bool all_valid256(const void* mask) {
+  return _mm256_movemask_epi8(_mm256_loadu_si256(static_cast<const __m256i*>(mask)))==-1;
+}
+#endif
+
 template<class I>
 PLUSS_MATH_INLINE bool all_valid(const I& mask) {
-#if defined(__clang__) && __has_builtin(__builtin_reduce_and)
-  return __builtin_reduce_and(mask)!=0;
-#else
+#if defined(__x86_64__)
+  if constexpr (sizeof(I)==64) return all_valid512(&mask);
+  if constexpr (sizeof(I)==32) return all_valid256(&mask);
+#endif
   const I full=~I{};
   return std::memcmp(&mask,&full,sizeof(I))==0;
-#endif
+}
+
+// Isolate libm calls and variable lane indexing from the hot vector loop.
+// Preserve source lanes when the caller requests an in-place operation.
+template<Op op, class V, class I, class T>
+__attribute__((noinline))
+void repair(const V& src,const I& valid,const V& y,T* out) {
+  for (unsigned j=0;j<sizeof(V)/sizeof(T);++j)
+    out[j]=valid[j] ? y[j] : scalar<op>(src[j]);
 }
 
 template<int j,class F>
@@ -121,11 +142,8 @@ PLUSS_MATH_INLINE void floats(const float* input,float* output,std::int64_t n) {
         y=std::bit_cast<F>(std::bit_cast<I>(abs_sin)^(bits & (-2147483647-1)));
       } else y=flip ? sine : cosine;
     }
-    if (!all_valid(valid)) [[unlikely]] {
-      for (int j=0;j<lanes;++j)
-        if (!valid[j]) y[j]=scalar<op>(src[j]);
-    }
-    std::memcpy(output+i,&y,width);
+    if (all_valid(valid)) [[likely]] std::memcpy(output+i,&y,width);
+    else repair<op>(src,valid,y,output+i);
   }
   for (;i<n;++i) output[i]=scalar<op>(input[i]);
 }
@@ -192,11 +210,8 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
       } else y=scale*(1.+residual);
     }
     V result=__builtin_convertvector(y,V);
-    if (!all_valid(valid)) [[unlikely]] {
-      for (int j=0;j<lanes;++j)
-        if (!valid[j]) result[j]=scalar<op>(src[j]);
-    }
-    std::memcpy(output+i,&result,sizeof(result));
+    if (all_valid(valid)) [[likely]] std::memcpy(output+i,&result,sizeof(result));
+    else repair<op>(src,valid,result,output+i);
   }
   for (;i<n;++i) output[i]=scalar<op>(input[i]);
 }
@@ -230,6 +245,10 @@ inline __m512d sqrt_refined(__m512d x) {
   const auto correction=_mm512_fnmadd_pd(y,h,half);
   y=_mm512_fmadd_pd(y,correction,y);
   h=_mm512_fmadd_pd(h,correction,h);
+  // A single correction can miss the nearest FP64 by one ULP.
+  const auto next=_mm512_fnmadd_pd(y,h,half);
+  h=_mm512_fmadd_pd(h,next,h);
+  y=_mm512_fmadd_pd(y,next,y);
   return _mm512_fmadd_pd(_mm512_fnmadd_pd(y,y,x),h,y);
 }
 template<Op op, class T>
