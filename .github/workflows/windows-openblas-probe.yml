@@ -38,6 +38,9 @@ jobs:
         shell: bash
         run: |
           clang++ -O2 -std=c++17 -mxsave -fms-runtime-lib=dll tools/openblas_gate.cpp -I"plussii-${PACK}-Windows-AMD64/include/openblas" "plussii-${PACK}-Windows-AMD64/lib/openblas.lib" -Wl,/NODEFAULTLIB:libcmt -o gate.exe
+          # the same program with a 256 MB main-thread stack, to tell a stack overflow from other faults; and with symbols for a debugger
+          clang++ -O2 -g -std=c++17 -mxsave -fms-runtime-lib=dll tools/openblas_gate.cpp -I"plussii-${PACK}-Windows-AMD64/include/openblas" "plussii-${PACK}-Windows-AMD64/lib/openblas.lib" -Wl,/NODEFAULTLIB:libcmt -Wl,/STACK:268435456 -o gate_bigstack.exe
+          clang++ -O2 -g -std=c++17 -mxsave -fms-runtime-lib=dll tools/openblas_gate.cpp -I"plussii-${PACK}-Windows-AMD64/include/openblas" "plussii-${PACK}-Windows-AMD64/lib/openblas.lib" -Wl,/NODEFAULTLIB:libcmt -Wl,/DEBUG -o gate_debug.exe
 
       - name: Which CPU
         shell: pwsh
@@ -62,6 +65,32 @@ jobs:
             done
           done
           echo "---- summary"; cat summary.txt; true
+
+      - name: Native exit codes, normal and large stack
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($exe in "gate.exe", "gate_bigstack.exe") {
+            foreach ($core in "default", "HASWELL", "ZEN", "SANDYBRIDGE") {
+              if ($core -eq "default") { Remove-Item Env:OPENBLAS_CORETYPE -ErrorAction SilentlyContinue } else { $env:OPENBLAS_CORETYPE = $core }
+              $env:OPENBLAS_NUM_THREADS = "1"
+              $out = "native_${exe}_${core}.txt"
+              $p = Start-Process -FilePath ".\$exe" -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out
+              $last = (Get-Content $out | Select-Object -Last 1)
+              "NATIVE exe=$exe kernel=$core exit=0x{0:X8} last='{1}'" -f $p.ExitCode, $last
+            }
+          }
+
+      - name: Stack trace from a debugger
+        if: always()
+        shell: pwsh
+        run: |
+          $cdb = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $cdb) { "no cdb on this machine"; exit 0 }
+          Remove-Item Env:OPENBLAS_CORETYPE -ErrorAction SilentlyContinue
+          $env:OPENBLAS_NUM_THREADS = "1"
+          & $cdb.FullName -c "g;.exr -1;.ecxr;kv 30;r;u @rip L12;q" .\gate_debug.exe *> cdb.txt
+          Get-Content cdb.txt | Select-Object -Last 90
 
       - name: Name the function that stopped
         if: always()
