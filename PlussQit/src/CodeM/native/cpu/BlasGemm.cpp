@@ -1,9 +1,6 @@
 #include "CodeM/native/cpu/BlasGemm.h"
 
 #include <algorithm>
-#if defined(_WIN32) && defined(_M_X64) && defined(_MSC_VER)
-#include <intrin.h>
-#endif
 #include <cstdlib>
 #include <mutex>
 #include <ostream>
@@ -63,37 +60,7 @@ constexpr bool in_int_range_(std::int64_t v) noexcept {
 #if PLUSSQIT_HAS_CBLAS_BACKEND && (PLUSSQIT_CPU_BLAS_PROVIDER == PLUSSQIT_CPU_BLAS_PROVIDER_OPENBLAS)
 extern "C" void openblas_set_num_threads(int);
 extern "C" int openblas_get_num_threads(void);
-extern "C" char* openblas_get_corename(void);
 namespace {
-#if defined(_WIN32) && defined(_M_X64) && defined(_MSC_VER) && defined(OPENBLAS_VERSION)
-// The deps-7 Windows archive crashes inside 256-square DGEMM on these
-// virtual EPYC models. Retire this exception when qualifying a new pack.
-bool core_override = false;
-void select_windows_core() {
-  const char* version = std::strstr(OPENBLAS_VERSION, "0.3.34");
-  if (!version || (version[6] && version[6] != ' ')) return;
-  if (std::getenv("OPENBLAS_CORETYPE")) return;
-  int regs[4];
-  __cpuid(regs, static_cast<int>(0x80000000u));
-  if (static_cast<unsigned>(regs[0]) < 0x80000004u) return;
-  char brand[49]{};
-  for (int i = 0; i < 3; ++i) {
-    __cpuid(regs, static_cast<int>(0x80000002u + i));
-    std::memcpy(brand + 16*i, regs, 16);
-  }
-  if (!std::strstr(brand, "AMD EPYC 9V45 ") && !std::strstr(brand, "AMD EPYC 9V74 ")) return;
-  core_override = _putenv_s("OPENBLAS_CORETYPE", "Sandybridge") == 0;
-}
-
-// The static OpenBLAS library reads its environment before regular C++
-// constructors. Select the core during library initialization.
-#pragma init_seg(lib)
-struct EarlyCore {
-  EarlyCore() { select_windows_core(); }
-};
-const EarlyCore early_core;
-#pragma init_seg(user)
-#endif
 // OpenBLAS starts one thread per core. On a machine with 100 or more cores, the factorisations (LU, inverse, solve) run
 // several times slower with all of them than with a few dozen, because every small panel step wakes every thread, and
 // switching the count back and forth per call costs more than it saves. So the default is kMaxThreads for the whole run.
@@ -101,13 +68,6 @@ const EarlyCore early_core;
 constexpr int kMaxThreads = 32;
 struct ThreadCap_ {
   ThreadCap_() {
-#if defined(_WIN32) && defined(_M_X64) && defined(_MSC_VER) && defined(OPENBLAS_VERSION)
-    if (core_override) {
-      (void)openblas_get_num_threads();
-      (void)openblas_get_corename();
-      _putenv_s("OPENBLAS_CORETYPE", "");
-    }
-#endif
     if (std::getenv("OPENBLAS_NUM_THREADS") || std::getenv("GOTO_NUM_THREADS") || std::getenv("OMP_NUM_THREADS")) return;
     const int cap = static_cast<int>(std::min<unsigned>(kMaxThreads, pluss::msharp::cpu_budget().workers()));
     if (openblas_get_num_threads() > cap) openblas_set_num_threads(cap);
@@ -190,6 +150,7 @@ const char* provider_name() noexcept {
 
 #if PLUSSQIT_HAS_CBLAS_BACKEND && (PLUSSQIT_CPU_BLAS_PROVIDER == PLUSSQIT_CPU_BLAS_PROVIDER_OPENBLAS)
 extern "C" char* openblas_get_config(void);
+extern "C" char* openblas_get_corename(void);
 #endif
 
 void print_runtime(std::ostream& out) {
