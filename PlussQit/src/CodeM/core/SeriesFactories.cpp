@@ -177,77 +177,7 @@ Series factory::zeros(pluss::msharp::RangeView::Int sizes, ScalarType st, Platfo
 }
 
 Series factory::ones(pluss::msharp::RangeView::Int sizes, ScalarType st) {
-  auto t = empty(sizes, st);
-  if (t.platform() == Platform::CUDA && native::cuda::run_fill_factory(t, 1.0)) return t;
-  if (t.platform() == Platform::MPS) return filled_on_metal_(t, pluss::codem::factory::ones({1}, st, Platform::CPU));
-  const auto n = t.numel();
-  switch (st) {
-    case ScalarType::Float64: {
-      auto* p = reinterpret_cast<double*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i]=1.0;
-      return t;
-    }
-    case ScalarType::Float32: {
-      auto* p = reinterpret_cast<float*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i]=1.0f;
-      return t;
-    }
-    case ScalarType::Float16: {
-      auto* p = reinterpret_cast<std::uint16_t*>(t.raw_data());
-      // 1.0 in IEEE half is 0x3C00
-      for (std::int64_t i=0;i<n;++i) p[i]=0x3C00u;
-      return t;
-    }
-    case ScalarType::BFloat16: {
-      auto* p = reinterpret_cast<std::uint16_t*>(t.raw_data());
-      // 1.0f in bfloat16 is upper16(0x3F800000) => 0x3F80
-      for (std::int64_t i=0;i<n;++i) p[i]=0x3F80u;
-      return t;
-    }
-    case ScalarType::Int64: {
-      auto* p = reinterpret_cast<std::int64_t*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i]=1;
-      return t;
-    }
-    case ScalarType::Int32: {
-      auto* p = reinterpret_cast<std::int32_t*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i]=1;
-      return t;
-    }
-    case ScalarType::Int16: {
-      auto* p = reinterpret_cast<std::int16_t*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i]=1;
-      return t;
-    }
-    case ScalarType::Int8: {
-      auto* p = reinterpret_cast<std::int8_t*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i]=1;
-      return t;
-    }
-    case ScalarType::UInt8: {
-      auto* p = reinterpret_cast<std::uint8_t*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i]=1;
-      return t;
-    }
-    case ScalarType::Bool: {
-      auto* p = reinterpret_cast<std::uint8_t*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i]=1;
-      return t;
-    }
-    case ScalarType::Complex64: {
-      auto* p = reinterpret_cast<Complex64*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i] = Complex64(1.0f, 0.0f);
-      return t;
-    }
-    case ScalarType::Complex128: {
-      auto* p = reinterpret_cast<Complex128*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i] = Complex128(1.0, 0.0);
-      return t;
-    }
-    default:
-      break;
-  }
-  PLUSS_FAIL("ones: dtype not implemented");
+  return full(sizes, 1.0, st);
 }
 
 Series factory::ones(pluss::msharp::RangeView::Int sizes, ScalarType st, Platform platform) {
@@ -270,106 +200,37 @@ Series factory::full(pluss::msharp::RangeView::Int sizes, double value, ScalarTy
   }
   if (t.platform() == Platform::MPS) return filled_on_metal_(t, pluss::codem::factory::full({1}, value, st, Platform::CPU));
   const auto n = t.numel();
+  // Convert one scalar once, including narrow types, then fill storage
+  // directly. No floating-point staging tensor or conversion copy.
+  auto fill=[&](auto scalar) {
+    auto* p=reinterpret_cast<decltype(scalar)*>(t.raw_data());
+    constexpr std::int64_t grain=(1 << 18)/sizeof(scalar);
+    if (n<=grain) std::fill_n(p,n,scalar);
+    else pluss::msharp::parallel_for(0,n,grain,[&](auto first,auto last) {
+      std::fill(p+first,p+last,scalar);
+    });
+  };
   switch (st) {
-    case ScalarType::Float64: {
-      auto* p = reinterpret_cast<double*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i]=static_cast<double>(value);
-      return t;
-    }
-    case ScalarType::Float32: {
-      auto* p = reinterpret_cast<float*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i]=static_cast<float>(value);
-      return t;
-    }
-    case ScalarType::Float16: {
-      auto* p = reinterpret_cast<std::uint16_t*>(t.raw_data());
-      // use to() conversion path via float32 helper
-      Series tmp = pluss::codem::factory::full(sizes, value, ScalarType::Float32);
-      auto half = tmp.to(ScalarType::Float16);
-      std::memcpy(p, half.raw_data(), (std::size_t)n * 2);
-      return t;
-    }
-    case ScalarType::BFloat16: {
-      auto* p = reinterpret_cast<std::uint16_t*>(t.raw_data());
-      Series tmp = pluss::codem::factory::full(sizes, value, ScalarType::Float32);
-      auto bf = tmp.to(ScalarType::BFloat16);
-      std::memcpy(p, bf.raw_data(), (std::size_t)n * 2);
-      return t;
-    }
-    case ScalarType::Int64: {
-      auto* p = reinterpret_cast<std::int64_t*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i]=static_cast<std::int64_t>(value);
-      return t;
-    }
-    case ScalarType::Int32: {
-      auto* p = reinterpret_cast<std::int32_t*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i]=static_cast<std::int32_t>(value);
-      return t;
-    }
-    case ScalarType::Int16: {
-      auto* p = reinterpret_cast<std::int16_t*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i]=static_cast<std::int16_t>(value);
-      return t;
-    }
-    case ScalarType::Int8: {
-      auto* p = reinterpret_cast<std::int8_t*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i]=static_cast<std::int8_t>(value);
-      return t;
-    }
-    case ScalarType::UInt64: {
-      auto* p = reinterpret_cast<std::uint64_t*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i]=static_cast<std::uint64_t>(value);
-      return t;
-    }
-    case ScalarType::UInt32: {
-      auto* p = reinterpret_cast<std::uint32_t*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i]=static_cast<std::uint32_t>(value);
-      return t;
-    }
-    case ScalarType::UInt16: {
-      auto* p = reinterpret_cast<std::uint16_t*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i]=static_cast<std::uint16_t>(value);
-      return t;
-    }
-    case ScalarType::UInt8: {
-      auto* p = reinterpret_cast<std::uint8_t*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i]=static_cast<std::uint8_t>(value);
-      return t;
-    }
-    case ScalarType::Bool: {
-      auto* p = reinterpret_cast<std::uint8_t*>(t.raw_data());
-      const std::uint8_t bit = (value == 0.0) ? 0U : 1U;
-      for (std::int64_t i=0;i<n;++i) p[i]=bit;
-      return t;
-    }
-    case ScalarType::Float8E4M3FN: {
-      auto* p = reinterpret_cast<Float8E4M3FN*>(t.raw_data());
-      const float v = static_cast<float>(value);
-      const Float8E4M3FN q = float8e4m3fn_from_float(v);
-      for (std::int64_t i=0;i<n;++i) p[i]=q;
-      return t;
-    }
-    case ScalarType::Float8E5M2: {
-      auto* p = reinterpret_cast<Float8E5M2*>(t.raw_data());
-      const float v = static_cast<float>(value);
-      const Float8E5M2 q = float8e5m2_from_float(v);
-      for (std::int64_t i=0;i<n;++i) p[i]=q;
-      return t;
-    }
-    case ScalarType::Complex64: {
-      auto* p = reinterpret_cast<Complex64*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i] = Complex64((float)value, 0.0f);
-      return t;
-    }
-    case ScalarType::Complex128: {
-      auto* p = reinterpret_cast<Complex128*>(t.raw_data());
-      for (std::int64_t i=0;i<n;++i) p[i] = Complex128((double)value, 0.0);
-      return t;
-    }
-    default:
-      break;
+    case ScalarType::Float64: fill(value); break;
+    case ScalarType::Float32: fill(static_cast<float>(value)); break;
+    case ScalarType::Float16: fill(float16_from_float(static_cast<float>(value))); break;
+    case ScalarType::BFloat16: fill(bfloat16_from_float(static_cast<float>(value))); break;
+    case ScalarType::Float8E4M3FN: fill(float8e4m3fn_from_float(static_cast<float>(value))); break;
+    case ScalarType::Float8E5M2: fill(float8e5m2_from_float(static_cast<float>(value))); break;
+    case ScalarType::Complex64: fill(Complex64(static_cast<float>(value),0)); break;
+    case ScalarType::Complex128: fill(Complex128(value,0)); break;
+    case ScalarType::Bool: fill(static_cast<std::uint8_t>(value!=0.0)); break;
+    case ScalarType::Int8: fill(static_cast<std::int8_t>(value)); break;
+    case ScalarType::Int16: fill(static_cast<std::int16_t>(value)); break;
+    case ScalarType::Int32: fill(static_cast<std::int32_t>(value)); break;
+    case ScalarType::Int64: fill(static_cast<std::int64_t>(value)); break;
+    case ScalarType::UInt8: fill(static_cast<std::uint8_t>(value)); break;
+    case ScalarType::UInt16: fill(static_cast<std::uint16_t>(value)); break;
+    case ScalarType::UInt32: fill(static_cast<std::uint32_t>(value)); break;
+    case ScalarType::UInt64: fill(static_cast<std::uint64_t>(value)); break;
+    default: PLUSS_FAIL("full: dtype not implemented");
   }
-  PLUSS_FAIL("full: dtype not implemented");
+  return t;
 }
 
 Series factory::full(pluss::msharp::RangeView::Int sizes, double value, ScalarType st, Platform platform) {

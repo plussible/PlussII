@@ -18,12 +18,12 @@ log_softmax,float32,float32,float32,float32,float32,float32,float32,float32,floa
 sub,int64,uint8,uint16,uint32,uint64,int8,int16,int32,int64,float8_e4m3fn,float8_e5m2,float16,bfloat16,float32,float64,complex64,complex128
 eq,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool
 ne,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool
-lt,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,rejected,rejected
-le,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,rejected,rejected
-gt,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,rejected,rejected
-ge,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,rejected,rejected
-minimum,bool,uint8,uint16,uint32,uint64,int8,int16,int32,int64,float8_e4m3fn,float8_e5m2,float16,bfloat16,float32,float64,rejected,rejected
-maximum,bool,uint8,uint16,uint32,uint64,int8,int16,int32,int64,float8_e4m3fn,float8_e5m2,float16,bfloat16,float32,float64,rejected,rejected
+lt,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool
+le,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool
+gt,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool
+ge,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool
+minimum,bool,uint8,uint16,uint32,uint64,int8,int16,int32,int64,float8_e4m3fn,float8_e5m2,float16,bfloat16,float32,float64,complex64,complex128
+maximum,bool,uint8,uint16,uint32,uint64,int8,int16,int32,int64,float8_e4m3fn,float8_e5m2,float16,bfloat16,float32,float64,complex64,complex128
 logical_and,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool
 logical_or,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool
 logical_xor,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool
@@ -81,8 +81,8 @@ leaky_relu,float32,float32,float32,float32,float32,float32,float32,float32,float
 signbit,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,bool,rejected,rejected
 atan2,float32,float32,float32,float32,float32,float32,float32,float32,float32,float8_e4m3fn,float8_e5m2,float16,bfloat16,float32,float64,rejected,rejected
 hypot,float32,float32,float32,float32,float32,float64,float64,float64,float64,float32,float32,float16,bfloat16,float32,float64,float32,float64
-logaddexp,float32,float32,float32,float32,float32,float32,float32,float32,float32,float32,float32,float16,bfloat16,float32,float64,rejected,rejected
-logaddexp2,float32,float32,float32,float32,float32,float32,float32,float32,float32,float32,float32,float32,float32,float32,float64,rejected,rejected
+logaddexp,float32,float32,float32,float32,float32,float32,float32,float32,float32,float32,float32,float16,bfloat16,float32,float64,complex64,complex128
+logaddexp2,float32,float32,float32,float32,float32,float32,float32,float32,float32,float32,float32,float32,float32,float32,float64,complex64,complex128
 xlogy,float32,float32,float32,float32,float32,float32,float32,float32,float32,float32,float32,float16,bfloat16,float32,float64,complex64,complex128
 var,rejected,rejected,rejected,rejected,rejected,rejected,rejected,rejected,rejected,float32,float32,float16,bfloat16,float32,float64,float32,float64
 std,rejected,rejected,rejected,rejected,rejected,rejected,rejected,rejected,rejected,float32,float32,float16,bfloat16,float32,float64,float32,float64
@@ -99,3 +99,7 @@ where,bool,uint8,uint16,uint32,uint64,int8,int16,int32,int64,float8_e4m3fn,float
 masked_select,bool,uint8,uint16,uint32,uint64,int8,int16,int32,int64,float8_e4m3fn,float8_e5m2,float16,bfloat16,float32,float64,complex64,complex128
 transpose_add,int64,uint8,uint16,uint32,uint64,int8,int16,int32,int64,float8_e4m3fn,float8_e5m2,float16,bfloat16,float32,float64,complex64,complex128
 broadcast_mul,bool,uint8,uint16,uint32,uint64,int8,int16,int32,int64,float8_e4m3fn,float8_e5m2,float16,bfloat16,float32,float64,complex64,complex128
+argmin,int64,int64,int64,int64,int64,int64,int64,int64,int64,int64,int64,int64,int64,int64,int64,int64,int64
+argmax,int64,int64,int64,int64,int64,int64,int64,int64,int64,int64,int64,int64,int64,int64,int64,int64,int64
+min_pair,bool,uint8,uint16,uint32,uint64,int8,int16,int32,int64,float8_e4m3fn,float8_e5m2,float16,bfloat16,float32,float64,complex64,complex128
+max_pair,bool,uint8,uint16,uint32,uint64,int8,int16,int32,int64,float8_e4m3fn,float8_e5m2,float16,bfloat16,float32,float64,complex64,complex128

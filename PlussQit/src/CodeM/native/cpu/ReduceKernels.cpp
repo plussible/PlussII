@@ -1,3 +1,4 @@
+#include "ComplexExtrema.h"
 #include "AxisBlocks.h"
 #include "CodeM/core/Float8.h"
 #include <bit>
@@ -124,64 +125,6 @@ static inline T extremum_run_(const T* p, std::int64_t n) {
   if (!saw_nan && acc==0 && n>=64)
     for (std::int64_t j=0;j<n;++j) if (p[j]==0) return p[j];
   return saw_nan ? std::numeric_limits<T>::quiet_NaN() : acc;
-}
-
-// Complex extrema return an input value. Compare magnitude first and
-// principal phase in (-pi,pi] second. Signed zeros tie. Propagate the first
-// NaN even if its other component is infinite.
-template<class C>
-static double phase_key(C z) {
-  return std::atan2(z.imag()==0 ? 0.0 : double(z.imag()),
-                    z.real()==0 ? 0.0 : double(z.real()));
-}
-
-template<class C>
-static int compare_radius(C x,C y,double a,double b) {
-  if (a!=b) return a>b ? 1 : -1;
-  if (a>=std::numeric_limits<double>::min() && std::isfinite(a)) return 0;
-  // Squaring can underflow or overflow even when the components are finite.
-  // Scale both candidates by the same power of two before comparing.
-  const double u=std::max(std::abs(double(x.real())),std::abs(double(x.imag())));
-  const double v=std::max(std::abs(double(y.real())),std::abs(double(y.imag())));
-  const double scale=std::max(u,v);
-  if (scale==0 || !std::isfinite(scale)) return (u>v)-(u<v);
-  const int shift=-std::ilogb(scale);
-  auto norm=[&](C z) {
-    const double r=std::scalbn(double(z.real()),shift);
-    const double i=std::scalbn(double(z.imag()),shift);
-    return r*r+i*i;
-  };
-  a=norm(x);
-  b=norm(y);
-  return (a>b)-(a<b);
-}
-
-template<class C,bool IsMax>
-static C complex_extremum(const C* x,std::int64_t n,std::int64_t stride) {
-  C best=x[0];
-  double radius=0;
-  constexpr int tile=128;
-  double keys[tile];
-  for (std::int64_t base=0;base<n;base+=tile) {
-    const int count=int(std::min<std::int64_t>(tile,n-base));
-    for (int j=0;j<count;++j) {
-      const C z=x[(base+j)*stride];
-      const double r=z.real(),i=z.imag();
-      keys[j]=r*r+i*i;
-    }
-    for (int j=0;j<count;++j) {
-      const C z=x[(base+j)*stride];
-      if (std::isnan(keys[j])) return z;
-      if (base+j==0) { radius=keys[j]; continue; }
-      int order=compare_radius(z,best,keys[j],radius);
-      if (order==0 && z!=best) {
-        const auto a=phase_key(z),b=phase_key(best);
-        order=(a>b)-(a<b);
-      }
-      if (IsMax ? order>0 : order<0) { best=z; radius=keys[j]; }
-    }
-  }
-  return best;
 }
 
 // Float8 and half encodings are monotone within each sign. Flip the sign
@@ -722,44 +665,73 @@ default: break;
   throw_error("amin_dim: dtype not implemented");
 }
 
-void all_dim(const Series& a, std::int64_t dim, Series& out) {
-  PLUSS_CHECK(a.is_contiguous(), "all_dim: requires contiguous");
-  PLUSS_CHECK(out.scalar_type()==ScalarType::Bool, "all_dim: out must be Bool");
-  const auto* ap = reinterpret_cast<const std::uint8_t*>(a.raw_data());
-  auto* op = reinterpret_cast<std::uint8_t*>(out.raw_data());
-  std::vector<std::int64_t> out_sz; std::int64_t outer, reduce, inner;
-  shape_for_reduce(a, dim, out_sz, outer, reduce, inner);
-  const std::int64_t out_elems = outer*inner;
-  for (std::int64_t oi=0; oi<out_elems; ++oi) {
-    const std::int64_t o = oi/inner;
-    const std::int64_t i = oi - o*inner;
-    const std::int64_t base = o*reduce*inner + i;
-    std::uint8_t acc = 1;
-    for (std::int64_t r=0;r<reduce;++r) {
-      if (ap[base + r*inner]==0) { acc=0; break; }
-    }
-    op[oi]=acc;
+// Test stored values directly. Floating negative zero is false, NaN is
+// true and either component can make a complex value true.
+template<bool All>
+static void logical_dim(const Series& a, std::int64_t dim, Series& out) {
+  PLUSS_CHECK(a.is_contiguous() && out.scalar_type()==ScalarType::Bool, "invalid logical reduction");
+  auto* y=reinterpret_cast<std::uint8_t*>(out.raw_data());
+  std::vector<std::int64_t> shape;
+  std::int64_t outer,width,inner;
+  shape_for_reduce(a,dim,shape,outer,width,inner);
+  auto run=[&]<class T>(T) {
+    const auto* x=reinterpret_cast<const T*>(a.raw_data());
+    auto truth=[](T v) {
+      if constexpr (std::is_same_v<T,Float16> || std::is_same_v<T,BFloat16>)
+        return (v.x & 0x7fff)!=0;
+      else if constexpr (std::is_same_v<T,Float8E4M3FN> || std::is_same_v<T,Float8E5M2>)
+        return (v.x & 0x7f)!=0;
+      else return v!=T{};
+    };
+    axis_blocks(outer,width,inner,[&](auto base,auto dst,auto n) {
+      if (n==1) {
+        bool result=All;
+        for (std::int64_t k=0;k<width;++k) {
+          if (truth(x[base+k*inner])!=All) { result=!All; break; }
+        }
+        y[dst]=result;
+        return;
+      }
+      std::uint8_t lanes[axis_lanes];
+      std::fill_n(lanes,n,All);
+      for (std::int64_t k=0;k<width;++k) {
+        for (std::int64_t j=0;j<n;++j) {
+          const bool v=truth(x[base+k*inner+j]);
+          if constexpr (All) lanes[j]&=v;
+          else lanes[j]|=v;
+        }
+      }
+      std::copy_n(lanes,n,y+dst);
+    });
+  };
+  switch (a.scalar_type()) {
+    case ScalarType::Bool:
+    case ScalarType::UInt8: return run(std::uint8_t{});
+    case ScalarType::UInt16: return run(std::uint16_t{});
+    case ScalarType::UInt32: return run(std::uint32_t{});
+    case ScalarType::UInt64: return run(std::uint64_t{});
+    case ScalarType::Int8: return run(std::int8_t{});
+    case ScalarType::Int16: return run(std::int16_t{});
+    case ScalarType::Int32: return run(std::int32_t{});
+    case ScalarType::Int64: return run(std::int64_t{});
+    case ScalarType::Float8E4M3FN: return run(Float8E4M3FN{});
+    case ScalarType::Float8E5M2: return run(Float8E5M2{});
+    case ScalarType::BFloat16: return run(BFloat16{});
+    case ScalarType::Float16: return run(Float16{});
+    case ScalarType::Complex64: return run(Complex64{});
+    case ScalarType::Complex128: return run(Complex128{});
+    case ScalarType::Float32: return run(float{});
+    case ScalarType::Float64: return run(double{});
+    default: throw_error("unsupported logical reduction dtype");
   }
 }
 
-void any_dim(const Series& a, std::int64_t dim, Series& out) {
-  PLUSS_CHECK(a.is_contiguous(), "any_dim: requires contiguous");
-  PLUSS_CHECK(out.scalar_type()==ScalarType::Bool, "any_dim: out must be Bool");
-  const auto* ap = reinterpret_cast<const std::uint8_t*>(a.raw_data());
-  auto* op = reinterpret_cast<std::uint8_t*>(out.raw_data());
-  std::vector<std::int64_t> out_sz; std::int64_t outer, reduce, inner;
-  shape_for_reduce(a, dim, out_sz, outer, reduce, inner);
-  const std::int64_t out_elems = outer*inner;
-  for (std::int64_t oi=0; oi<out_elems; ++oi) {
-    const std::int64_t o = oi/inner;
-    const std::int64_t i = oi - o*inner;
-    const std::int64_t base = o*reduce*inner + i;
-    std::uint8_t acc = 0;
-    for (std::int64_t r=0;r<reduce;++r) {
-      if (ap[base + r*inner]!=0) { acc=1; break; }
-    }
-    op[oi]=acc;
-  }
+void all_dim(const Series& a,std::int64_t dim,Series& out) {
+  logical_dim<true>(a,dim,out);
+}
+
+void any_dim(const Series& a,std::int64_t dim,Series& out) {
+  logical_dim<false>(a,dim,out);
 }
 
 // Widen while loading, without a full-size Int64 or Float32 copy.

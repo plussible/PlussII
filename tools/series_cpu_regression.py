@@ -31,7 +31,7 @@ def extended_coverage(text):
     with Path(__file__).with_name("series_cpu_contract.csv").open() as f:
         contract = list(csv.DictReader(f))
     expected = {(d, r["operation"]): r[d] for r in contract for d in DTYPES}
-    require(len(expected) == 100 * len(DTYPES), "incomplete CPU contract")
+    require(len(contract) == 104 and len(expected) == 104 * len(DTYPES), "incomplete CPU contract")
     rows = list(csv.DictReader(text.splitlines()))
     actual = {(r["input"], r["operation"]): r["output"] for r in rows}
     require(len(rows) == len(actual) and actual.keys() == expected.keys(),

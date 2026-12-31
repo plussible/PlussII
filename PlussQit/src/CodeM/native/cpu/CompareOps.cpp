@@ -1,3 +1,4 @@
+#include "ComplexExtrema.h"
 #include "CodeM/core/Float8.h"
 #include "CodeM/native/cpu/CompareOps.h"
 #include "CodeM/core/Errors.h"
@@ -58,46 +59,38 @@ static void cmp_loop(const Series& a, const Series& b, const Series& out, Pred&&
   });
 }
 
-template <class HalfT, class ToF32, class Pred>
-static void cmp_half_contiguous_fast_(const Series& a, const Series& b, const Series& out, Pred&& pred, ToF32&& to) {
-  auto* outp = reinterpret_cast<std::uint8_t*>(const_cast<std::byte*>(out.raw_data()));
-  const auto* ap = reinterpret_cast<const HalfT*>(a.raw_data());
-  const auto* bp = reinterpret_cast<const HalfT*>(b.raw_data());
-  const auto n = out.numel();
-#if defined(__clang__)
-#pragma clang loop vectorize(enable)
-#pragma clang loop interleave(enable)
-#endif
-  for (std::int64_t i = 0; i < n; ++i) {
-    outp[i] = pred(to(ap[i]), to(bp[i])) ? 1 : 0;
-  }
-}
-
-template <class HalfT, class ToF32, class Pred>
-static void cmp_half_loop(const Series& a, const Series& b, const Series& out, Pred&& pred, ToF32&& to) {
-  if (fast_contiguous_cmp_ok_(a, b, out)) {
-    cmp_half_contiguous_fast_<HalfT>(a, b, out, pred, to);
-    return;
-  }
-  SeriesIterator it = SeriesIterator::binary(a, b, out);
-  auto* outp = reinterpret_cast<std::uint8_t*>(const_cast<std::byte*>(out.raw_data()));
-  const auto* ap = reinterpret_cast<const HalfT*>(a.raw_data());
-  const auto* bp = reinterpret_cast<const HalfT*>(b.raw_data());
-  it.for_each_index([&](std::int64_t lin, std::int64_t ao, std::int64_t bo, std::int64_t) {
-    outp[lin] = pred(to(ap[ao]), to(bp[bo])) ? 1 : 0;
+// Magnitude bits increase monotonically for these encodings. Negating
+// the magnitude for a negative operand merges signed zeros automatically.
+// Only != is true for NaNs, independently of their payload and sign.
+template<class T, int LastNumber, class Pred>
+static void compare_narrow(const Series& a,const Series& b,const Series& out,Pred pred) {
+  constexpr int sign=1 << (sizeof(T)*8-1);
+  const bool unordered=pred(0,1) && pred(1,0);
+  cmp_loop<T>(a,b,out,[=](T x,T y) {
+    const int u=x.x & (sign-1), v=y.x & (sign-1);
+    const bool result=pred((x.x & sign) ? -u : u,(y.x & sign) ? -v : v);
+    return (u>LastNumber || v>LastNumber) ? unordered : result;
   });
 }
 
 template <class Pred>
 static void dispatch_cmp(const Series& a, const Series& b, const Series& out, Pred&& pred, const char* name) {
   PLUSS_CHECK(out.scalar_type() == ScalarType::Bool, "compare: out must be Bool");
+  // Equality has its own componentwise path. Only order predicates reach
+  // this branch. NaNs are unordered, including for non-strict comparisons.
+  auto ordered=[&](auto x,auto y) {
+    const double left=radius_squared(x),right=radius_squared(y);
+    return !std::isnan(left) && !std::isnan(right) && pred(complex_order(x,y,left,right),0);
+  };
   switch (a.scalar_type()) {
+    case ScalarType::Complex64: return cmp_loop<Complex64>(a,b,out,ordered);
+    case ScalarType::Complex128: return cmp_loop<Complex128>(a,b,out,ordered);
     case ScalarType::Float64: cmp_loop<double>(a, b, out, pred); return;
     case ScalarType::Float32: cmp_loop<float>(a, b, out, pred); return;
-    case ScalarType::Float16: cmp_half_loop<Float16>(a, b, out, pred, float16_to_float); return;
-    case ScalarType::Float8E4M3FN: cmp_half_loop<Float8E4M3FN>(a, b, out, pred, float8e4m3fn_to_float); return;
-    case ScalarType::Float8E5M2: cmp_half_loop<Float8E5M2>(a, b, out, pred, float8e5m2_to_float); return;
-    case ScalarType::BFloat16: cmp_half_loop<BFloat16>(a, b, out, pred, bfloat16_to_float); return;
+    case ScalarType::Float16: return compare_narrow<Float16,0x7c00>(a,b,out,pred);
+    case ScalarType::Float8E4M3FN: return compare_narrow<Float8E4M3FN,0x7e>(a,b,out,pred);
+    case ScalarType::Float8E5M2: return compare_narrow<Float8E5M2,0x7c>(a,b,out,pred);
+    case ScalarType::BFloat16: return compare_narrow<BFloat16,0x7f80>(a,b,out,pred);
     case ScalarType::Int64: cmp_loop<std::int64_t>(a, b, out, pred); return;
     case ScalarType::Int32: cmp_loop<std::int32_t>(a, b, out, pred); return;
     case ScalarType::Int16: cmp_loop<std::int16_t>(a, b, out, pred); return;

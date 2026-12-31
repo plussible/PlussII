@@ -1,3 +1,5 @@
+#include "ComplexExtrema.h"
+#include "AxisBlocks.h"
 #include "CodeM/core/Errors.h"
 #include "CodeM/core/Half.h"
 #include "CodeM/core/SeriesSlim.h"
@@ -34,6 +36,23 @@ static float load_bf16_(BFloat16 x) { return bfloat16_to_float(x); }
 static float load_f8e4m3fn_(Float8E4M3FN x) { return float8e4m3fn_to_float(x); }
 static float load_f8e5m2_(Float8E5M2 x) { return float8e5m2_to_float(x); }
 
+template<class C,bool IsMax>
+static void complex_indices(const Series& a,std::int64_t dim,Series& indices,Series* values=nullptr) {
+  const auto width=a.size(dim);
+  std::int64_t inner=1;
+  for (auto d=dim+1;d<a.dim();++d) inner*=a.size(d);
+  auto* idx=reinterpret_cast<std::int64_t*>(indices.raw_data());
+  auto* out=values ? reinterpret_cast<C*>(values->raw_data()) : nullptr;
+  const auto* x=reinterpret_cast<const C*>(a.raw_data());
+  pluss::msharp::parallel_for(0,indices.numel(),std::max<std::int64_t>(1,32768/width),[&](auto first,auto last) {
+    for (auto i=first;i<last;++i) {
+      const auto base=(i/inner)*width*inner+i%inner;
+      const auto winner=complex_extremum<C,IsMax>(x+base,width,inner,idx+i);
+      if (out) out[i]=winner;
+    }
+  });
+}
+
 template <class CmpT, class InT, class Load, class Better, class Init>
 static void arg_reduce_dim_impl_(
     const Series& a,
@@ -53,21 +72,18 @@ static void arg_reduce_dim_impl_(
 
   const auto* p = reinterpret_cast<const InT*>(a.raw_data());
   auto* q = reinterpret_cast<std::int64_t*>(out.raw_data());
-  for (std::int64_t o = 0; o < outer; ++o) {
-    for (std::int64_t i = 0; i < inner; ++i) {
-      CmpT best = init_best();
-      std::int64_t arg = 0;
-      const std::int64_t base = o * reduce_n * inner + i;
-      for (std::int64_t r = 0; r < reduce_n; ++r) {
-        const CmpT v = static_cast<CmpT>(load(p[base + r * inner]));
-        if (better(v, best)) {
-          best = v;
-          arg = r;
-        }
+  axis_blocks(outer,reduce_n,inner,[&](auto base,auto dst,auto n) {
+    CmpT best[axis_lanes];
+    std::int64_t arg[axis_lanes]{};
+    std::fill_n(best,n,init_best());
+    for (std::int64_t r=0;r<reduce_n;++r) {
+      for (std::int64_t j=0;j<n;++j) {
+        const auto v=load(p[base+r*inner+j]);
+        if (better(v,best[j])) { best[j]=v; arg[j]=r; }
       }
-      q[o * inner + i] = arg;
     }
-  }
+    std::copy_n(arg,n,q+dst);
+  });
 }
 
 template <class CmpT, class InT, class Load, class Better>
@@ -88,23 +104,18 @@ static void value_index_reduce_dim_impl_(
   const auto* src = reinterpret_cast<const InT*>(a.raw_data());
   auto* dst = reinterpret_cast<InT*>(values.raw_data());
   auto* idx = reinterpret_cast<std::int64_t*>(indices.raw_data());
-  for (std::int64_t o = 0; o < outer; ++o) {
-    for (std::int64_t i = 0; i < inner; ++i) {
-      const std::int64_t base = o * reduce_n * inner + i;
-      std::int64_t best_index = 0;
-      CmpT best = static_cast<CmpT>(load(src[base]));
-      for (std::int64_t r = 1; r < reduce_n; ++r) {
-        const CmpT candidate = static_cast<CmpT>(load(src[base + r * inner]));
-        if (better(candidate, best)) {
-          best = candidate;
-          best_index = r;
-        }
+  axis_blocks(outer,reduce_n,inner,[&](auto base,auto out,auto n) {
+    for (std::int64_t j=0;j<n;++j) {
+      std::int64_t arg=0;
+      CmpT best=load(src[base+j]);
+      for (std::int64_t r=1;r<reduce_n;++r) {
+        const auto candidate=load(src[base+r*inner+j]);
+        if (better(candidate,best)) { best=candidate; arg=r; }
       }
-      const std::int64_t out_index = o * inner + i;
-      dst[out_index] = src[base + best_index * inner];
-      idx[out_index] = best_index;
+      dst[out+j]=src[base+arg*inner+j];
+      idx[out+j]=arg;
     }
-  }
+  });
 }
 
 template <bool IsMax>
@@ -139,6 +150,8 @@ static std::pair<Series, Series> extrema_pair_impl_(
         });                                                                     \
     break
   switch (input.scalar_type()) {
+    case ScalarType::Complex64: complex_indices<Complex64,IsMax>(input,dim,indices,&values); break;
+    case ScalarType::Complex128: complex_indices<Complex128,IsMax>(input,dim,indices,&values); break;
     PLUSS_EXTREMA_PAIR_CASE(Float64, double, double, [](double x) { return x; });
     PLUSS_EXTREMA_PAIR_CASE(Float32, float, float, [](float x) { return x; });
     PLUSS_EXTREMA_PAIR_CASE(Float16, Float16, float, load_f16_);
@@ -225,6 +238,8 @@ Series argmax(const Series& a, std::int64_t dim, bool keepdim) {
   else out_sizes.erase(out_sizes.begin() + dim);
   Series out = pluss::codem::factory::empty(out_sizes, ScalarType::Int64);
   switch (aa.scalar_type()) {
+    case ScalarType::Complex64: complex_indices<Complex64,true>(aa,dim,out); return out;
+    case ScalarType::Complex128: complex_indices<Complex128,true>(aa,dim,out); return out;
     case ScalarType::Float64:
       arg_reduce_dim_impl_<double,double>(aa, dim, out, [](double x){ return x; }, arg_better_max<double>, [](){ return -std::numeric_limits<double>::infinity(); });
       return out;
@@ -320,6 +335,8 @@ Series argmin(const Series& a, std::int64_t dim, bool keepdim) {
   else out_sizes.erase(out_sizes.begin() + dim);
   Series out = pluss::codem::factory::empty(out_sizes, ScalarType::Int64);
   switch (aa.scalar_type()) {
+    case ScalarType::Complex64: complex_indices<Complex64,false>(aa,dim,out); return out;
+    case ScalarType::Complex128: complex_indices<Complex128,false>(aa,dim,out); return out;
     case ScalarType::Float64:
       arg_reduce_dim_impl_<double,double>(aa, dim, out, [](double x){ return x; }, arg_better_min<double>, [](){ return std::numeric_limits<double>::infinity(); });
       return out;

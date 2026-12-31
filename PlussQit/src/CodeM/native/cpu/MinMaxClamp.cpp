@@ -1,3 +1,4 @@
+#include "ComplexExtrema.h"
 #include "CodeM/core/Float8.h"
 #include "CodeM/core/Errors.h"
 #include "CodeM/core/Half.h"
@@ -70,6 +71,8 @@ template <class T> static T imax_(T x,T y){return std::max(x,y);}
 void minimum(const Series& a, const Series& b, const Series& out_) {
   auto& out = const_cast<Series&>(out_);
   switch (a.scalar_type()) {
+    case ScalarType::Complex64: return binary_apply<Complex64>(a,b,out,complex_pick<Complex64,false>);
+    case ScalarType::Complex128: return binary_apply<Complex128>(a,b,out,complex_pick<Complex128,false>);
     case ScalarType::Float64: binary_apply<double>(a,b,out,fmin_); return;
     case ScalarType::Float32: binary_apply<float>(a,b,out,fminf_); return;
     case ScalarType::Float16: minmax_half<Float16>(a,b,out,true,float16_to_float,float16_from_float); return;
@@ -91,6 +94,8 @@ void minimum(const Series& a, const Series& b, const Series& out_) {
 void maximum(const Series& a, const Series& b, const Series& out_) {
   auto& out = const_cast<Series&>(out_);
   switch (a.scalar_type()) {
+    case ScalarType::Complex64: return binary_apply<Complex64>(a,b,out,complex_pick<Complex64,true>);
+    case ScalarType::Complex128: return binary_apply<Complex128>(a,b,out,complex_pick<Complex128,true>);
     case ScalarType::Float64: binary_apply<double>(a,b,out,fmax_); return;
     case ScalarType::Float32: binary_apply<float>(a,b,out,fmaxf_); return;
     case ScalarType::Float16: minmax_half<Float16>(a,b,out,false,float16_to_float,float16_from_float); return;

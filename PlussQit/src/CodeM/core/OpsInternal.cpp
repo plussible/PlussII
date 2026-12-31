@@ -1963,6 +1963,7 @@ Series isinf(const Series& a) {
   return unary_cpu_with_platform_dispatch_policy_(a, "isinf", cpu_route, ScalarType::Bool);
 }
 Series signbit(const Series& a) {
+  PLUSS_CHECK(a.platform()!=Platform::CPU || !dtype_of(a.scalar_type()).is_complex(), "signbit: expected real input");
   if (cpu_fp8(a)) return signbit(a.to(ScalarType::Float32));
   const auto& dt = dtype_of(a.scalar_type());
   if (dt.is_floating() && !dt.is_complex()) {
@@ -3592,6 +3593,10 @@ Series amin(const Series& a, std::int64_t dim, bool keepdim) {
 
 Series all(const Series& a) {
   PLUSS_CHECK(a.defined(), "all: undefined");
+  if (a.platform()==Platform::CPU) {
+    auto flat=a.contiguous().reshape({a.numel()});
+    return all(flat,0,false);
+  }
   if (a.dim()==0) return a.to(ScalarType::Bool);
   Series cur = a.to(ScalarType::Bool).contiguous();
   for (std::int64_t d=(std::int64_t)cur.dim()-1; d>=0; --d) cur = all(cur, d, false);
@@ -3599,8 +3604,8 @@ Series all(const Series& a) {
 }
 Series all(const Series& a, std::int64_t dim, bool keepdim) {
   PLUSS_CHECK(a.defined(), "all: undefined");
-  if (a.dim()==0) return a.to(ScalarType::Bool);
-  auto aa = a.to(ScalarType::Bool).contiguous();
+  if (a.dim()==0) return all(a);
+  auto aa = a.platform()==Platform::CPU ? a.contiguous() : a.to(ScalarType::Bool).contiguous();
   const auto nd = aa.dim();
   if (dim < 0) dim += nd;
   auto out_sizes = out_sizes_for_reduce_(aa.sizes(), dim, false);
@@ -3636,6 +3641,10 @@ Series all(const Series& a, std::int64_t dim, bool keepdim) {
 
 Series any(const Series& a) {
   PLUSS_CHECK(a.defined(), "any: undefined");
+  if (a.platform()==Platform::CPU) {
+    auto flat=a.contiguous().reshape({a.numel()});
+    return any(flat,0,false);
+  }
   if (a.dim()==0) return a.to(ScalarType::Bool);
   Series cur = a.to(ScalarType::Bool).contiguous();
   for (std::int64_t d=(std::int64_t)cur.dim()-1; d>=0; --d) cur = any(cur, d, false);
@@ -3643,8 +3652,8 @@ Series any(const Series& a) {
 }
 Series any(const Series& a, std::int64_t dim, bool keepdim) {
   PLUSS_CHECK(a.defined(), "any: undefined");
-  if (a.dim()==0) return a.to(ScalarType::Bool);
-  auto aa = a.to(ScalarType::Bool).contiguous();
+  if (a.dim()==0) return any(a);
+  auto aa = a.platform()==Platform::CPU ? a.contiguous() : a.to(ScalarType::Bool).contiguous();
   const auto nd = aa.dim();
   if (dim < 0) dim += nd;
   auto out_sizes = out_sizes_for_reduce_(aa.sizes(), dim, false);
@@ -3982,6 +3991,7 @@ Series& sigmoid_(Series& a) {
 }
 
 Series softplus(const Series& a, double beta, double threshold) {
+  PLUSS_CHECK(a.platform()!=Platform::CPU || !dtype_of(a.scalar_type()).is_complex(), "softplus: expected real input");
   if (cpu_fp8(a)) return softplus(a.to(ScalarType::Float32), beta, threshold);
   Series out = pluss::series::undefined();
   {
@@ -4069,6 +4079,7 @@ static Series gelu_fused_cpu_(const Series& x, const Series& grad, bool approxim
 }
 
 Series gelu(const Series& a, bool approximate) {
+  PLUSS_CHECK(a.platform()!=Platform::CPU || !dtype_of(a.scalar_type()).is_complex(), "gelu: expected real input");
   if (cpu_fp8(a)) return gelu(a.to(ScalarType::Float32), approximate);
   Series out = pluss::series::undefined();
   const bool fused = gelu_fused_cpu_supported_(a);
@@ -4142,6 +4153,7 @@ Series& gelu_(Series& a, bool approximate) {
 }
 
 Series leaky_relu(const Series& a0, double negative_slope) {
+  PLUSS_CHECK(a0.platform()!=Platform::CPU || !dtype_of(a0.scalar_type()).is_complex(), "leaky_relu: expected real input");
   if (cpu_fp8(a0)) return leaky_relu(a0.to(ScalarType::Float32), negative_slope);
   // Promote integral/bool input: a fractional negative slope produces
   // non-integers, and a scalar built in the input's own dtype would truncate.
@@ -4176,6 +4188,7 @@ Series& leaky_relu_(Series& a, double negative_slope) {
 // selu_impl_ in Invoke.cpp, and NodeK's own independent EluImpl duplicate of
 // this exact formula) -- now a single fused node like the other activations.
 Series elu(const Series& a0, double alpha, double scale, double input_scale) {
+  PLUSS_CHECK(a0.platform()!=Platform::CPU || !dtype_of(a0.scalar_type()).is_complex(), "elu: expected real input");
   if (cpu_fp8(a0)) return elu(a0.to(ScalarType::Float32), alpha, scale, input_scale);
   const Series a = dtype_of(a0.scalar_type()).is_floating()
                        ? a0
@@ -4237,6 +4250,7 @@ Series& selu_(Series& a) {
 // true second derivative is zero a.e., so it carries no useful double-
 // backward, unlike hardswish/mish below.
 Series hardsigmoid(const Series& a0) {
+  PLUSS_CHECK(a0.platform()!=Platform::CPU || !dtype_of(a0.scalar_type()).is_complex(), "hardsigmoid: expected real input");
   if (cpu_fp8(a0)) return hardsigmoid(a0.to(ScalarType::Float32));
   const Series a = dtype_of(a0.scalar_type()).is_floating()
                        ? a0
@@ -5330,6 +5344,13 @@ Series logaddexp(const Series& a, const Series& b) {
   if (a.scalar_type() == b.scalar_type() && (cpu_fp8(a) || cpu_unsigned(a) || (a.platform() == Platform::CPU && a.scalar_type() == ScalarType::Bool)))
     return logaddexp(a.to(ScalarType::Float32), b.to(ScalarType::Float32));
   require_same_platform(a, b, "logaddexp");
+  if (a.platform()==Platform::CPU && (dtype_of(a.scalar_type()).is_complex() || dtype_of(b.scalar_type()).is_complex())) {
+    // Shift by a real number only, so the logarithm keeps the principal branch.
+    const auto shift=maximum(real(a),real(b));
+    const auto origin=where(isfinite(shift),shift,scalar_like_(shift,0.));
+    const auto x=sub(a,origin), y=sub(b,origin);
+    return add(origin,log(add(exp(x),exp(y))));
+  }
   Series out = pluss::series::undefined();
   {
     series_tape::DisableGrad ng;
@@ -5350,6 +5371,13 @@ Series logaddexp2(const Series& a, const Series& b) {
   if (a.scalar_type() == b.scalar_type() && (cpu_fp8(a) || cpu_unsigned(a) || (a.platform() == Platform::CPU && a.scalar_type() == ScalarType::Bool)))
     return logaddexp2(a.to(ScalarType::Float32), b.to(ScalarType::Float32));
   require_same_platform(a, b, "logaddexp2");
+  if (a.platform()==Platform::CPU && (dtype_of(a.scalar_type()).is_complex() || dtype_of(b.scalar_type()).is_complex())) {
+    // Shift by a real number only, so the logarithm keeps the principal branch.
+    const auto shift=maximum(real(a),real(b));
+    const auto origin=where(isfinite(shift),shift,scalar_like_(shift,0.));
+    const auto x=sub(a,origin), y=sub(b,origin);
+    return add(origin,mul(log(add(exp2(x),exp2(y))),1.4426950408889634074));
+  }
   constexpr double kLn2 = 0.6931471805599453;
   Series out = pluss::series::undefined();
   {

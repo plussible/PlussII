@@ -1,5 +1,6 @@
 #include <pluss/pluss.h>
 #include "CodeM/core/SeriesIterator.h"
+#include "CodeM/core/OpsInternal.h"
 #include "CodeM/native/cpu/TypedArithmetic.h"
 #include <complex>
 #include <cmath>
@@ -235,6 +236,29 @@ void complex_order_and_activation() {
   const auto cube=pair.cbrt().template host<C>().front();
   check(std::abs(cube*cube*cube-C(1,2))<32*L::epsilon(),"complex cube root");
   check(std::abs(pair.exp2().template host<C>().front()-std::exp(C(1,2)*std::log(R(2))))<16*L::epsilon(),"complex exp2");
+  check(z.argmax().template item<std::int64_t>()==1 && z.argmin().template item<std::int64_t>()==2,
+        "complex index order");
+  auto large=series({{1000,-.5}});
+  auto logs1=pluss::codem::ops_internal::logaddexp(large,large).template host<C>().front();
+  auto logs2=pluss::codem::ops_internal::logaddexp2(large,large).template host<C>().front();
+  check(std::abs(logs1-C(1000+std::log(2.),-.5))<2048*L::epsilon() &&
+        std::abs(logs2-C(1001,-.5))<2048*L::epsilon(),"stable complex log addition");
+  auto left=series({{3,4},{0,5},{0,0}});
+  auto right=series({{0,5},{0,5},{1,0}});
+  check(left.lt(right).to(D::Int64).template host<std::int64_t>()==std::vector<std::int64_t>{1,0,1},
+        "complex comparisons");
+  left.tracks_slope_(true);
+  auto maxv=left.maximum(right);
+  check(maxv.template host<C>()==right.template host<C>(),"complex maximum");
+  maxv.real().sum().reverse();
+  check(left.sensitivity().template host<C>()==std::vector<C>{{0,0},{.5,0},{0,0}},"complex maximum gradient");
+  auto winners=z.max_pair(1,false);
+  check(winners.first.template host<C>()==z.amax(1,false).template host<C>() &&
+        winners.second.template host<std::int64_t>()==std::vector<std::int64_t>{1,0},"complex value-index pair");
+  auto imag=series({{0,-0.},{0,1},{0,0},{0,2}}).reshape({2,2});
+  check(imag.any(1,false).to(D::Int64).template host<std::int64_t>()==std::vector<std::int64_t>{1,1}
+        && imag.all(0,false).to(D::Int64).template host<std::int64_t>()==std::vector<std::int64_t>{0,1},
+        "imaginary-only truth");
   check(z.amax().template item<C>()==C(-6,0),"complex largest radius");
   check(z.amin().template item<C>()==C(0,-5),"complex phase tie");
   auto row=z.amax(-1,true);
@@ -319,6 +343,12 @@ void spans_and_masks() {
   for (auto d:{D::Bool,D::UInt8,D::UInt16,D::UInt32,D::UInt64,D::Int8,D::Int16,D::Int32,D::Int64,
                D::Float8E4M3FN,D::Float8E5M2,D::Float16,D::BFloat16,D::Float32,D::Float64,D::Complex64,D::Complex128}) {
     auto v=small.to(d);
+    check(pluss::series::ones({6},d).to(D::Float32).host<float>()==std::vector<float>(6,1),"typed ones");
+    auto bits=pluss::make_series(std::vector<float>{1,0,1,0,0,1}).to(d).reshape({2,3});
+    check(bits.all(0,false).to(D::Int64).host<std::int64_t>()==std::vector<std::int64_t>{0,0,1},"typed all");
+    check(bits.any(0,false).to(D::Int64).host<std::int64_t>()==std::vector<std::int64_t>{1,0,1},"typed any");
+    check(bits.argmax(0,false).host<std::int64_t>()==std::vector<std::int64_t>{0,0,0},"typed argmax ties");
+    check(bits.argmin(0,false).host<std::int64_t>()==std::vector<std::int64_t>{1,0,0},"typed argmin ties");
     check(v.masked_select(flags).to(D::Float32).host<float>()==std::vector<float>(4,1),"typed mask");
     check(v.cumsum(1,false).to(D::Float32).host<float>()==std::vector<float>{1,2,3,1,2,3},"typed cumsum");
     check(v.cumprod(0,false).to(D::Float32).host<float>()==std::vector<float>(6,1),"typed cumprod");
@@ -378,6 +408,16 @@ int main() {
       check(a.relu().to(D::Float64).host<double>()==std::vector<double>(257,1.),"typed ReLU");
   }
   for (auto d:{D::Float8E4M3FN,D::Float8E5M2}) {
+    auto bytes=pluss::series::ones({256},d);
+    for (int i=0;i<256;++i) bytes.raw_data()[i]=std::byte(i);
+    auto lhs=bytes.reshape({256,1}),rhs=bytes.reshape({1,256});
+    auto x32=lhs.to(D::Float32),y32=rhs.to(D::Float32);
+    auto equal=[](auto a,auto b) {
+      return a.to(D::Int32).template host<std::int32_t>()==b.to(D::Int32).template host<std::int32_t>();
+    };
+    check(equal(lhs.eq(rhs),x32.eq(y32)) && equal(lhs.ne(rhs),x32.ne(y32)) &&
+          equal(lhs.lt(rhs),x32.lt(y32)) && equal(lhs.le(rhs),x32.le(y32)) &&
+          equal(lhs.gt(rhs),x32.gt(y32)) && equal(lhs.ge(rhs),x32.ge(y32)),"all FP8 comparison pairs");
     std::vector<double> values(512);
     for (int i=0;i<512;++i) values[i]=(i%33-16)/8.;
     auto a=pluss::make_series(values).to(d);

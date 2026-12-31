@@ -54,6 +54,19 @@ class Gates(unittest.TestCase):
         with self.assertRaises(ValueError):
             regression.coverage(text.replace("float64,sqrt,float64", "float64,sqrt,rejected"))
 
+    def test_extended(self):
+        import csv
+        from pathlib import Path
+        with Path(__file__).with_name("series_cpu_contract.csv").open() as f:
+            rows = list(csv.DictReader(f))
+        text = "input,operation,output\n" + "".join(
+            f"{d},{r['operation']},{r[d]}\n" for r in rows for d in regression.DTYPES)
+        self.assertEqual(len(regression.extended_coverage(text)), 1768)
+        for bad in (text + "bool,add,int64\n", text.replace("uint64,prod,uint64", "uint64,prod,rejected"),
+                    text.replace("complex128,var,float64", "complex128,var,float32")):
+            with self.assertRaises(ValueError):
+                regression.extended_coverage(bad)
+
     def test_provider_loss(self):
         validate(AUTO, "auto", "Windows", "AMD64")
         for original, replacement in (("enabled", "portable solvers"), ("OpenBLAS", "None"),
