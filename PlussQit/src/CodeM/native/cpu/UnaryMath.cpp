@@ -130,6 +130,20 @@ static bool vector_math_(const Series& a, Series& out, Vv&& vv) {
 #define PLUSS_VV_(T, VV)
 #endif
 
+void affine_exp(const Series& a,Series& out,double scale,double bias) {
+  const auto run=[&]<class T>(T) {
+    const auto* input=reinterpret_cast<const T*>(a.raw_data());
+    auto* output=reinterpret_cast<T*>(out.raw_data());
+    const math_span::Affine<T> transform{T(scale),T(bias)};
+    for_each_chunk_(a.numel(),[&](auto first,auto end) {
+      math_span::apply_with_route<math_span::Op::exp>(
+          input+first,output+first,end-first,transform);
+    });
+  };
+  if (a.scalar_type()==ScalarType::Float32) run(float{});
+  else run(double{});
+}
+
 template<math_span::Op operation, class T>
 static bool apply_math(const Series& a, Series& out) {
   if (!fast_contiguous_unary_ok_(a,out) || a.numel()<8) return false;

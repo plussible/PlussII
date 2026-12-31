@@ -14,6 +14,30 @@
 namespace pluss::codem::native::cpu::math_span {
 enum class Op { exp, log, sin, cos, tanh, sqrt, sigmoid };
 
+// Apply the optional input transform in registers, before range checks.
+struct Identity {
+  template<class V> void operator()(V&) const {}
+};
+
+template<class T>
+struct Affine {
+  T scale,bias;
+  template<class V>
+  inline void operator()(V& x) const {
+    // Eager Series multiplication rounds before the addition. In particular,
+    // do not contract the two operations near a cancelling bias.
+#if defined(__clang__)
+#pragma clang fp contract(off)
+    const V product=x*scale;
+#elif defined(__GNUC__) && __GNUC__ >= 12
+    const V product=__builtin_assoc_barrier(x*scale);
+#else
+    volatile V product=x*scale;
+#endif
+    x=product+bias;
+  }
+};
+
 template<Op op, class T>
 inline T scalar(T x) {
   // Some float libm implementations lose two ULP even in scalar tails.
@@ -98,9 +122,46 @@ PLUSS_MATH_INLINE void normal_positive(const I& bits,I& valid) {
   valid=std::bit_cast<I>((std::bit_cast<UV>(bits)-lo)<(hi-lo));
 }
 
+// Input is finite and bounded by the caller. Returning through a reference
+// keeps vector arguments inside the selected ISA even on a baseline build.
+template<class F>
+PLUSS_MATH_INLINE void exp_reduced(const F& x,F& result) {
+  using I=decltype(F{} < F{});
+  const F encoded=x*0x1.715476p0f+0x1.8p23f;
+  const F k=encoded-0x1.8p23f;
+  const F r=(x-k*0.693145751953125f)-k*1.4286068203094172e-6f;
+  const F scale=std::bit_cast<F>((std::bit_cast<I>(encoded)-0x4b400000+127)<<23);
+  const F t=r*r;
+  const F a=1.f/2+r*(1.f/6);
+  const F b=1.f/24+r*(1.f/120);
+  const F c=1.f/720+r*(1.f/5040)+t*(1.f/40320);
+  result=scale*(1.f+(r+t*(a+t*(b+t*c))));
+}
+
+template<class F,class I>
+PLUSS_MATH_INLINE void tanh32(const I& bits,const I& mag,F& y) {
+  // For |x| <= 1, interpolate (tanh(sqrt(t))/sqrt(t)-1)/t at eight
+  // Chebyshev nodes, t=x². Larger values use 1-2/(1+exp(2|x|)).
+  // Clamp before evaluating either polynomial, including for infinities.
+  const I small=mag<=std::bit_cast<int>(1.f);
+  const F u=std::bit_cast<F>(mag & small);
+  const F t=u*u, q=t*t;
+  const F p0=-0.333333331567f+t*0.133333106555f;
+  const F p1=-0.0539634147544f+t*0.0218295488431f;
+  const F p2=-0.00869784759281f+t*0.00320680338685f;
+  const F p3=-0.000923500846348f+t*0.000142793187996f;
+  const F inner=u+(u*t)*((p0+q*p1)+(q*q)*(p2+q*p3));
+  F e;
+  const F capped=mag>std::bit_cast<int>(10.f) ? 10.f : std::bit_cast<F>(mag);
+  const F twice=capped+capped;
+  exp_reduced(twice,e);
+  const F positive=small ? inner : 1.f-2.f/(1.f+e);
+  y=std::bit_cast<F>(std::bit_cast<I>(positive) | (bits & (-2147483647-1)));
+}
+
 // Native-width FP32 polynomials. Only exceptional lanes require libm.
-template<Op op, int width>
-PLUSS_MATH_INLINE void floats(const float* input,float* output,std::int64_t n) {
+template<Op op, int width,class Prepare>
+PLUSS_MATH_INLINE void floats(const float* input,float* output,std::int64_t n,Prepare prepare) {
   constexpr int lanes=width/4;
   using F=typename simd::Block<float,width>::Value;
   using I=decltype(F{} < F{});
@@ -108,6 +169,7 @@ PLUSS_MATH_INLINE void floats(const float* input,float* output,std::int64_t n) {
   for (; i+lanes<=n; i+=lanes) {
     F src;
     std::memcpy(&src,input+i,width);
+    prepare(src);
     const I bits=std::bit_cast<I>(src);
     // Positive IEEE encodings are ordered like their magnitudes. Comparing
     // integer bits avoids scalar ordered comparisons under strict GCC FP.
@@ -118,16 +180,11 @@ PLUSS_MATH_INLINE void floats(const float* input,float* output,std::int64_t n) {
       valid=mag<=std::bit_cast<int>(87.f);
       F x=valid ? src : 0.f;
       if constexpr (op==Op::sigmoid) x=-std::bit_cast<F>(mag & valid);
-      const F encoded=x*0x1.715476p0f+0x1.8p23f;
-      const F k=encoded-0x1.8p23f;
-      const F r=(x-k*0.693145751953125f)-k*1.4286068203094172e-6f;
-      const F scale=std::bit_cast<F>((std::bit_cast<I>(encoded)-0x4b400000+127)<<23);
-      const F t=r*r;
-      const F a=1.f/2+r*(1.f/6);
-      const F b=1.f/24+r*(1.f/120);
-      const F c=1.f/720+r*(1.f/5040)+t*(1.f/40320);
-      y=scale*(1.f+(r+t*(a+t*(b+t*c))));
+      exp_reduced(x,y);
       if constexpr (op==Op::sigmoid) y=((bits<0) ? y : 1.f)/(1.f+y);
+    } else if constexpr (op==Op::tanh) {
+      valid=mag<=0x7f800000;
+      tanh32(bits,mag,y);
     } else if constexpr (op==Op::log) {
       normal_positive(bits,valid);
       const I normalized=valid ? bits : 0x3f800000;
@@ -163,13 +220,17 @@ PLUSS_MATH_INLINE void floats(const float* input,float* output,std::int64_t n) {
     if (all_valid(valid)) [[likely]] std::memcpy(output+i,&y,width);
     else repair<op>(src,valid,y,output+i);
   }
-  for (;i<n;++i) output[i]=scalar<op>(input[i]);
+  for (;i<n;++i) {
+    auto x=input[i];
+    prepare(x);
+    output[i]=scalar<op>(x);
+  }
 }
 
-template<Op op, class T, int width>
-PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
+template<Op op, class T, int width,class Prepare>
+PLUSS_MATH_INLINE void blocks(const T* input,T* output,std::int64_t n,Prepare prepare) {
   static_assert(op!=Op::sqrt);
-  if constexpr (sizeof(T)==4 && op!=Op::tanh) return floats<op,width>(input,output,n);
+  if constexpr (sizeof(T)==4) return floats<op,width>(input,output,n,prepare);
   constexpr int lanes=width/8;
   using D = typename simd::Block<double,width>::Value;
   using I=decltype(D{} < D{});
@@ -178,6 +239,7 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
   for (;i+lanes<=n;i+=lanes) {
     V src;
     std::memcpy(&src,input+i,sizeof(src));
+    prepare(src);
     D x=__builtin_convertvector(src,D);
     D y{};
     const I raw=std::bit_cast<I>(x);
@@ -210,22 +272,6 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
       D p=D{}+reciprocal_factorial(23);
       horner<21,2>(p,t);
       y=x*(1.+t*p);
-    } else if constexpr (op==Op::tanh && sizeof(T)==4) {
-      // Rational interpolation of tanh(sqrt(t))/sqrt(t) at the 13
-      // Chebyshev roots on [0,81]. Evaluate both degree-six polynomials
-      // independently in binary64. For |x| >= 9.1 FP32 rounds to +/-1.
-      valid=mag<=0x7ff0000000000000LL;
-      const I saturated=mag>=std::bit_cast<std::int64_t>(9.1);
-      const D a=std::bit_cast<D>(mag & ~saturated);
-      const D t=a*a, t2=t*t, t4=t2*t2;
-      const D p=(0.9999999999725719+t*0.14519850498599612)
-          +t2*(0.005009676907066477+t*5.965732654024488e-5)
-          +t4*((2.581262986423059e-7+t*3.3711839487249787e-10)+t2*5.871874199716683e-14);
-      const D q=(1.+t*0.47853183819165634)
-          +t2*(0.03118695644404987+t*0.0006193182659055805)
-          +t4*((4.475967680470091e-6+t*1.1107269867011779e-8)+t2*6.4543121187460515e-12);
-      const D positive=saturated ? 1. : (a*p)/q;
-      y=std::bit_cast<D>(std::bit_cast<I>(positive) | (raw & (-0x7fffffffffffffffLL-1)));
     } else {
       constexpr bool hyper=op==Op::tanh;
       if constexpr (hyper) valid=mag<=std::bit_cast<std::int64_t>(20.);
@@ -255,13 +301,17 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
     if (all_valid(valid)) [[likely]] std::memcpy(output+i,&result,sizeof(result));
     else repair<op>(src,valid,result,output+i);
   }
-  for (;i<n;++i) output[i]=scalar<op>(input[i]);
+  for (;i<n;++i) {
+    auto x=input[i];
+    prepare(x);
+    output[i]=scalar<op>(x);
+  }
 }
 #undef PLUSS_MATH_INLINE
 #if defined(__x86_64__)
-template<Op op, class T>
+template<Op op, class T,class Prepare>
 __attribute__((target("avx2"),noinline))
-void avx2(const T* a,T* b,std::int64_t n) {
+void avx2(const T* a,T* b,std::int64_t n,Prepare prepare) {
   if constexpr (op==Op::sqrt) {
     constexpr int lanes=32/sizeof(T);
     std::int64_t i=0;
@@ -270,7 +320,7 @@ void avx2(const T* a,T* b,std::int64_t n) {
       else _mm256_storeu_pd(b+i,_mm256_sqrt_pd(_mm256_loadu_pd(a+i)));
     }
     for (;i<n;++i) b[i]=std::sqrt(a[i]);
-  } else blocks<op,T,32>(a,b,n);
+  } else blocks<op,T,32>(a,b,n,prepare);
 }
 // A reciprocal-square-root seed gives 14 accurate bits. Refine both the
 // root and its half reciprocal together, then use the fused residual to
@@ -293,9 +343,9 @@ inline __m512d sqrt_refined(__m512d x) {
   y=_mm512_fmadd_pd(y,next,y);
   return _mm512_fmadd_pd(_mm512_fnmadd_pd(y,y,x),h,y);
 }
-template<Op op, class T>
+template<Op op, class T,class Prepare>
 __attribute__((target("avx512f"),noinline))
-void avx512(const T* a,T* b,std::int64_t n) {
+void avx512(const T* a,T* b,std::int64_t n,Prepare prepare) {
   if constexpr (op==Op::sqrt) {
     constexpr int lanes=64/sizeof(T);
     std::int64_t i=0;
@@ -304,19 +354,20 @@ void avx512(const T* a,T* b,std::int64_t n) {
       else _mm512_storeu_pd(b+i,sqrt_refined(_mm512_loadu_pd(a+i)));
     }
     for (;i<n;++i) b[i]=std::sqrt(a[i]);
-  } else blocks<op,T,64>(a,b,n);
+  } else blocks<op,T,64>(a,b,n,prepare);
 }
 #endif
 #endif
 
-template<Op op, class T>
-dispatch::Route apply_with_route(const T* a,T* b,std::int64_t n) {
+template<Op op, class T,class Prepare=Identity>
+dispatch::Route apply_with_route(const T* a,T* b,std::int64_t n,Prepare prepare={}) {
+  static_assert(op==Op::exp || std::is_same_v<Prepare,Identity>);
 #if (defined(__GNUC__) || defined(__clang__)) && (defined(__x86_64__) || defined(__aarch64__))
   if (n>=8 && std::fegetround()==FE_TONEAREST) {
     const auto route=dispatch::arithmetic().selected.route;
 #if defined(__x86_64__)
-    if (route==dispatch::Route::Avx512) { avx512<op>(a,b,n); return route; }
-    if (route==dispatch::Route::Avx2) { avx2<op>(a,b,n); return route; }
+    if (route==dispatch::Route::Avx512) { avx512<op>(a,b,n,prepare); return route; }
+    if (route==dispatch::Route::Avx2) { avx2<op>(a,b,n,prepare); return route; }
 #else
     if (route==dispatch::Route::Neon || route==dispatch::Route::Accelerate)
     {
@@ -328,13 +379,17 @@ dispatch::Route apply_with_route(const T* a,T* b,std::int64_t n) {
           else vst1q_f64(b+i,vsqrtq_f64(vld1q_f64(a+i)));
         }
         for (;i<n;++i) b[i]=std::sqrt(a[i]);
-      } else blocks<op,T,16>(a,b,n);
+      } else blocks<op,T,16>(a,b,n,prepare);
       return dispatch::Route::Neon;
     }
 #endif
   }
 #endif
-  for (std::int64_t i=0;i<n;++i) b[i]=scalar<op>(a[i]);
+  for (std::int64_t i=0;i<n;++i) {
+    auto x=a[i];
+    prepare(x);
+    b[i]=scalar<op>(x);
+  }
   return dispatch::Route::Baseline;
 }
 

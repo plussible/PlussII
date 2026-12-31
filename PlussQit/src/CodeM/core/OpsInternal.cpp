@@ -9123,6 +9123,18 @@ Series Series::logical_xor(const Series& rhs) const { return as_bool(*this).bitw
 Series Series::logical_not() const { return as_bool(*this).bitwise_not(); }
 
 Series Series::exp() const { return ops_internal::exp(*this); }
+
+Series Series::affine_exp(double scale,double bias) const {
+  PLUSS_CHECK(defined(),"affine_exp: undefined input");
+  // Keep existing promotion, device and gradient rules outside the fast path.
+  if (platform()!=Platform::CPU || !is_contiguous() || numel()<8 ||
+      (scalar_type()!=ScalarType::Float32 && scalar_type()!=ScalarType::Float64) ||
+      series_tape::tracks_slope(*this))
+    return (*this*scale+bias).exp();
+  auto out=factory::empty(sizes(),scalar_type(),platform());
+  native::cpu::affine_exp(*this,out,scale,bias);
+  return out;
+}
 Series Series::log() const { return ops_internal::log(*this); }
 Series Series::sqrt() const { return ops_internal::sqrt(*this); }
 Series Series::sin() const { return ops_internal::sin(*this); }

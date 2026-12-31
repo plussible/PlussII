@@ -1953,6 +1953,8 @@ public:
   Series where(const Series &condition, double other) const;
   Series &where_(const Series &condition, double other);
   Series exp() const;
+  // Equivalent to (x * scale + bias).exp() with a single dense CPU pass.
+  Series affine_exp(double scale, double bias) const;
   Series &exp_();
   Series log() const;
   Series &log_();

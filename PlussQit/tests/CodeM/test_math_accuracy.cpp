@@ -68,7 +68,45 @@ void test(const char* name) {
 }
 
 template<class T>
+void affine_cases() {
+  using L=std::numeric_limits<T>;
+  for (int n:{1,7,8,31,32,257,65539}) {
+    std::vector<T> data(n);
+    for (int i=0;i<n;++i) data[i]=T((i*71)%419-209)/T(16);
+    if (n>8) {
+      data[0]=-L::infinity();
+      data[3]=L::quiet_NaN();
+      data[6]=L::infinity();
+      data[n-2]=L::max();
+    }
+    auto x=pluss::make_series(data);
+    for (auto [scale,bias]:{std::pair{2.,1.},std::pair{-1.3,.7},std::pair{0.,-1.}}) {
+      const auto eager=(x*scale+bias).exp();
+      const auto fused=x.affine_exp(scale,bias);
+      if (eager.scalar_type()!=fused.scalar_type() || fused.numel()!=n) throw std::runtime_error("affine metadata");
+      const auto a=eager.template host<T>(),b=fused.template host<T>();
+      for (int i=0;i<n;++i)
+        if (distance(a[i],b[i])>(sizeof(T)==4 ? 1 : 4)) throw std::runtime_error("affine exp mismatch");
+    }
+  }
+  // Multiplication must round before cancellation with the bias.
+  const T unit=T(1)/L::epsilon();
+  auto near=pluss::make_series(std::vector<T>(65,1+L::epsilon()));
+  for (T v:near.affine_exp(unit+1,-(unit+2)).template host<T>())
+    if (v!=T(1)) throw std::runtime_error("contracted affine product");
+  auto x=pluss::make_series(std::vector<T>(39,T(.5))).reshape({3,13});
+  auto view=x.transpose(0,1);
+  auto y=view.affine_exp(2.,1.);
+  if (y.size(0)!=13 || y.size(1)!=3) throw std::runtime_error("affine transpose");
+  x.tracks_slope_(true);
+  x.affine_exp(-2.,1.).sum().reverse();
+  for (T g:x.sensitivity().template host<T>())
+    if (g!=T(-2)) throw std::runtime_error("affine exp gradient");
+}
+
+template<class T>
 void run() {
+  affine_cases<T>();
   test<Op::exp,T>("exp");
   test<Op::log,T>("log");
   test<Op::sin,T>("sin");
@@ -136,4 +174,23 @@ void activation_grid() {
     if (distance(y[i],float(std::tanh(double(x[i]))))>1) throw std::runtime_error("tanh grid");
 }
 
-int main() {run<float>();run<double>();positive_roots();log_mantissas();activation_grid();}
+// Sweep every representable positive argument through the polynomial
+// transition and into the region where tanh rounds to one.
+void tanh_transition() {
+  constexpr unsigned tile=8192;
+  std::vector<float> x(tile),y(tile);
+  unsigned worst=0;
+  float sample=0;
+  for (unsigned base=0x3e800000;base<0x41200000;base+=tile) {
+    for (unsigned i=0;i<tile;++i) x[i]=std::bit_cast<float>(base+i);
+    apply<Op::tanh>(x.data(),y.data(),tile);
+    for (unsigned i=0;i<tile;++i) {
+      const auto error=distance(y[i],float(std::tanh(double(x[i]))));
+      if (error>worst) { worst=error; sample=x[i]; }
+    }
+  }
+  std::cout<<"FP32 tanh [0.25,10) worst_ulp="<<worst<<" x="<<sample<<std::endl;
+  if (worst>1) throw std::runtime_error("FP32 tanh transition");
+}
+
+int main() {run<float>();run<double>();positive_roots();log_mantissas();tanh_transition();activation_grid();}
