@@ -1,3 +1,4 @@
+#include "CodeM/core/Float8.h"
 #include "CodeM/core/Errors.h"
 #include "CodeM/core/Half.h"
 #include "CodeM/core/SeriesSlim.h"
@@ -72,6 +73,8 @@ void minimum(const Series& a, const Series& b, const Series& out_) {
     case ScalarType::Float64: binary_apply<double>(a,b,out,fmin_); return;
     case ScalarType::Float32: binary_apply<float>(a,b,out,fminf_); return;
     case ScalarType::Float16: minmax_half<Float16>(a,b,out,true,float16_to_float,float16_from_float); return;
+    case ScalarType::Float8E4M3FN: minmax_half<Float8E4M3FN>(a,b,out,true,float8e4m3fn_to_float,float8e4m3fn_from_float); return;
+    case ScalarType::Float8E5M2: minmax_half<Float8E5M2>(a,b,out,true,float8e5m2_to_float,float8e5m2_from_float); return;
     case ScalarType::BFloat16: minmax_half<BFloat16>(a,b,out,true,bfloat16_to_float,bfloat16_from_float); return;
     case ScalarType::Int8: binary_apply<std::int8_t>(a,b,out,imin_<std::int8_t>); return;
     case ScalarType::UInt8: binary_apply<std::uint8_t>(a,b,out,imin_<std::uint8_t>); return;
@@ -91,6 +94,8 @@ void maximum(const Series& a, const Series& b, const Series& out_) {
     case ScalarType::Float64: binary_apply<double>(a,b,out,fmax_); return;
     case ScalarType::Float32: binary_apply<float>(a,b,out,fmaxf_); return;
     case ScalarType::Float16: minmax_half<Float16>(a,b,out,false,float16_to_float,float16_from_float); return;
+    case ScalarType::Float8E4M3FN: minmax_half<Float8E4M3FN>(a,b,out,false,float8e4m3fn_to_float,float8e4m3fn_from_float); return;
+    case ScalarType::Float8E5M2: minmax_half<Float8E5M2>(a,b,out,false,float8e5m2_to_float,float8e5m2_from_float); return;
     case ScalarType::BFloat16: minmax_half<BFloat16>(a,b,out,false,bfloat16_to_float,bfloat16_from_float); return;
     case ScalarType::Int8: binary_apply<std::int8_t>(a,b,out,imax_<std::int8_t>); return;
     case ScalarType::UInt8: binary_apply<std::uint8_t>(a,b,out,imax_<std::uint8_t>); return;
@@ -109,6 +114,8 @@ void clamp(const Series& a, Series& out, double lo, double hi) {
     case ScalarType::Float64: clamp_apply<double>(a,out,(double)lo,(double)hi); return;
     case ScalarType::Float32: clamp_apply<float>(a,out,(float)lo,(float)hi); return;
     case ScalarType::Float16: clamp_half<Float16>(a,out,lo,hi,float16_to_float,float16_from_float); return;
+    case ScalarType::Float8E4M3FN: clamp_half<Float8E4M3FN>(a,out,lo,hi,float8e4m3fn_to_float,float8e4m3fn_from_float); return;
+    case ScalarType::Float8E5M2: clamp_half<Float8E5M2>(a,out,lo,hi,float8e5m2_to_float,float8e5m2_from_float); return;
     case ScalarType::BFloat16: clamp_half<BFloat16>(a,out,lo,hi,bfloat16_to_float,bfloat16_from_float); return;
     case ScalarType::Int8: clamp_apply<std::int8_t>(a,out,(std::int8_t)lo,(std::int8_t)hi); return;
     case ScalarType::UInt8: clamp_apply<std::uint8_t>(a,out,(std::uint8_t)lo,(std::uint8_t)hi); return;

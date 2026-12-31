@@ -38,11 +38,17 @@ class Gates(unittest.TestCase):
         text = "input,operation,output,median_us\n"
         for d in regression.DTYPES:
             for op in regression.OPS:
-                output = "rejected" if (d, op) in regression.DEFERRED else d
+                output = d
+                if d.startswith("complex") and op in ("softmax", "log_softmax"):
+                    output = "float32" if d == "complex64" else "float64"
                 text += f"{d},{op},{output},1\n"
         cells = regression.coverage(text)
         self.assertEqual(len(cells), 272)
-        self.assertEqual(cells["complex64", "amax"][1], "unsupported")
+        self.assertEqual(cells["complex64", "amax"][1], "magnitude + phase")
+        with self.assertRaises(ValueError):
+            regression.coverage(text.replace("complex64,amax,complex64", "complex64,amax,rejected"))
+        with self.assertRaises(ValueError):
+            regression.coverage(text.replace("complex128,softmax,float64", "complex128,softmax,complex128"))
         self.assertEqual(cells["float16", "sqrt"][1], "FP32 tile")
         self.assertEqual(regression.family("int32", "sqrt", "float32"), "promoted FP32")
         with self.assertRaises(ValueError):

@@ -1,3 +1,4 @@
+#include "AxisBlocks.h"
 #include "CodeM/core/Float8.h"
 #include <bit>
 #include "CodeM/native/cpu/ReduceKernels.h"
@@ -44,18 +45,21 @@ static void reduce_dim_impl(const Series& a, std::int64_t dim, Series& out, Load
   const InT* ap = reinterpret_cast<const InT*>(a.raw_data());
   OutT* op = reinterpret_cast<OutT*>(out.raw_data());
 
-  const std::int64_t out_elems = outer * inner;
-  for (std::int64_t oi=0; oi<out_elems; ++oi) {
-    AccT acc = init();
-    const std::int64_t o = oi / inner;
-    const std::int64_t i = oi - o*inner;
-    const std::int64_t base = (o*reduce*inner) + i;
-    for (std::int64_t r=0; r<reduce; ++r) {
-      const std::int64_t idx = base + r*inner;
-      acc = step(acc, load(ap[idx]));
+  axis_blocks(outer,reduce,inner,[&](auto base,auto dst,auto n) {
+    if (n==1) {
+      AccT acc=init();
+      for (std::int64_t r=0;r<reduce;++r) acc=step(acc,load(ap[base+r*inner]));
+      op[dst]=store(acc,reduce);
+      return;
     }
-    op[oi] = store(acc, reduce);
-  }
+    AccT lanes[axis_lanes];
+    std::fill_n(lanes,n,init());
+    for (std::int64_t r=0;r<reduce;++r) {
+      const auto start=base+r*inner;
+      for (std::int64_t j=0;j<n;++j) lanes[j]=step(lanes[j],load(ap[start+j]));
+    }
+    for (std::int64_t j=0;j<n;++j) op[dst+j]=store(lanes[j],reduce);
+  });
 }
 
 static float load_f16(Float16 x){ return float16_to_float(x); }
@@ -122,12 +126,72 @@ static inline T extremum_run_(const T* p, std::int64_t n) {
   return saw_nan ? std::numeric_limits<T>::quiet_NaN() : acc;
 }
 
+// Complex extrema return an input value. Compare magnitude first and
+// principal phase in (-pi,pi] second. Signed zeros tie. Propagate the first
+// NaN even if its other component is infinite.
+template<class C>
+static double phase_key(C z) {
+  return std::atan2(z.imag()==0 ? 0.0 : double(z.imag()),
+                    z.real()==0 ? 0.0 : double(z.real()));
+}
+
+template<class C>
+static int compare_radius(C x,C y,double a,double b) {
+  if (a!=b) return a>b ? 1 : -1;
+  if (a>=std::numeric_limits<double>::min() && std::isfinite(a)) return 0;
+  // Squaring can underflow or overflow even when the components are finite.
+  // Scale both candidates by the same power of two before comparing.
+  const double u=std::max(std::abs(double(x.real())),std::abs(double(x.imag())));
+  const double v=std::max(std::abs(double(y.real())),std::abs(double(y.imag())));
+  const double scale=std::max(u,v);
+  if (scale==0 || !std::isfinite(scale)) return (u>v)-(u<v);
+  const int shift=-std::ilogb(scale);
+  auto norm=[&](C z) {
+    const double r=std::scalbn(double(z.real()),shift);
+    const double i=std::scalbn(double(z.imag()),shift);
+    return r*r+i*i;
+  };
+  a=norm(x);
+  b=norm(y);
+  return (a>b)-(a<b);
+}
+
+template<class C,bool IsMax>
+static C complex_extremum(const C* x,std::int64_t n,std::int64_t stride) {
+  C best=x[0];
+  double radius=0;
+  constexpr int tile=128;
+  double keys[tile];
+  for (std::int64_t base=0;base<n;base+=tile) {
+    const int count=int(std::min<std::int64_t>(tile,n-base));
+    for (int j=0;j<count;++j) {
+      const C z=x[(base+j)*stride];
+      const double r=z.real(),i=z.imag();
+      keys[j]=r*r+i*i;
+    }
+    for (int j=0;j<count;++j) {
+      const C z=x[(base+j)*stride];
+      if (std::isnan(keys[j])) return z;
+      if (base+j==0) { radius=keys[j]; continue; }
+      int order=compare_radius(z,best,keys[j],radius);
+      if (order==0 && z!=best) {
+        const auto a=phase_key(z),b=phase_key(best);
+        order=(a>b)-(a<b);
+      }
+      if (IsMax ? order>0 : order<0) { best=z; radius=keys[j]; }
+    }
+  }
+  return best;
+}
+
 // Float8 and half encodings are monotone within each sign. Flip the sign
 // bit for positives and complement negatives to compare as unsigned keys.
 // NaNs propagate, and a zero tie takes the sign of the first zero.
 template<class T, bool IsMax>
 static T typed_extremum_(const T* p,std::int64_t n) {
-  if constexpr (std::is_floating_point_v<T>) {
+  if constexpr (std::is_same_v<T,Complex64> || std::is_same_v<T,Complex128>) {
+    return complex_extremum<T,IsMax>(p,n,1);
+  } else if constexpr (std::is_floating_point_v<T>) {
     return extremum_run_<T,IsMax>(p,n);
   } else if constexpr (std::is_integral_v<T>) {
     T best=p[0];
@@ -184,6 +248,21 @@ static bool extremum_last_axis_(const Series& a, std::int64_t dim, Series& out) 
     for (std::int64_t o = o0; o < o1; ++o) op[o] = typed_extremum_<T, IsMax>(ap + o * reduce, reduce);
   });
   return true;
+}
+
+template<class C,bool IsMax>
+static void complex_extrema_dim(const Series& a,std::int64_t dim,Series& out) {
+  if (extremum_last_axis_<C,IsMax>(a,dim,out)) return;
+  std::vector<std::int64_t> shape;
+  std::int64_t outer,width,inner;
+  shape_for_reduce(a,dim,shape,outer,width,inner);
+  PLUSS_CHECK(width>0,"complex extremum of empty dimension");
+  const auto* x=reinterpret_cast<const C*>(a.raw_data());
+  auto* y=reinterpret_cast<C*>(out.raw_data());
+  pluss::msharp::parallel_for(0,outer*inner,std::max<std::int64_t>(1,32768/width),[&](auto first,auto end) {
+    for (auto i=first;i<end;++i)
+      y[i]=complex_extremum<C,IsMax>(x+(i/inner)*width*inner+i%inner,width,inner);
+  });
 }
 
 // Fixed leaves and a pairwise merge independent of the worker count.
@@ -449,12 +528,23 @@ void prod_dim(const Series& a, std::int64_t dim, Series& out) {
       reduce_dim_impl<float,BFloat16,BFloat16>(a,dim,out,load_bf16,[](float acc, std::int64_t){return store_bf16(acc);},[](){return 1.0f;},[](float acc,float x){return acc*x;});
       return;
     case ScalarType::Int64:
-      reduce_dim_impl<std::int64_t,std::int64_t,std::int64_t>(a,dim,out,[](std::int64_t x){return x;},[](std::int64_t acc, std::int64_t){return acc;},[](){return (std::int64_t)1;},[](std::int64_t acc,std::int64_t x){return acc*x;});
+      reduce_dim_impl<std::uint64_t,std::int64_t,std::int64_t>(a,dim,out,
+        [](auto x){ return static_cast<std::uint64_t>(x); },
+        [](std::uint64_t acc, std::int64_t){ return static_cast<std::int64_t>(acc); },
+        []{ return std::uint64_t{1}; }, [](auto acc,auto x){ return acc*x; });
+      return;
+    case ScalarType::UInt64:
+      reduce_dim_impl<std::uint64_t,std::uint64_t,std::uint64_t>(a,dim,out,
+        [](auto x){ return static_cast<std::uint64_t>(x); },
+        [](std::uint64_t acc, std::int64_t){ return static_cast<std::uint64_t>(acc); },
+        []{ return std::uint64_t{1}; }, [](auto acc,auto x){ return acc*x; });
       return;
     case ScalarType::Int32:
-      reduce_dim_impl<std::int64_t,std::int32_t,std::int32_t>(a,dim,out,[](std::int32_t x){return (std::int64_t)x;},[](std::int64_t acc, std::int64_t){return (std::int32_t)acc;},[](){return (std::int64_t)1;},[](std::int64_t acc,std::int64_t x){return acc*x;});
+      reduce_dim_impl<std::uint64_t,std::int32_t,std::int32_t>(a,dim,out,
+        [](auto x){ return static_cast<std::uint64_t>(x); },
+        [](std::uint64_t acc, std::int64_t){ return static_cast<std::int32_t>(acc); },
+        []{ return std::uint64_t{1}; }, [](auto acc,auto x){ return acc*x; });
       return;
-
     case ScalarType::Complex64:
       reduce_dim_impl<Complex64,Complex64,Complex64>(a,dim,out,
         [](Complex64 x){return x;},
@@ -477,6 +567,8 @@ default: break;
 void amax_dim(const Series& a, std::int64_t dim, Series& out) {
   PLUSS_CHECK(a.is_contiguous(), "amax_dim: requires contiguous");
   switch (a.scalar_type()) {
+    case ScalarType::Complex64: return complex_extrema_dim<Complex64,true>(a,dim,out);
+    case ScalarType::Complex128: return complex_extrema_dim<Complex128,true>(a,dim,out);
     case ScalarType::Bool:
       if (extremum_last_axis_<std::uint8_t, true>(a, dim, out)) return;
       reduce_dim_impl<std::uint8_t,std::uint8_t,std::uint8_t>(a,dim,out,[](std::uint8_t x){return x;},[](std::uint8_t acc, std::int64_t){return acc;},[](){return (std::uint8_t)0;},[](std::uint8_t acc,std::uint8_t x){return (std::uint8_t)std::max(acc,x);});
@@ -554,6 +646,8 @@ default: break;
 void amin_dim(const Series& a, std::int64_t dim, Series& out) {
   PLUSS_CHECK(a.is_contiguous(), "amin_dim: requires contiguous");
   switch (a.scalar_type()) {
+    case ScalarType::Complex64: return complex_extrema_dim<Complex64,false>(a,dim,out);
+    case ScalarType::Complex128: return complex_extrema_dim<Complex128,false>(a,dim,out);
     case ScalarType::Bool:
       if (extremum_last_axis_<std::uint8_t, false>(a, dim, out)) return;
       reduce_dim_impl<std::uint8_t,std::uint8_t,std::uint8_t>(a,dim,out,[](std::uint8_t x){return x;},[](std::uint8_t acc, std::int64_t){return acc;},[](){return (std::uint8_t)1;},[](std::uint8_t acc,std::uint8_t x){return (std::uint8_t)std::min(acc,x);});

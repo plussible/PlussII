@@ -1,4 +1,5 @@
 #include <pluss/pluss.h>
+#include "CodeM/core/SeriesIterator.h"
 #include "CodeM/native/cpu/TypedArithmetic.h"
 #include <complex>
 #include <cmath>
@@ -221,6 +222,114 @@ void narrow_accuracy(D dtype, float (*decode)(T), T (*encode)(float)) {
   }
 }
 
+template<class R>
+void complex_order_and_activation() {
+  using C=std::complex<R>;
+  using L=std::numeric_limits<R>;
+  auto series=[](std::vector<C> v) {return pluss::make_series(v);};
+  auto z=series({{3,4},{-6,0},{0,-5},{-3,4},{0,5},{5,0}}).reshape({2,3});
+  auto pair=pluss::make_series(std::vector<C>{{1,2},{3,6}}).reshape({1,2});
+  check(pair.var(false).template item<R>()==R(5) &&
+        pair.var(1,true).template host<R>().front()==R(10),"complex variance");
+  check(std::abs(pair.std(false).template item<R>()-std::sqrt(R(5)))<8*L::epsilon(),"complex std");
+  const auto cube=pair.cbrt().template host<C>().front();
+  check(std::abs(cube*cube*cube-C(1,2))<32*L::epsilon(),"complex cube root");
+  check(std::abs(pair.exp2().template host<C>().front()-std::exp(C(1,2)*std::log(R(2))))<16*L::epsilon(),"complex exp2");
+  check(z.amax().template item<C>()==C(-6,0),"complex largest radius");
+  check(z.amin().template item<C>()==C(0,-5),"complex phase tie");
+  auto row=z.amax(-1,true);
+  check(row.size(1)==1 && row.template host<C>()==std::vector<C>{{-6,0},{-3,4}},"complex row max");
+  check(z.transpose(0,1).amin(1,false).template host<C>()==
+        std::vector<C>{{3,4},{0,5},{0,-5}},"complex column min");
+  auto cut=series({{0,-1},{-1,-R(0)},{-1,0}});
+  check(std::signbit(cut.amax().template item<C>().imag()),"phase tie preserves first sign");
+  auto big=series({{L::max(),L::max()},{L::max(),1}});
+  check(big.amax().template item<C>().imag()==L::max(),"overflowing norm");
+  auto tiny=series({{L::denorm_min(),L::denorm_min()},{L::denorm_min(),0}});
+  check(tiny.amin().template item<C>().imag()==0,"underflowing norm");
+  auto bad=series({{1,2},{L::infinity(),0},{L::quiet_NaN(),1}});
+  check(std::isnan(bad.amin().template item<C>().real()) &&
+        std::isnan(bad.amax().template item<C>().real()),"complex NaN extrema");
+  auto r=z.transpose(0,1).relu().template host<C>();
+  check(r==std::vector<C>{{3,4},{0,4},{0,0},{0,5},{0,0},{5,0}},"component ReLU");
+  auto p=z.softmax(-1), l=z.log_softmax(1);
+  check(p.scalar_type()==(sizeof(R)==4?D::Float32:D::Float64) && l.scalar_type()==p.scalar_type(),"complex probability precision");
+  auto prob=p.template host<R>(),logs=l.template host<R>();
+  for (int j=0;j<6;++j) {
+    double ref=j>=3 ? 1./3 : (j==1 ? std::exp(1.) : 1.)/(2+std::exp(1.));
+    check(std::abs(prob[j]-ref)<8*L::epsilon() && std::abs(logs[j]-std::log(ref))<8*L::epsilon(),"complex probabilities");
+  }
+  auto a=series({{-1,2},{3,-4},{0,0}});
+  a.tracks_slope_(true);
+  auto y=a.relu();
+  (y.real()+y.imag()).sum().reverse();
+  check(a.sensitivity().template host<C>()==std::vector<C>{{0,1},{1,0},{0,0}},"complex ReLU gradient");
+  auto b=series({{3,4},{3,4},{0,5}});
+  b.tracks_slope_(true);
+  b.amin().real().reverse();
+  check(b.sensitivity().template host<C>()==std::vector<C>{{.5,0},{.5,0},{0,0}},"complex extrema gradient");
+  for (bool log:{false,true}) {
+    auto c=series({{3,4},{0,0}});
+    c.tracks_slope_(true);
+    auto q=log?c.log_softmax(0):c.softmax(0);
+    q.select(0,0).reverse();
+    auto g=c.sensitivity().template host<C>();
+    const double f=1/(1+std::exp(-5.));
+    const R scale=R((log?1:f)*(1-f));
+    check(std::abs(g[0]-C(R(.6)*scale,R(.8)*scale))<8*L::epsilon() && g[1]==C(0),"probability gradient");
+  }
+}
+
+void spans_and_masks() {
+  // Cross worker and row boundaries, including a broadcast dimension and
+  // a noncontiguous output. Each callback records its own disjoint slot.
+  constexpr std::int64_t rows=1025,cols=257;
+  std::vector<float> values(rows*cols);
+  for (std::int64_t i=0;i<rows*cols;++i) values[i]=float(i);
+  auto x=pluss::make_series(values).reshape({cols,rows}).transpose(0,1);
+  auto b=pluss::series::ones({1,cols},D::Float32);
+  auto mask=pluss::make_series(values).slice(0,0,rows,1).reshape({rows,1}).gt(511.);
+  auto target=x.clone().transpose(0,1).contiguous().transpose(0,1);
+  std::vector<std::uint8_t> visited(rows*cols,0);
+  auto it=SeriesIterator::ternary(mask,x,b,target);
+  it.for_each_index_ternary([&](auto at,auto m,auto a,auto rhs,auto dst) {
+    const auto i=at/cols,j=at%cols;
+    visited[at]=(m==i && a==j*rows+i && rhs==j && dst==j*rows+i);
+  });
+  check(std::count(visited.begin(),visited.end(),1)==rows*cols,"ternary offsets");
+  auto selected=x.masked_select(mask).host<float>();
+  check(selected.size()==513*cols,"broadcast select length");
+  for (std::int64_t i=512;i<rows;++i)
+    for (std::int64_t j=0;j<cols;++j)
+      check(selected[(i-512)*cols+j]==values[j*rows+i],"stable select order");
+  auto y=x.where(mask,b).host<float>();
+  for (std::int64_t i=0;i<rows*cols;++i)
+    check(y[i]==(i/cols<512 ? 1.f : values[(i%cols)*rows+i/cols]),"broadcast where");
+  auto dense=x.contiguous();
+  auto full=dense.masked_select(dense.gt(-1.)).host<float>();
+  auto expected=dense.host<float>();
+  check(full.size()==expected.size(),"dense mask length");
+  for (unsigned j=0;j<full.size();++j) if (full[j]!=expected[j]) {
+    std::cerr<<"bad index "<<j<<" got "<<full[j]<<" expected "<<expected[j]<<std::endl;
+    throw std::runtime_error("full dense mask");
+  }
+  check(dense.masked_select(dense.gt(double(rows*cols))).numel()==0,"empty mask");
+  auto small=pluss::make_series(std::vector<float>{1,1,1,1,1,1}).reshape({2,3});
+  auto flags=pluss::make_series(std::vector<float>{1,0,1}).gt(0.);
+  for (auto d:{D::Bool,D::UInt8,D::UInt16,D::UInt32,D::UInt64,D::Int8,D::Int16,D::Int32,D::Int64,
+               D::Float8E4M3FN,D::Float8E5M2,D::Float16,D::BFloat16,D::Float32,D::Float64,D::Complex64,D::Complex128}) {
+    auto v=small.to(d);
+    check(v.masked_select(flags).to(D::Float32).host<float>()==std::vector<float>(4,1),"typed mask");
+    check(v.cumsum(1,false).to(D::Float32).host<float>()==std::vector<float>{1,2,3,1,2,3},"typed cumsum");
+    check(v.cumprod(0,false).to(D::Float32).host<float>()==std::vector<float>(6,1),"typed cumprod");
+  }
+  auto seq=pluss::series::ones({3,129},D::Float16).cumsum(0,false).to(D::Float32).host<float>();
+  for (int i=0;i<387;++i) check(seq[i]==1+i/129,"scan tail");
+  auto hi=std::numeric_limits<std::int64_t>::max();
+  auto overflow=pluss::make_series(std::vector<std::int64_t>{hi,2});
+  check(overflow.cumprod(0,false).host<std::int64_t>()[1]==-2,"integer product wrap");
+}
+
 void dense_extrema() {
   for (auto d:{D::UInt8,D::UInt16,D::UInt32,D::UInt64,D::Int8,D::Int16,D::Int32,D::Int64,
                D::Float8E4M3FN,D::Float8E5M2,D::Float16,D::BFloat16}) {
@@ -235,6 +344,14 @@ void dense_extrema() {
 } // namespace
 
 int main() {
+  spans_and_masks();
+  for (auto d:{D::UInt8,D::UInt16,D::UInt32,D::UInt64}) {
+    auto u=pluss::make_series(std::vector<double>{2,3,4}).to(d);
+    check(u.abs().square().to(D::Float64).host<double>()==std::vector<double>{4,9,16},"unsigned square");
+    check(u.prod().to(D::Float64).item<double>()==24,"unsigned product");
+  }
+  complex_order_and_activation<float>();
+  complex_order_and_activation<double>();
   dense_extrema();
   dense_complex_math<float>();
   dense_complex_math<double>();
@@ -267,6 +384,11 @@ int main() {
     const auto actual=a.sin().to(D::Float32).host<float>();
     const auto expected=a.to(D::Float32).sin().to(d).to(D::Float32).host<float>();
     check(actual==expected,"FP8 lookup");
+    auto f=a.to(D::Float32);
+    check(a.atan().to(D::Float32).host<float>()==f.atan().to(d).to(D::Float32).host<float>(),"FP8 atan table");
+    check(a.lt(a.neg()).sum().item<std::int64_t>()==f.lt(f.neg()).sum().item<std::int64_t>(),"FP8 comparisons");
+    check(a.var(false).item<float>()==f.var(false).item<float>(),"FP8 accumulation");
+    check(a.gelu().host<float>()==f.gelu().host<float>(),"FP8 promoted GELU");
   }
   auto mask=x.gt(1.);
   check(mask.sum().item<std::int64_t>()==2 && mask.mean().item<float>()==.5f,"bool reductions");

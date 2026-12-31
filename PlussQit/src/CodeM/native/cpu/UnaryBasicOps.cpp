@@ -1,3 +1,4 @@
+#include "CodeM/core/Float8.h"
 #include "NarrowMath.h"
 #include "VectorMath.h"
 #include "MSharp/Parallel.h"
@@ -149,6 +150,8 @@ void floor(const Series& a, Series& out) {
     case ScalarType::Float64: unary_loop<double>(a,out,[](double x){ return std::floor(x); }); return;
     case ScalarType::Float32: unary_loop<float>(a,out,[](float x){ return std::floor(x); }); return;
     case ScalarType::Float16: unary_half_loop<Float16>(a,out,[](float x){ return std::floor(x); }, float16_to_float, float16_from_float); return;
+    case ScalarType::Float8E4M3FN: unary_half_loop<Float8E4M3FN>(a,out,[](float x){ return std::floor(x); }, float8e4m3fn_to_float, float8e4m3fn_from_float); return;
+    case ScalarType::Float8E5M2: unary_half_loop<Float8E5M2>(a,out,[](float x){ return std::floor(x); }, float8e5m2_to_float, float8e5m2_from_float); return;
     case ScalarType::BFloat16: unary_half_loop<BFloat16>(a,out,[](float x){ return std::floor(x); }, bfloat16_to_float, bfloat16_from_float); return;
     default: break;
   }
@@ -161,6 +164,8 @@ void ceil(const Series& a, Series& out) {
     case ScalarType::Float64: unary_loop<double>(a,out,[](double x){ return std::ceil(x); }); return;
     case ScalarType::Float32: unary_loop<float>(a,out,[](float x){ return std::ceil(x); }); return;
     case ScalarType::Float16: unary_half_loop<Float16>(a,out,[](float x){ return std::ceil(x); }, float16_to_float, float16_from_float); return;
+    case ScalarType::Float8E4M3FN: unary_half_loop<Float8E4M3FN>(a,out,[](float x){ return std::ceil(x); }, float8e4m3fn_to_float, float8e4m3fn_from_float); return;
+    case ScalarType::Float8E5M2: unary_half_loop<Float8E5M2>(a,out,[](float x){ return std::ceil(x); }, float8e5m2_to_float, float8e5m2_from_float); return;
     case ScalarType::BFloat16: unary_half_loop<BFloat16>(a,out,[](float x){ return std::ceil(x); }, bfloat16_to_float, bfloat16_from_float); return;
     default: break;
   }
@@ -173,6 +178,8 @@ void round(const Series& a, Series& out) {
     case ScalarType::Float64: unary_loop<double>(a,out,[](double x){ return std::nearbyint(x); }); return;
     case ScalarType::Float32: unary_loop<float>(a,out,[](float x){ return std::nearbyint(x); }); return;
     case ScalarType::Float16: unary_half_loop<Float16>(a,out,[](float x){ return std::nearbyint(x); }, float16_to_float, float16_from_float); return;
+    case ScalarType::Float8E4M3FN: unary_half_loop<Float8E4M3FN>(a,out,[](float x){ return std::nearbyint(x); }, float8e4m3fn_to_float, float8e4m3fn_from_float); return;
+    case ScalarType::Float8E5M2: unary_half_loop<Float8E5M2>(a,out,[](float x){ return std::nearbyint(x); }, float8e5m2_to_float, float8e5m2_from_float); return;
     case ScalarType::BFloat16: unary_half_loop<BFloat16>(a,out,[](float x){ return std::nearbyint(x); }, bfloat16_to_float, bfloat16_from_float); return;
     default: break;
   }
@@ -185,6 +192,8 @@ void trunc(const Series& a, Series& out) {
     case ScalarType::Float64: unary_loop<double>(a,out,[](double x){ return std::trunc(x); }); return;
     case ScalarType::Float32: unary_loop<float>(a,out,[](float x){ return std::trunc(x); }); return;
     case ScalarType::Float16: unary_half_loop<Float16>(a,out,[](float x){ return std::trunc(x); }, float16_to_float, float16_from_float); return;
+    case ScalarType::Float8E4M3FN: unary_half_loop<Float8E4M3FN>(a,out,[](float x){ return std::trunc(x); }, float8e4m3fn_to_float, float8e4m3fn_from_float); return;
+    case ScalarType::Float8E5M2: unary_half_loop<Float8E5M2>(a,out,[](float x){ return std::trunc(x); }, float8e5m2_to_float, float8e5m2_from_float); return;
     case ScalarType::BFloat16: unary_half_loop<BFloat16>(a,out,[](float x){ return std::trunc(x); }, bfloat16_to_float, bfloat16_from_float); return;
     default: break;
   }

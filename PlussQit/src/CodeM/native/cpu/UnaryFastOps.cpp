@@ -1,4 +1,5 @@
 #include "CpuDispatch.h"
+#include "CodeM/core/Complex.h"
 #include "CodeM/native/cpu/UnaryFastOps.h"
 
 #include "CodeM/core/Errors.h"
@@ -79,8 +80,28 @@ static bool relu_bits(const Series& a,Series& out) {
   return true;
 }
 
+template<class C>
+static void component_relu(const Series& a,Series& out) {
+  using R=typename C::value_type;
+  const auto* x=reinterpret_cast<const C*>(a.raw_data());
+  auto* y=reinterpret_cast<C*>(out.raw_data());
+  if (fast_contiguous_unary_ok_(a,out)) {
+    const auto* src=reinterpret_cast<const R*>(x);
+    auto* dst=reinterpret_cast<R*>(y);
+    pluss::msharp::parallel_for(0,2*a.numel(),32768,[&](auto first,auto end) {
+      for (auto i=first;i<end;++i) dst[i]=src[i]<=0 ? R(0) : src[i];
+    });
+    return;
+  }
+  SeriesIterator::unary(a,out).for_each_index([&](auto,auto i,auto,auto j) {
+    y[j]=C(x[i].real()<=0 ? R(0) : x[i].real(),x[i].imag()<=0 ? R(0) : x[i].imag());
+  });
+}
+
 void relu(const Series& a, Series& out) {
   switch (a.scalar_type()) {
+    case ScalarType::Complex64: return component_relu<Complex64>(a,out);
+    case ScalarType::Complex128: return component_relu<Complex128>(a,out);
     case ScalarType::Int8: relu_loop<std::int8_t>(a,out); return;
     case ScalarType::Int16: relu_loop<std::int16_t>(a,out); return;
     case ScalarType::Int32: relu_loop<std::int32_t>(a,out); return;

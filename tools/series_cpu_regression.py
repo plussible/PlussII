@@ -13,8 +13,6 @@ import sys
 DTYPES = set("""bool int8 int16 int32 int64 uint8 uint16 uint32 uint64 float8_e4m3fn
                 float8_e5m2 float16 bfloat16 float32 float64 complex64 complex128""".split())
 OPS = set("add mul sum mean amin amax sqrt exp log sin cos tanh relu sigmoid softmax log_softmax".split())
-DEFERRED = {(d, op) for d in ("complex64", "complex128")
-            for op in ("amin", "amax", "relu", "softmax", "log_softmax")}
 
 
 def require(ok, message):
@@ -28,6 +26,23 @@ def positive(value):
     return value
 
 
+def extended_coverage(text):
+    """Enforce every outcome, including promotion and explicitly tracked gaps."""
+    with Path(__file__).with_name("series_cpu_contract.csv").open() as f:
+        contract = list(csv.DictReader(f))
+    expected = {(d, r["operation"]): r[d] for r in contract for d in DTYPES}
+    require(len(expected) == 100 * len(DTYPES), "incomplete CPU contract")
+    rows = list(csv.DictReader(text.splitlines()))
+    actual = {(r["input"], r["operation"]): r["output"] for r in rows}
+    require(len(rows) == len(actual) and actual.keys() == expected.keys(),
+            "missing or duplicate extended coverage")
+    for key, want in expected.items():
+        require(actual[key] == want, f"{key}: got {actual[key]}, expected {want}")
+        require(want in DTYPES or (want == "rejected" and key[1] not in OPS),
+                f"invalid contract for {key}")
+    return actual
+
+
 def dtype_times(text):
     rows = list(csv.DictReader(text.splitlines()))
     keys = {(r["input"], r["operation"]) for r in rows}
@@ -36,9 +51,12 @@ def dtype_times(text):
     times = {}
     for r in rows:
         d, op, out = r["input"], r["operation"], r["output"]
-        if out == "rejected":
-            require((d, op) in DEFERRED, f"unexpected rejection {d}/{op}")
-            continue
+        require(out != "rejected", f"unexpected rejection {d}/{op}")
+        if d.startswith("complex"):
+            expected = d
+            if op in ("softmax", "log_softmax"):
+                expected = "float32" if d == "complex64" else "float64"
+            require(out == expected, f"unexpected dtype for {d}/{op}, expected {expected}")
         require(out in DTYPES, f"unknown output dtype {out}")
         times[f"typed/{d}/{op}/{out}"] = positive(r["median_us"])
     return times
@@ -47,8 +65,13 @@ def dtype_times(text):
 # Static kernel families for the dense 256 x 257 audit. These describe
 # eligibility. Timing alone cannot establish instruction-level dispatch.
 def family(dtype, op, output):
-    if output == "rejected":
-        return "unsupported"
+    if dtype.startswith("complex"):
+        if op in ("amin", "amax"):
+            return "magnitude + phase"
+        if op in ("softmax", "log_softmax"):
+            return "magnitude + real span"
+        if op == "relu":
+            return "component clamp"
     if op in ("amin", "amax"):
         return "dense extrema"
     if op == "sum":
@@ -142,6 +165,10 @@ def capture(args):
             data, config = suite_times(measure("series_cpu_baseline", "--non-matrix",
                                                *(["--quick"] if args.quick else [])))
             require(metadata.setdefault("build", config) == config, "build changed during benchmark")
+            if workers == 2 and iteration == 0:
+                extended = measure("series_dtype_audit", "--extended")
+                (out / "extended.csv").write_text(extended)
+                extended_coverage(extended)
             typed = measure("series_dtype_audit")
             data.update(dtype_times(typed))
             current = coverage(typed)

@@ -1,3 +1,4 @@
+#include "CodeM/core/Float8.h"
 #include "CodeM/native/cpu/CompareOps.h"
 #include "CodeM/core/Errors.h"
 #include "CodeM/core/SeriesIterator.h"
@@ -94,6 +95,8 @@ static void dispatch_cmp(const Series& a, const Series& b, const Series& out, Pr
     case ScalarType::Float64: cmp_loop<double>(a, b, out, pred); return;
     case ScalarType::Float32: cmp_loop<float>(a, b, out, pred); return;
     case ScalarType::Float16: cmp_half_loop<Float16>(a, b, out, pred, float16_to_float); return;
+    case ScalarType::Float8E4M3FN: cmp_half_loop<Float8E4M3FN>(a, b, out, pred, float8e4m3fn_to_float); return;
+    case ScalarType::Float8E5M2: cmp_half_loop<Float8E5M2>(a, b, out, pred, float8e5m2_to_float); return;
     case ScalarType::BFloat16: cmp_half_loop<BFloat16>(a, b, out, pred, bfloat16_to_float); return;
     case ScalarType::Int64: cmp_loop<std::int64_t>(a, b, out, pred); return;
     case ScalarType::Int32: cmp_loop<std::int32_t>(a, b, out, pred); return;

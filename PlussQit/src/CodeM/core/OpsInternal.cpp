@@ -65,6 +65,7 @@ std::atomic<bool>& stop_requested_flag() noexcept {
 #include "CodeM/native/cpu/ReduceKernels.h"
 #include "CodeM/native/cpu/WhereClampKernels.h"
 #include "CodeM/native/cpu/ActivationKernels.h"
+#include "CodeM/native/cpu/MaskedSelect.h"
 #include "CodeM/native/cpu/UnaryFastOps.h"
 #include "CodeM/native/cpu/SoftmaxKernels.h"
 #include "CodeM/native/cpu/ScatterKernels.h"
@@ -133,6 +134,18 @@ std::atomic<bool>& stop_requested_flag() noexcept {
 
 namespace pluss::codem {
 Series index_on_device(const Series& index, std::int64_t dim_size);
+}
+
+namespace pluss::codem {
+static bool cpu_fp8(const Series& a) {
+  return a.platform() == Platform::CPU &&
+      (a.scalar_type() == ScalarType::Float8E4M3FN || a.scalar_type() == ScalarType::Float8E5M2);
+}
+static bool cpu_unsigned(const Series& a) {
+  const auto t = a.scalar_type();
+  return a.platform() == Platform::CPU && (t == ScalarType::UInt8 || t == ScalarType::UInt16 ||
+      t == ScalarType::UInt32 || t == ScalarType::UInt64);
+}
 }
 
 namespace pluss::codem::ops_internal {
@@ -1302,6 +1315,8 @@ Series div(const Series& a, const Series& b) {
 }
 static Series scalar_like_(const Series& a, double s);
 Series pow(const Series& a, const Series& b) {
+  if (a.scalar_type() == b.scalar_type() && cpu_fp8(a))
+    return pow(a.to(ScalarType::Float32), b.to(ScalarType::Float32));
   const bool base_is_int = dtype_of(a.scalar_type()).is_integral();
   const bool exp_is_int = dtype_of(b.scalar_type()).is_integral();
   const bool exp_is_signed_int =
@@ -1438,6 +1453,7 @@ Series mod_i64(const Series& a, std::int64_t s) {
   return scalar_i64_dispatch_(a, s, "mod_i64", &native::cpu::mod_i64);
 }
 Series pow(const Series& a, double s) {
+  if (cpu_fp8(a)) return pow(a.to(ScalarType::Float32), s);
   const bool base_is_int = dtype_of(a.scalar_type()).is_integral();
   const bool exponent_is_integer =
       std::isfinite(s) &&
@@ -1552,7 +1568,9 @@ Series real(const Series& a) {
     auto aa = a.contiguous();
     auto* op = reinterpret_cast<float*>(out.raw_data());
     const auto* ap = reinterpret_cast<const Complex64*>(aa.raw_data());
-    for (std::int64_t i=0;i<aa.numel();++i) op[i] = std::real(ap[i]);
+    pluss::msharp::parallel_for(0, aa.numel(), 1 << 15, [&](auto first, auto last) {
+      for (auto i = first; i < last; ++i) op[i] = std::real(ap[i]);
+    });
     maybe_link_unary_op_(out, a, "real", [a](const Series& g) { return complex_real_lift_(g, a.scalar_type()); });
     return out;
   }
@@ -1561,7 +1579,9 @@ Series real(const Series& a) {
     auto aa = a.contiguous();
     auto* op = reinterpret_cast<double*>(out.raw_data());
     const auto* ap = reinterpret_cast<const Complex128*>(aa.raw_data());
-    for (std::int64_t i=0;i<aa.numel();++i) op[i] = std::real(ap[i]);
+    pluss::msharp::parallel_for(0, aa.numel(), 1 << 15, [&](auto first, auto last) {
+      for (auto i = first; i < last; ++i) op[i] = std::real(ap[i]);
+    });
     maybe_link_unary_op_(out, a, "real", [a](const Series& g) { return complex_real_lift_(g, a.scalar_type()); });
     return out;
   }
@@ -1590,7 +1610,9 @@ Series imag(const Series& a) {
     auto aa = a.contiguous();
     auto* op = reinterpret_cast<float*>(out.raw_data());
     const auto* ap = reinterpret_cast<const Complex64*>(aa.raw_data());
-    for (std::int64_t i=0;i<aa.numel();++i) op[i] = std::imag(ap[i]);
+    pluss::msharp::parallel_for(0, aa.numel(), 1 << 15, [&](auto first, auto last) {
+      for (auto i = first; i < last; ++i) op[i] = std::imag(ap[i]);
+    });
     maybe_link_unary_op_(out, a, "imag", [a](const Series& g) { return complex_imag_lift_(g, a.scalar_type()); });
     return out;
   }
@@ -1599,7 +1621,9 @@ Series imag(const Series& a) {
     auto aa = a.contiguous();
     auto* op = reinterpret_cast<double*>(out.raw_data());
     const auto* ap = reinterpret_cast<const Complex128*>(aa.raw_data());
-    for (std::int64_t i=0;i<aa.numel();++i) op[i] = std::imag(ap[i]);
+    pluss::msharp::parallel_for(0, aa.numel(), 1 << 15, [&](auto first, auto last) {
+      for (auto i = first; i < last; ++i) op[i] = std::imag(ap[i]);
+    });
     maybe_link_unary_op_(out, a, "imag", [a](const Series& g) { return complex_imag_lift_(g, a.scalar_type()); });
     return out;
   }
@@ -1656,6 +1680,8 @@ Series angle(const Series& a) {
 }
 
 Series abs(const Series& a) {
+  if (cpu_fp8(a)) return abs(a.to(ScalarType::Float32));
+  if (cpu_unsigned(a) || (a.platform() == Platform::CPU && a.scalar_type() == ScalarType::Bool)) return a.clone();
   if (on_cuda_complex_(a)) {
     Series out = cuda_complex_part_(native::cuda::ComplexPart::Abs, a);
     maybe_link_unary_op_(out, a, "abs", [a](const Series& g) { return complex_abs_backward_(g, a); });
@@ -1679,7 +1705,9 @@ Series abs(const Series& a) {
     auto aa = a.contiguous();
     auto* op = reinterpret_cast<float*>(out.raw_data());
     const auto* ap = reinterpret_cast<const Complex64*>(aa.raw_data());
-    for (std::int64_t i=0;i<aa.numel();++i) op[i] = std::abs(ap[i]);
+    pluss::msharp::parallel_for(0,aa.numel(),8192,[&](auto first,auto last) {
+      for (auto i=first;i<last;++i) op[i]=std::abs(ap[i]);
+    });
     maybe_link_unary_op_(out, a, "abs", [a](const Series& g) { return complex_abs_backward_(g, a); });
     return out;
   }
@@ -1688,7 +1716,9 @@ Series abs(const Series& a) {
     auto aa = a.contiguous();
     auto* op = reinterpret_cast<double*>(out.raw_data());
     const auto* ap = reinterpret_cast<const Complex128*>(aa.raw_data());
-    for (std::int64_t i=0;i<aa.numel();++i) op[i] = std::abs(ap[i]);
+    pluss::msharp::parallel_for(0,aa.numel(),8192,[&](auto first,auto last) {
+      for (auto i=first;i<last;++i) op[i]=std::abs(ap[i]);
+    });
     maybe_link_unary_op_(out, a, "abs", [a](const Series& g) { return complex_abs_backward_(g, a); });
     return out;
   }
@@ -1711,6 +1741,7 @@ Series abs(const Series& a) {
 }
 Series& abs_(Series& a) { a = abs(a); return a; }
 Series neg(const Series& a) {
+  if (cpu_fp8(a)) return neg(a.to(ScalarType::Float32));
   // The GPUs have complex multiplication, not complex negation.
   auto out = (a.platform() != Platform::CPU && complex_scalar_type_(a.scalar_type()))
       ? mul(a, -1.0)
@@ -1932,6 +1963,7 @@ Series isinf(const Series& a) {
   return unary_cpu_with_platform_dispatch_policy_(a, "isinf", cpu_route, ScalarType::Bool);
 }
 Series signbit(const Series& a) {
+  if (cpu_fp8(a)) return signbit(a.to(ScalarType::Float32));
   const auto& dt = dtype_of(a.scalar_type());
   if (dt.is_floating() && !dt.is_complex()) {
     // True IEEE sign bit: distinguishes -0.0 and -NaN, which `a < 0` misses.
@@ -2310,6 +2342,7 @@ Series bitwise_xor(const Series& a, const Series& b) { return a.bitwise_xor(b); 
 Series& bitwise_xor_(Series& a, const Series& b) { a = a.bitwise_xor(b); return a; }
 
 Series isfinite(const Series& a) {
+  if (cpu_fp8(a)) return isfinite(a.to(ScalarType::Float32));
   auto cpu_route = [](const Series& in, Series& out) { native::cpu::isfinite(in, out); };
   // An integer or boolean is always finite: the answer is "yes" for every element, with no error and no conversion.
   if (is_int_value_dtype_(a.scalar_type()) || a.scalar_type() == ScalarType::Bool) {
@@ -2484,29 +2517,7 @@ Series masked_select(const Series& a, const Series& mask) {
       PLUSS_CHECK(asz.size() == bshape.size(), "masked_select: a must match broadcasted shape");
       PLUSS_CHECK(std::equal(asz.begin(), asz.end(), bshape.begin()), "masked_select: a must match broadcasted shape");
     }
-    auto mm = mask.expand(std::span<const std::int64_t>(bshape.data(), bshape.size()), /*implicit=*/true).contiguous();
-    auto aa = a.contiguous();
-
-    const bool* mp = reinterpret_cast<const bool*>(mm.raw_data());
-    const auto n = aa.numel();
-    std::int64_t count = 0;
-    for (std::int64_t i = 0; i < n; ++i) {
-      if (mp[i]) ++count;
-    }
-
-    const std::array<std::int64_t, 1> out_sizes{count};
-    Series out =
-        pluss::codem::factory::empty(std::span<const std::int64_t>(out_sizes.data(), out_sizes.size()), aa.scalar_type(), a.platform());
-    const auto item = aa.dtype().itemsize;
-    const std::byte* ap = aa.raw_data();
-    auto* op = reinterpret_cast<std::byte*>(out.raw_mutable_data());
-    std::int64_t j = 0;
-    for (std::int64_t i = 0; i < n; ++i) {
-      if (!mp[i]) continue;
-      std::memcpy(op + j * item, ap + i * item, (std::size_t)item);
-      ++j;
-    }
-    return out;
+    return native::cpu::masked_select(a,mask);
   };
 
   if (a.platform() == Platform::CUDA) {
@@ -3037,6 +3048,7 @@ Series sum(const Series& a, std::int64_t dim, bool keepdim) {
 }
 
 Series prod(const Series& a) {
+  if (cpu_fp8(a)) return prod(a.to(ScalarType::Float32));
   PLUSS_CHECK(a.defined(), "prod: undefined");
   if ((a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
       a.scalar_type() != ScalarType::Int64 && a.scalar_type() != ScalarType::UInt64)))
@@ -3081,6 +3093,7 @@ Series prod(const Series& a) {
 }
 
 Series prod(const Series& a, std::int64_t dim, bool keepdim) {
+  if (cpu_fp8(a)) return prod(a.to(ScalarType::Float32), dim, keepdim);
   PLUSS_CHECK(a.defined(), "prod: undefined");
   if ((a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
       a.scalar_type() != ScalarType::Int64 && a.scalar_type() != ScalarType::UInt64)))
@@ -3338,8 +3351,8 @@ Series amax(const Series& a) {
     return out;
   }
   PLUSS_CHECK(a.numel() > 0, "amax: an empty Series has no maximum. Check numel() before asking for one.");
-  PLUSS_CHECK(a.scalar_type() != ScalarType::Complex64 && a.scalar_type() != ScalarType::Complex128,
-              "amax: complex dtype not supported for ordered reduction");
+  PLUSS_CHECK(a.platform()==Platform::CPU || !a.dtype().is_complex(),
+              "amax: complex extrema currently require CPU storage");
   if (mps_exact_int_(a) && a.numel() > 0 && !series_tape::tracks_slope(a)) {
     return mps_int_reduce_dim_(a.reshape({a.numel()}), 0, false, [](const Series& l, const Series& r) { return maximum(l, r); });
   }
@@ -3384,8 +3397,8 @@ Series amax(const Series& a) {
 }
 
 Series amax(const Series& a, std::int64_t dim, bool keepdim) {
-  PLUSS_CHECK(a.scalar_type() != ScalarType::Complex64 && a.scalar_type() != ScalarType::Complex128,
-              "amax: complex dtype not supported for ordered reduction");
+  PLUSS_CHECK(a.platform()==Platform::CPU || !a.dtype().is_complex(),
+              "amax: complex extrema currently require CPU storage");
 
   PLUSS_CHECK(a.defined(), "amax: undefined");
   if (a.dim() == 0) return a.clone();
@@ -3462,8 +3475,8 @@ Series amin(const Series& a) {
     return out;
   }
   PLUSS_CHECK(a.numel() > 0, "amin: an empty Series has no minimum. Check numel() before asking for one.");
-  PLUSS_CHECK(a.scalar_type() != ScalarType::Complex64 && a.scalar_type() != ScalarType::Complex128,
-              "amin: complex dtype not supported for ordered reduction");
+  PLUSS_CHECK(a.platform()==Platform::CPU || !a.dtype().is_complex(),
+              "amin: complex extrema currently require CPU storage");
   if (mps_exact_int_(a) && a.numel() > 0 && !series_tape::tracks_slope(a)) {
     return mps_int_reduce_dim_(a.reshape({a.numel()}), 0, false, [](const Series& l, const Series& r) { return minimum(l, r); });
   }
@@ -3507,8 +3520,8 @@ Series amin(const Series& a) {
   return out;
 }
 Series amin(const Series& a, std::int64_t dim, bool keepdim) {
-  PLUSS_CHECK(a.scalar_type() != ScalarType::Complex64 && a.scalar_type() != ScalarType::Complex128,
-              "amin: complex dtype not supported for ordered reduction");
+  PLUSS_CHECK(a.platform()==Platform::CPU || !a.dtype().is_complex(),
+              "amin: complex extrema currently require CPU storage");
 
   PLUSS_CHECK(a.defined(), "amin: undefined");
   if (a.dim() == 0) return a.clone();
@@ -3886,6 +3899,16 @@ Series& clamp_(Series& a, double min, double max) {
 
 Series relu(const Series& a) {
   PLUSS_CHECK(a.defined(), "relu: undefined");
+  if (a.platform()==Platform::CPU && a.dtype().is_complex()) {
+    auto out=factory::empty(a.sizes(),a.scalar_type(),a.platform());
+    native::cpu::relu(a,out);
+    maybe_link_unary_op_(out,a,"complex_relu",[a](const Series& g) {
+      const auto r=real(a),i=imag(a);
+      return complex_from_parts(real(g).mul(r.gt(0.).to(r.scalar_type())),
+                                imag(g).mul(i.gt(0.).to(i.scalar_type())),a.scalar_type());
+    });
+    return out;
+  }
   PLUSS_CHECK(a.scalar_type() != ScalarType::Complex64 && a.scalar_type() != ScalarType::Complex128,
               "relu: complex dtype not supported");
   if (a.platform()==Platform::CPU && (a.scalar_type()==ScalarType::Bool || dtype_of(a.scalar_type()).is_integral())) {
@@ -3928,6 +3951,7 @@ Series relu(const Series& a) {
 
 Series& relu_(Series& a) {
   PLUSS_CHECK(a.defined(), "relu_: undefined");
+  if (a.platform()==Platform::CPU && a.dtype().is_complex()) return a.copy_(relu(a));
   PLUSS_CHECK(a.scalar_type() != ScalarType::Complex64 && a.scalar_type() != ScalarType::Complex128,
               "relu_: complex dtype not supported");
   return clamp_min_(a, 0.0);
@@ -3958,6 +3982,7 @@ Series& sigmoid_(Series& a) {
 }
 
 Series softplus(const Series& a, double beta, double threshold) {
+  if (cpu_fp8(a)) return softplus(a.to(ScalarType::Float32), beta, threshold);
   Series out = pluss::series::undefined();
   {
     series_tape::DisableGrad no_grad;  // see sigmoid() -- forward intermediates are throwaway
@@ -4044,6 +4069,7 @@ static Series gelu_fused_cpu_(const Series& x, const Series& grad, bool approxim
 }
 
 Series gelu(const Series& a, bool approximate) {
+  if (cpu_fp8(a)) return gelu(a.to(ScalarType::Float32), approximate);
   Series out = pluss::series::undefined();
   const bool fused = gelu_fused_cpu_supported_(a);
   if (fused) {
@@ -4116,6 +4142,7 @@ Series& gelu_(Series& a, bool approximate) {
 }
 
 Series leaky_relu(const Series& a0, double negative_slope) {
+  if (cpu_fp8(a0)) return leaky_relu(a0.to(ScalarType::Float32), negative_slope);
   // Promote integral/bool input: a fractional negative slope produces
   // non-integers, and a scalar built in the input's own dtype would truncate.
   const Series a = dtype_of(a0.scalar_type()).is_floating()
@@ -4149,6 +4176,7 @@ Series& leaky_relu_(Series& a, double negative_slope) {
 // selu_impl_ in Invoke.cpp, and NodeK's own independent EluImpl duplicate of
 // this exact formula) -- now a single fused node like the other activations.
 Series elu(const Series& a0, double alpha, double scale, double input_scale) {
+  if (cpu_fp8(a0)) return elu(a0.to(ScalarType::Float32), alpha, scale, input_scale);
   const Series a = dtype_of(a0.scalar_type()).is_floating()
                        ? a0
                        : a0.to(promote_types(a0.scalar_type(), ScalarType::Float32));
@@ -4181,6 +4209,7 @@ Series& elu_(Series& a, double alpha, double scale, double input_scale) {
 // max(0,x)'s active branch; neg branch alpha*1*(exp((1/alpha)*x)-1) =
 // alpha*(exp(x/alpha)-1) matches. Inherits elu's single fused node for free.
 Series celu(const Series& a, double alpha) {
+  if (cpu_fp8(a)) return celu(a.to(ScalarType::Float32), alpha);
   PLUSS_CHECK(alpha != 0.0, "celu: expected alpha != 0");
   return elu(a, alpha, 1.0, 1.0 / alpha);
 }
@@ -4191,6 +4220,7 @@ Series& celu_(Series& a, double alpha) {
 
 // SELU is `elu` with the two fixed constants from the original paper.
 Series selu(const Series& a) {
+  if (cpu_fp8(a)) return selu(a.to(ScalarType::Float32));
   PLUSS_CHECK(!dtype_of(a.scalar_type()).is_complex(),
               "selu: complex input is not supported");
   constexpr double kSeluAlpha = 1.6732632423543772;
@@ -4207,6 +4237,7 @@ Series& selu_(Series& a) {
 // true second derivative is zero a.e., so it carries no useful double-
 // backward, unlike hardswish/mish below.
 Series hardsigmoid(const Series& a0) {
+  if (cpu_fp8(a0)) return hardsigmoid(a0.to(ScalarType::Float32));
   const Series a = dtype_of(a0.scalar_type()).is_floating()
                        ? a0
                        : a0.to(promote_types(a0.scalar_type(), ScalarType::Float32));
@@ -4240,6 +4271,7 @@ Series& hardsigmoid_(Series& a) {
 // x-dependent (unlike hardsigmoid), so its curvature is real and worth a
 // double-backward check.
 Series hardswish(const Series& a0) {
+  if (cpu_fp8(a0)) return hardswish(a0.to(ScalarType::Float32));
   PLUSS_CHECK(!dtype_of(a0.scalar_type()).is_complex(),
               "hardswish: complex input is not supported");
   const Series a = dtype_of(a0.scalar_type()).is_floating()
@@ -4272,6 +4304,7 @@ Series& hardswish_(Series& a) {
 // mish(x) = x*tanh(softplus(x)). Fully smooth (no piecewise branches), so
 // unlike the two above its curvature is real everywhere.
 Series mish(const Series& a0) {
+  if (cpu_fp8(a0)) return mish(a0.to(ScalarType::Float32));
   PLUSS_CHECK(!dtype_of(a0.scalar_type()).is_complex(),
               "mish: complex input is not supported");
   const Series a = dtype_of(a0.scalar_type()).is_floating()
@@ -4304,6 +4337,7 @@ Series& mish_(Series& a) {
 // gives it its own named tape node and typed member instead of the generic
 // binary `where` path).
 Series threshold(const Series& a, double threshold_val, double value) {
+  if (cpu_fp8(a)) return threshold(a.to(ScalarType::Float32), threshold_val, value);
   PLUSS_CHECK(a.scalar_type() != ScalarType::Bool,
               "threshold: bool input is not supported");
   PLUSS_CHECK(!dtype_of(a.scalar_type()).is_complex(),
@@ -4364,6 +4398,7 @@ static Series float_logits_(const Series& a,std::int64_t d,Series* restore=nullp
 }
 
 Series softmax(const Series& a, std::int64_t dim) {
+  if (a.platform()==Platform::CPU && a.dtype().is_complex()) return softmax(abs(a),dim);
   const auto nd = a.dim();
   const std::int64_t d = dim < 0 ? dim + nd : dim;
   if (d>=0 && d<nd && promoted_logits_(a)) return softmax(float_logits_(a,d),d);
@@ -4393,6 +4428,7 @@ Series softmax(const Series& a, std::int64_t dim) {
   return out;
 }
 Series log_softmax(const Series& a, std::int64_t dim) {
+  if (a.platform()==Platform::CPU && a.dtype().is_complex()) return log_softmax(abs(a),dim);
   const auto nd = a.dim();
   const std::int64_t d = dim < 0 ? dim + nd : dim;
   if (d>=0 && d<nd && promoted_logits_(a)) return log_softmax(float_logits_(a,d),d);
@@ -5256,6 +5292,8 @@ Series atan2(const Series& a, const Series& b) {
 // the gradient at |a| == |b|, so the analytic rule da = a/h, db = b/h is bound
 // explicitly (0 at a == b == 0).
 Series hypot(const Series& a, const Series& b) {
+  if (a.scalar_type() == b.scalar_type() && (cpu_fp8(a) || cpu_unsigned(a) || (a.platform() == Platform::CPU && a.scalar_type() == ScalarType::Bool)))
+    return hypot(a.to(ScalarType::Float32), b.to(ScalarType::Float32));
   require_same_platform(a, b, "hypot");
   Series out = pluss::series::undefined();
   {
@@ -5289,6 +5327,8 @@ Series hypot(const Series& a, const Series& b) {
 // gradient da = sigmoid(a - b), db = sigmoid(b - a) is bound explicitly so the
 // max() in the stable forward does not misroute it at a == b.
 Series logaddexp(const Series& a, const Series& b) {
+  if (a.scalar_type() == b.scalar_type() && (cpu_fp8(a) || cpu_unsigned(a) || (a.platform() == Platform::CPU && a.scalar_type() == ScalarType::Bool)))
+    return logaddexp(a.to(ScalarType::Float32), b.to(ScalarType::Float32));
   require_same_platform(a, b, "logaddexp");
   Series out = pluss::series::undefined();
   {
@@ -5307,6 +5347,8 @@ Series logaddexp(const Series& a, const Series& b) {
 //   m + log1p(2^(-|a - b|)) / ln 2.
 // Gradient: da = 1/(1 + 2^(b - a)) = sigmoid((a - b) * ln 2), db symmetric.
 Series logaddexp2(const Series& a, const Series& b) {
+  if (a.scalar_type() == b.scalar_type() && (cpu_fp8(a) || cpu_unsigned(a) || (a.platform() == Platform::CPU && a.scalar_type() == ScalarType::Bool)))
+    return logaddexp2(a.to(ScalarType::Float32), b.to(ScalarType::Float32));
   require_same_platform(a, b, "logaddexp2");
   constexpr double kLn2 = 0.6931471805599453;
   Series out = pluss::series::undefined();
@@ -5326,6 +5368,8 @@ Series logaddexp2(const Series& a, const Series& b) {
 // xlogy(a, b) = a * log(b), but with the convention 0 * log(0) = 0 (and, more
 // generally, 0 * anything = 0). NaN in b still propagates.
 Series xlogy(const Series& a, const Series& b) {
+  if (a.scalar_type() == b.scalar_type() && cpu_fp8(a))
+    return xlogy(a.to(ScalarType::Float32), b.to(ScalarType::Float32));
   require_same_platform(a, b, "xlogy");
   const Series prod = mul(a, log(b));
   const Series zeroed = where(eq(a, scalar_like_(a, 0.0)), scalar_like_(prod, 0.0), prod);
@@ -5513,7 +5557,7 @@ Series log10(const Series& a) {
   return out;
 }
 Series exp2(const Series& a) {
-  if (a.platform() == Platform::CUDA && dtype_of(a.scalar_type()).is_complex()) {
+  if ((a.platform() == Platform::CPU || a.platform() == Platform::CUDA) && dtype_of(a.scalar_type()).is_complex()) {
     return exp(mul(a, scalar_like_(a, 0.69314718055994530942)));
   }
   if (a.platform() == Platform::MPS) {
@@ -5535,6 +5579,8 @@ Series exp2(const Series& a) {
   return out;
 }
 Series cbrt(const Series& a) {
+  if (a.platform() == Platform::CPU && dtype_of(a.scalar_type()).is_complex())
+    return pow(a, 1.0 / 3.0);  // principal branch
   if (a.platform() == Platform::MPS) {
     auto aa = a.contiguous().to(ScalarType::Float32);
     const Series one_third = scalar_like_(aa, 0.33333333333333333333);
@@ -5556,6 +5602,7 @@ Series cbrt(const Series& a) {
   return out;
 }
 Series square(const Series& a) {
+  if (cpu_unsigned(a) || cpu_fp8(a)) return mul(a, a);
   if (a.scalar_type() == ScalarType::Bool) return square(a.to(ScalarType::Int64));  // bool squares as integers (as ATen)
   Series out = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), a.platform());
   if (a.platform() == Platform::MPS && (a.scalar_type() == ScalarType::Float32 || a.scalar_type() == ScalarType::Complex64 ||
@@ -7784,6 +7831,11 @@ static Series fused_moment(const Series& x, bool unbiased, bool root, bool last_
 }
 
 Series Series::var(bool unbiased) const {
+  if (cpu_fp8(*this)) return to(ScalarType::Float32).var(unbiased);
+  // E[|z - E[z]|^2] is the sum of the component variances.
+  if (platform() == Platform::CPU && dtype_of(scalar_type()).is_complex())
+    return ops_internal::real(*this).var(unbiased).add(
+        ops_internal::imag(*this).var(unbiased));
   if (fused_moment_ok(*this)) return fused_moment(*this,unbiased,false);
   check_float_for_var(*this, "var");
   auto aa = contiguous();
@@ -7812,6 +7864,11 @@ Series Series::var(bool unbiased) const {
 }
 
 Series Series::var(std::int64_t dim_, bool unbiased, bool keepdim) const {
+  if (cpu_fp8(*this)) return to(ScalarType::Float32).var(dim_, unbiased, keepdim);
+  // E[|z - E[z]|^2] is the sum of the component variances.
+  if (platform() == Platform::CPU && dtype_of(scalar_type()).is_complex())
+    return ops_internal::real(*this).var(dim_, unbiased, keepdim).add(
+        ops_internal::imag(*this).var(dim_, unbiased, keepdim));
   if (fused_moment_ok(*this) && dim()>0 && (dim_==-1 || dim_==dim()-1))
     return fused_moment(*this,unbiased,false,true,keepdim);
   check_float_for_var(*this, "var(dim)");
@@ -8094,6 +8151,7 @@ static Series gpu_scaled_std_(const Series& x, const std::function<Series()>& to
 }
 
 Series Series::std(bool unbiased) const {
+  if (cpu_fp8(*this)) return to(ScalarType::Float32).std(unbiased);
   if (fused_moment_ok(*this)) return fused_moment(*this,unbiased,true);
   if (scalar_type() == ScalarType::Float32 && platform() == Platform::CPU)  // the root is taken in double: var may exceed float range
     return to(ScalarType::Float64).var(unbiased).sqrt().to(ScalarType::Float32);
@@ -8105,6 +8163,7 @@ Series Series::std(bool unbiased) const {
 }
 
 Series Series::std(std::int64_t dim_, bool unbiased, bool keepdim) const {
+  if (cpu_fp8(*this)) return to(ScalarType::Float32).std(dim_, unbiased, keepdim);
   if (fused_moment_ok(*this) && dim()>0 && (dim_==-1 || dim_==dim()-1))
     return fused_moment(*this,unbiased,true,true,keepdim);
   if (scalar_type() == ScalarType::Float32 && platform() == Platform::CPU)
@@ -8305,6 +8364,30 @@ Series Series::to(ScalarType dst) const {
         out,
         *this,
         std::string("to(") + std::to_string(static_cast<int>(dst)) + ")");
+    return out;
+  }
+
+  // A table for each FP8 encoding avoids a scalar decoding switch per lane.
+  if (cpu_fp8(src) && dst == ScalarType::Float32) {
+    auto expand = [&](auto tag, auto decode) {
+      using T = decltype(tag);
+      static const auto table = [decode] {
+        std::array<float, 256> values{};
+        for (unsigned i = 0; i < values.size(); ++i)
+          values[i] = decode(T{static_cast<std::uint8_t>(i)});
+        return values;
+      }();
+      const auto* in = reinterpret_cast<const T*>(std::as_const(src).raw_data());
+      auto* res = reinterpret_cast<float*>(out.raw_data());
+      pluss::msharp::parallel_for(0, n, 1 << 15, [&](auto first, auto last) {
+        for (auto i = first; i < last; ++i) res[i] = table[in[i].x];
+      });
+    };
+    if (src.scalar_type() == ScalarType::Float8E4M3FN)
+      expand(Float8E4M3FN{}, float8e4m3fn_to_float);
+    else
+      expand(Float8E5M2{}, float8e5m2_to_float);
+    maybe_link_transport_op_(out, *this, "to(" + std::to_string(static_cast<int>(dst)) + ")");
     return out;
   }
 
@@ -9747,6 +9830,7 @@ Series Series::threshold(double threshold_val, double value) const {
   return ops_internal::threshold(*this, threshold_val, value);
 }
 Series Series::rrelu(double lower, double upper, bool training) const {
+  if (cpu_fp8(*this)) return to(ScalarType::Float32).rrelu(lower, upper, training);
   return pluss::codem::_compat::invoke("rrelu", *this, {lower, upper, training});
 }
 

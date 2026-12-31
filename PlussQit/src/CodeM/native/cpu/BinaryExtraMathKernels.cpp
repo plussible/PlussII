@@ -1,3 +1,4 @@
+#include "CodeM/core/Float8.h"
 #include "CodeM/native/cpu/BinaryExtraMathKernels.h"
 
 #include "CodeM/core/Errors.h"
@@ -41,6 +42,8 @@ void atan2(const Series& a, const Series& b, const Series& out) {
     case ScalarType::Float64: binary_apply<double>(a,b,out,[](double x,double y){ return std::atan2(x,y); }); return;
     case ScalarType::Float32: binary_apply<float>(a,b,out,[](float x,float y){ return std::atan2(x,y); }); return;
     case ScalarType::Float16: binary_half<Float16>(a,b,out,[](float x,float y){ return std::atan2(x,y); }, float16_to_float, float16_from_float); return;
+    case ScalarType::Float8E4M3FN: binary_half<Float8E4M3FN>(a,b,out,[](float x,float y){ return std::atan2(x,y); }, float8e4m3fn_to_float, float8e4m3fn_from_float); return;
+    case ScalarType::Float8E5M2: binary_half<Float8E5M2>(a,b,out,[](float x,float y){ return std::atan2(x,y); }, float8e5m2_to_float, float8e5m2_from_float); return;
     case ScalarType::BFloat16: binary_half<BFloat16>(a,b,out,[](float x,float y){ return std::atan2(x,y); }, bfloat16_to_float, bfloat16_from_float); return;
     default: throw_error("atan2: dtype not implemented");
   }
