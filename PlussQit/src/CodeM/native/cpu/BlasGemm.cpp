@@ -68,6 +68,7 @@ namespace {
 #if defined(_WIN32) && defined(_M_X64) && defined(_MSC_VER) && defined(OPENBLAS_VERSION)
 // The deps-7 Windows archive crashes inside 256-square DGEMM on these
 // virtual EPYC models. Retire this exception when qualifying a new pack.
+bool core_override = false;
 void select_windows_core() {
   const char* version = std::strstr(OPENBLAS_VERSION, "0.3.34");
   if (!version || (version[6] && version[6] != ' ')) return;
@@ -81,13 +82,17 @@ void select_windows_core() {
     std::memcpy(brand + 16*i, regs, 16);
   }
   if (!std::strstr(brand, "AMD EPYC 9V45 ") && !std::strstr(brand, "AMD EPYC 9V74 ")) return;
-  // Initialize the static provider once, without passing this selection on
-  // to child processes or other libraries loaded later.
-  if (_putenv_s("OPENBLAS_CORETYPE", "Sandybridge") == 0) {
-    (void)openblas_get_corename();
-    _putenv_s("OPENBLAS_CORETYPE", "");
-  }
+  core_override = _putenv_s("OPENBLAS_CORETYPE", "Sandybridge") == 0;
 }
+
+// The static OpenBLAS library reads its environment before regular C++
+// constructors. Select the core during library initialization.
+#pragma init_seg(lib)
+struct EarlyCore {
+  EarlyCore() { select_windows_core(); }
+};
+const EarlyCore early_core;
+#pragma init_seg(user)
 #endif
 // OpenBLAS starts one thread per core. On a machine with 100 or more cores, the factorisations (LU, inverse, solve) run
 // several times slower with all of them than with a few dozen, because every small panel step wakes every thread, and
@@ -97,7 +102,11 @@ constexpr int kMaxThreads = 32;
 struct ThreadCap_ {
   ThreadCap_() {
 #if defined(_WIN32) && defined(_M_X64) && defined(_MSC_VER) && defined(OPENBLAS_VERSION)
-    select_windows_core();
+    if (core_override) {
+      (void)openblas_get_num_threads();
+      (void)openblas_get_corename();
+      _putenv_s("OPENBLAS_CORETYPE", "");
+    }
 #endif
     if (std::getenv("OPENBLAS_NUM_THREADS") || std::getenv("GOTO_NUM_THREADS") || std::getenv("OMP_NUM_THREADS")) return;
     const int cap = static_cast<int>(std::min<unsigned>(kMaxThreads, pluss::msharp::cpu_budget().workers()));
