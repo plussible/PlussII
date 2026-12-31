@@ -1,0 +1,35 @@
+name: WSL on Arm probe
+
+# One-off probe of what a GitHub-hosted Windows-on-Arm machine offers for WSL 2.
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: windows-11-arm
+    timeout-minutes: 30
+    steps:
+      - name: Machine
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_ComputerSystem | Format-List Manufacturer,Model,HypervisorPresent
+          Get-CimInstance Win32_Processor | Format-List Name,Architecture,VirtualizationFirmwareEnabled,VMMonitorModeExtensions
+          systeminfo | Select-String "Hyper-V|Virtualization|Hypervisor"
+          Get-WindowsOptionalFeature -Online | Where-Object { $_.FeatureName -match "Hyper|VirtualMachine|Subsystem" } | Format-Table FeatureName,State
+      - name: Enable the platform features
+        shell: pwsh
+        run: |
+          foreach ($f in "VirtualMachinePlatform","Microsoft-Windows-Subsystem-Linux","Microsoft-Hyper-V-All") {
+            try { Enable-WindowsOptionalFeature -Online -FeatureName $f -All -NoRestart | Format-List FeatureName,RestartNeeded } catch { "$f : $($_.Exception.Message)" }
+          }
+          Get-WindowsOptionalFeature -Online | Where-Object { $_.FeatureName -match "Hyper|VirtualMachine|Subsystem" } | Format-Table FeatureName,State
+          Get-CimInstance Win32_ComputerSystem | Format-List HypervisorPresent
+      - name: Try WSL 2
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          wsl --status
+          wsl --set-default-version 2
+          wsl --update
+          wsl --install --no-distribution
+          wsl --status
