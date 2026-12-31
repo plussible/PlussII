@@ -1,5 +1,7 @@
 # Optima Clone-Parity Benchmarks
 
+> Note: the Linux timings in this report were taken before Linux has its own vector paths for elementwise Series operations, so they reflect the plain-loop fallback and will be remeasured after that work lands.
+
 Purpose: record reproducible benchmark evidence for `optima(...)` clone-parity work, starting with a standing GARCH(1,1) benchmark slice and growing toward larger structured workloads.
 
 Reproduction inputs: local optimization reference notes and demos under

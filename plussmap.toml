@@ -46,9 +46,9 @@ include = ["${pack}/include"]
 flags = ["-ffile-prefix-map=${project}=.", "-ffile-prefix-map=${build}=."]
 
 [pack]
-name = "deps-7"
-url = "https://github.com/plussible/PlussII/releases/download/deps-7/plussii-deps-7-${host}.tar.gz"
-sha256 = { "Darwin-arm64" = "f222e8adfda2e4c1b98bdfbcd950d8852726a5cf6aa552ead46ff2502b405029", "Darwin-x86_64" = "7c8ffdb40cc111ebf6ede24ed273aae629cbddd47f249cd67b88b6e64adb3559", "Linux-aarch64" = "afddb93cac2c84f46fec2ae36f46b2af1bba3f786300e1e373399062cf21c39c", "Linux-x86_64" = "5d427e5140a3022d0ba1af84cb4bae435b3aad60606b5da6b656c022cb2ea08e", "Windows-AMD64" = "f13f939795ee15856a51671d14f2d4c523f888446ccf89b52ccc970b2a436d3e" }
+name = "deps-10"
+url = "https://github.com/plussible/PlussII/releases/download/deps-10/plussii-deps-10-${host}.tar.gz"
+sha256 = { "Darwin-arm64" = "f222e8adfda2e4c1b98bdfbcd950d8852726a5cf6aa552ead46ff2502b405029", "Darwin-x86_64" = "7c8ffdb40cc111ebf6ede24ed273aae629cbddd47f249cd67b88b6e64adb3559", "Linux-aarch64" = "70cd65d2e5af94731232503bcf4351a49318345d3fc639b8b5b443f13f26e61b", "Linux-x86_64" = "b1ee9fe24762e4f1f28b33978734695b35ecb7dfc906c224bc2d8f6b6a0ecb69", "Windows-AMD64" = "d7ceb69e0d15caf944649264aa640a1dfeb1f06384e392af77b203d6fea74a01" }
 
 [generate.docs]
 command = ["python3", "PlussTils/tools/bundle_docs.py", "${project}", "${gen}/docs/docs.pack"]
@@ -346,9 +346,17 @@ public-link = [
   "-Wl,-rpath,${pack}/lib",
 ]
 
+[target.plussqit_coden.linux]
+define = ["PLUSSQIT_HAS_LIBUNISTRING=1"]
+public-link = [
+  "${pack}/lib/libunistring.so",
+  "-Wl,-rpath,${pack}/lib",
+]
+
 [target.plussqit_coden.windows]
-define = ["WIN32", "_WINDOWS"]
+define = ["WIN32", "_WINDOWS", "PLUSSQIT_HAS_LIBUNISTRING=1"]
 flags = ["-gline-tables-only"]
+public-link = ["${pack}/lib/libunistring.dll.a"]
 
 [target.plussqit_codeh]
 type = "static"

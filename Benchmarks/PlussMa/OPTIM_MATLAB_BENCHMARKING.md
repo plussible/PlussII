@@ -1,5 +1,7 @@
 # Optimization solvers against MATLAB
 
+> Note: the Linux timings in this report were taken before Linux has its own vector paths for elementwise Series operations, so they reflect the plain-loop fallback and will be remeasured after that work lands.
+
 The problems, data, starts and tolerances of [OPTIM_SCIPY_BENCHMARKING.md](OPTIM_SCIPY_BENCHMARKING.md), solved with MATLAB's
 Optimization Toolbox, plus the GARCH(1,1) slice of the older Optima clone-parity report. Time is shown beside the objective
 each solver reached, and a column flags objectives that differ from pluss's by more than 1e-6 (relative). Speed parity is not claimed.

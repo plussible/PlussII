@@ -1,0 +1,87 @@
+name: pluss on WSL
+
+# PlussII built and tested by `pluss` inside Ubuntu on Windows Subsystem for Linux, on a Windows machine. WSL 2 runs on the GitHub-hosted Windows machine; the log
+# shows its kernel. The project is copied into the Linux
+# file system first, as a user should work (the Windows drives are slow and keep different file permissions).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "37 5 * * 1"
+
+jobs:
+  wsl:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # GitHub's Windows-on-Arm machines are virtual machines (Cobalt 100) that do not offer virtualization to the guest
+          # (probed 2026-12-30: VMMonitorModeExtensions False; wsl.exe reports HCS_E_HYPERV_NOT_INSTALLED even with every
+          # Hyper-V and Virtual Machine Platform feature enabled), so WSL 2 cannot start there. Add `windows-11-arm` here when
+          # GitHub, or a self-hosted Arm Windows machine, can run it.
+          - { os: windows-2022, wsl-version: 2 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    env:
+      WSLENV: GITHUB_WORKSPACE/p
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        env:
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: core.protectNTFS
+          GIT_CONFIG_VALUE_0: 'false'
+        with:
+          sparse-checkout: |
+            PlussAI
+            PlussBI
+            PlussMa
+            PlussMic
+            PlussPl
+            PlussQit
+            PlussTils
+            ExLibs
+            cmake
+            docs
+            examples
+            include
+            pluss
+            tools
+
+      - name: Set up Ubuntu on WSL ${{ matrix.wsl-version }}
+        uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4  # v7.2.0
+        with:
+          distribution: Ubuntu-24.04
+          wsl-version: ${{ matrix.wsl-version }}
+          set-as-default: 'true'
+          additional-packages: build-essential clang python3 python3-yaml curl git pkg-config libcurl4-openssl-dev libx11-dev libxi-dev libfreetype-dev libsqlite3-dev
+
+      - name: Which Linux this is
+        shell: wsl-bash {0}
+        run: |
+          uname -a
+          cat /proc/version
+          echo "WSL_DISTRO_NAME=$WSL_DISTRO_NAME"
+          nproc
+          grep -m1 "model name" /proc/cpuinfo || true
+
+      - name: Copy the project into the Linux file system
+        shell: wsl-bash {0}
+        run: |
+          mkdir -p ~/plussii
+          cp -a "$GITHUB_WORKSPACE"/. ~/plussii/
+          cd ~/plussii && pwd && df -T . | tail -1
+
+      - name: Compile pluss from this commit
+        shell: wsl-bash {0}
+        run: cd ~/plussii && python3 tools/bootstrap_pluss.py
+
+      - name: Build and run the test programs
+        shell: wsl-bash {0}
+        run: |
+          cd ~/plussii
+          tool/pluss test --release --build-dir build_wsl plusstils_parallel_tests lymph_metrics_test plusstils_core_doc_tests pluss_ask_native_tests pluss_let_frontend_tests plussqit_codem_vector_math_tests plussqit_codem_linalg_solver_tests plussqit_coden_tests
+
+      - name: pluss doctor
+        if: always()
+        shell: wsl-bash {0}
+        run: cd ~/plussii && tool/pluss doctor || true

@@ -1,5 +1,7 @@
 # Septima against Minimax and MATLAB
 
+> Note: the Linux timings in this report were taken before Linux has its own vector paths for elementwise Series operations, so they reflect the plain-loop fallback and will be remeasured after that work lands.
+
 Septima is the functional optimizer of PlussMa for problems with many parameters: Adam or limited-memory BFGS on an objective written in `Series` arithmetic, with bounds, equality and inequality constraints. `Minimax` (PlussAI) is its object-style counterpart: the same Adam update and the same augmented-Lagrangian constraint idea, driven by a user loop. This report compares the two, and MATLAB `fminunc` / `fmincon` as the classical reference, on three kinds of problem: a long curved valley, a constrained least-squares problem, and an objective that is NaN outside part of the space. MATLAB has no counterpart to Septima's step recovery; the `fmincon` rows are there to show what a Hessian-based solver reaches on the same problem, and where it stops being practical (it needs a dense or limited-memory Hessian, which Septima never forms).
 
 ## Environment
