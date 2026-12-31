@@ -102,11 +102,13 @@ PLUSS_MATH_INLINE void floats(const float* input,float* output,std::int64_t n) {
     F src;
     std::memcpy(&src,input+i,width);
     const I bits=std::bit_cast<I>(src);
-    const F magnitude=std::bit_cast<F>(bits & 0x7fffffff);
+    // Positive IEEE encodings are ordered like their magnitudes. Comparing
+    // integer bits avoids scalar ordered comparisons under strict GCC FP.
+    const I mag=bits & 0x7fffffff;
     I valid;
     F y;
     if constexpr (op==Op::exp) {
-      valid=magnitude<=87.f;
+      valid=mag<=std::bit_cast<int>(87.f);
       const F x=valid ? src : 0.f;
       const F encoded=x*0x1.715476p0f+0x1.8p23f;
       const F k=encoded-0x1.8p23f;
@@ -118,7 +120,7 @@ PLUSS_MATH_INLINE void floats(const float* input,float* output,std::int64_t n) {
       const F c=1.f/720+r*(1.f/5040)+t*(1.f/40320);
       y=scale*(1.f+(r+t*(a+t*(b+t*c))));
     } else if constexpr (op==Op::log) {
-      valid=(src>=std::numeric_limits<float>::min())&(src<=std::numeric_limits<float>::max());
+      valid=(bits>=0x00800000)&(bits<0x7f800000);
       const I normalized=valid ? bits : 0x3f800000;
       const I power=(normalized-0x3f3504f3)>>23;
       const F r=std::bit_cast<F>(normalized-(power<<23))-1.f;
@@ -129,10 +131,10 @@ PLUSS_MATH_INLINE void floats(const float* input,float* output,std::int64_t n) {
       log_pairs<17>(p,r,t);
       y=e*0.693145751953125f+(r+(t*(-.5f+r*p)+e*1.4286068203094172e-6f));
     } else {
-      valid=magnitude<=2.35f;
-      if constexpr (op==Op::cos) valid &= (magnitude<1.5707f)|(magnitude>1.5709f);
-      const F a=valid ? magnitude : 0.f;
-      const auto flip=a>0.7853981633974483f;
+      valid=mag<=std::bit_cast<int>(2.35f);
+      if constexpr (op==Op::cos) valid &= (mag<std::bit_cast<int>(1.5707f))|(mag>std::bit_cast<int>(1.5709f));
+      const F a=std::bit_cast<F>(mag & valid);
+      const auto flip=mag>std::bit_cast<int>(0.7853981633974483f);
       const F r=flip ? ((1.570796251296997f-a)+7.549789415861596e-8f) : a;
       const F t=-r*r;
       const F sine=r+r*t*((1.f/6+t*(1.f/120))+t*t*(1.f/5040+t*(1.f/362880)));
@@ -162,10 +164,12 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
     std::memcpy(&src,input+i,sizeof(src));
     D x=__builtin_convertvector(src,D);
     D y{};
-    auto valid = (x >= -700.) & (x <= 700.);
+    const I raw=std::bit_cast<I>(x);
+    const I mag=raw & 0x7fffffffffffffffLL;
+    I valid;
     if constexpr (op==Op::log) {
       // m in [0.75,1.5), |z| <= 0.2. Sum the odd atanh series through z^23.
-      valid=(x>=std::numeric_limits<double>::min()) & (x<=std::numeric_limits<double>::max());
+      valid=(raw>=0x0010000000000000LL)&(raw<0x7ff0000000000000LL);
       x=valid ? x : 1.;
       const I bits=std::bit_cast<I>(x);
       const I e=(bits-0x3fe8000000000000LL)>>52;
@@ -178,10 +182,10 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
     } else if constexpr (op==Op::sin || op==Op::cos) {
       // Reflect cosine about pi/2 using a split constant. In the
       // cancellation region the first subtraction is exact (Sterbenz).
-      valid=(x>=-2.)&(x<=2.);
+      valid=mag<=std::bit_cast<long long>(2.);
       x=valid ? x : 0.;
       if constexpr (op==Op::cos) {
-        const D a=x<0. ? -x : x;
+        const D a=std::bit_cast<D>(mag & valid);
         x=(0x1.921fb54442d18p+0-a)+0x1.1a62633145c07p-54;
       }
       D t=-x*x;
@@ -190,9 +194,9 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
       y=x*(1.+t*p);
     } else {
       constexpr bool hyper=op==Op::tanh;
-      if constexpr (hyper) valid=(x>=-20.)&(x<=20.);
-      D a=valid ? x : 0.;
-      if constexpr (hyper) a=(a<0. ? -a : a)*2.;
+      valid=mag<=std::bit_cast<long long>(hyper ? 20. : 700.);
+      D a=std::bit_cast<D>((hyper ? mag : raw) & valid);
+      if constexpr (hyper) a*=2.;
       // Rounding bias also puts the integer exponent in the low mantissa.
       constexpr double bias=0x1.8p52;
       const D encoded=a*0x1.71547652b82fep+0+bias;
@@ -206,7 +210,7 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
       if constexpr (hyper) {
         const D em1=(scale-1.)+scale*residual;
         const D magnitude=em1/(em1+2.);
-        y=x==0. ? x : (x<0. ? -magnitude : magnitude);
+        y=std::bit_cast<D>(std::bit_cast<I>(magnitude) | (raw & (-0x7fffffffffffffffLL-1)));
       } else y=scale*(1.+residual);
     }
     V result=__builtin_convertvector(y,V);

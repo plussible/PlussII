@@ -102,6 +102,7 @@ void positive_roots() {
     differences+=ulp!=0;
   }
   std::cout<<"positive sqrt hardware differences="<<differences<<"/"<<n<<std::endl;
+  if (differences) throw std::runtime_error("sqrt differs from hardware on positive grid");
 }
 
 int main() {run<float>();run<double>();positive_roots();}
