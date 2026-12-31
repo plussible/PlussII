@@ -94,16 +94,8 @@ static inline T nan_propagating_min(T acc, T x) {
 // blocks that the cores take, and many runs are shared among the cores, each run read in one pass.
 template <class T, bool IsMax>
 static inline T extremum_run_(const T* p, std::int64_t n) {
-  if (n>=64) {
-    const auto route=dispatch::arithmetic().selected.route;
-#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
-    if (route==dispatch::Route::Avx2 || route==dispatch::Route::Avx512)
-      return extrema::avx2<IsMax>(p,n);
-#elif defined(__aarch64__)
-    if (route==dispatch::Route::Neon || route==dispatch::Route::Accelerate)
-      return extrema::neon<IsMax>(p,n);
-#endif
-  }
+  T result;
+  if (extrema::reduce<IsMax>(p,n,result)) return result;
   T acc = IsMax ? -std::numeric_limits<T>::infinity() : std::numeric_limits<T>::infinity();
   bool saw_nan = false;
   std::int64_t i=0;

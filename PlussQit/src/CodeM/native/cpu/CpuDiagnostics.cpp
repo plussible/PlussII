@@ -17,6 +17,7 @@ void features(std::ostream& out, dispatch::Features cpu) {
   if (cpu.neon) out << " neon";
   if (cpu.avx2) out << " avx2";
   if (cpu.avx512f) out << " avx512f";
+  if (cpu.avx512bw) out << " avx512bw";
   if (cpu.f16c) out << " f16c";
   if (!(cpu.neon || cpu.avx2 || cpu.avx512f || cpu.f16c)) out << " none detected";
 }

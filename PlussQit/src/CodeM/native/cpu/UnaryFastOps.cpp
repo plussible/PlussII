@@ -1,4 +1,7 @@
 #include "CpuDispatch.h"
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+#include <immintrin.h>
+#endif
 #include "CodeM/core/Complex.h"
 #include "CodeM/native/cpu/UnaryFastOps.h"
 
@@ -34,12 +37,41 @@ static bool fast_contiguous_unary_ok_(const Series& a, const Series& out) {
   return std::equal(a.sizes().begin(), a.sizes().end(), out.sizes().begin());
 }
 
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+template<class T>
+__attribute__((target("avx2")))
+static void signed_relu(const T* src,T* dst,std::int64_t n) {
+  constexpr std::int64_t lanes=32/sizeof(T);
+  std::int64_t i=0;
+  const auto zero=_mm256_setzero_si256();
+  for (;i+lanes<=n;i+=lanes) {
+    const auto x=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(src+i));
+    __m256i y;
+    if constexpr (sizeof(T)==1) y=_mm256_max_epi8(x,zero);
+    else if constexpr (sizeof(T)==2) y=_mm256_max_epi16(x,zero);
+    else if constexpr (sizeof(T)==4) y=_mm256_max_epi32(x,zero);
+    else y=_mm256_and_si256(x,_mm256_cmpgt_epi64(x,zero));
+    _mm256_storeu_si256(reinterpret_cast<__m256i*>(dst+i),y);
+  }
+  for (;i<n;++i) dst[i]=std::max(T{},src[i]);
+}
+#endif
+
 template <class T>
 static void relu_loop(const Series& a, Series& out) {
   if (fast_contiguous_unary_ok_(a, out)) {
     const auto n = out.numel();
     auto* op = reinterpret_cast<T*>(out.raw_data());
     const auto* ap = reinterpret_cast<const T*>(a.raw_data());
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+    if constexpr (std::is_integral_v<T>) {
+      const auto route=dispatch::arithmetic().selected.route;
+      if (route==dispatch::Route::Avx2 || route==dispatch::Route::Avx512) {
+        for_each_chunk_(n,[&](auto first,auto end) { signed_relu(ap+first,op+first,end-first); });
+        return;
+      }
+    }
+#endif
     for_each_chunk_(n, [&](std::int64_t b0, std::int64_t b1) {
 #if defined(__clang__)
 #pragma clang loop vectorize(enable)

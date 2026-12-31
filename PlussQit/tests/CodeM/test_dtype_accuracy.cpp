@@ -97,7 +97,34 @@ void check_rounding(int max_code, Encode encode, Decode decode) {
   }
 }
 
+template<class T>
+void integer_spans() {
+  std::vector<T> x(1031),y(x.size()),z(x.size());
+  for (unsigned i=0;i<x.size();++i) {
+    x[i]=T(131*i+73);
+    y[i]=T(307*i+81);
+  }
+  auto verify=[&]<typed::Op op>() {
+    typed::select<T,op>()(x.data()+1,y.data()+1,z.data()+1,x.size()-1);
+    for (unsigned i=1;i<x.size();++i)
+      check(z[i]==typed::scalar<T,op>(x[i],y[i]),"integer SIMD and tail");
+  };
+  verify.template operator()<typed::Op::Add>();
+  verify.template operator()<typed::Op::Sub>();
+  verify.template operator()<typed::Op::Mul>();
+}
+
 void arithmetic_accuracy() {
+  integer_spans<std::int8_t>();
+  integer_spans<std::uint8_t>();
+  integer_spans<std::int16_t>();
+  integer_spans<std::uint16_t>();
+  std::vector<double> ramp(1031);
+  for (unsigned i=0;i<ramp.size();++i) ramp[i]=int(i%256)-128;
+  for (auto d:{D::Int8,D::Int16,D::Int32,D::Int64}) {
+    auto z=pluss::make_series(ramp).to(d).relu().to(D::Float64).host<double>();
+    for (unsigned i=0;i<z.size();++i) check(z[i]==std::max(0.,ramp[i]),"signed ReLU");
+  }
   std::vector<std::uint8_t> lhs(65539),rhs(lhs.size()),dst(lhs.size());
   for (unsigned i=0;i<lhs.size();++i) {lhs[i]=std::uint8_t(i);rhs[i]=std::uint8_t(i>>8);}
   typed::select<std::uint8_t,typed::Op::Mask>()(lhs.data(),rhs.data(),dst.data(),lhs.size());

@@ -19,6 +19,19 @@ void run() {
   const auto s=z.sigmoid().template host<T>();
   check(s[0]>0 && std::abs(s[0]/std::exp(double(tail))-1)<1e-5,"sigmoid negative tail");
   check(s[1]==T(.5) && s[2]==1 && s[3]==0 && std::isnan(s[4]),"sigmoid limits");
+  std::vector<T> grid(65539);
+  for (int i=0;i<int(grid.size());++i) grid[i]=T(i-32768)/T(256);
+  grid[7]=tail;
+  grid[671]=L::quiet_NaN();
+  grid[815]=L::infinity();
+  grid[1423]=-L::infinity();
+  const auto actual=pluss::make_series(grid).sigmoid().template host<T>();
+  for (unsigned i=0;i<grid.size();++i) {
+    const long double u=std::exp(-std::abs((long double)grid[i]));
+    const T expected=T((grid[i]<0 ? u : 1)/(1+u));
+    check((std::isnan(expected) && std::isnan(actual[i])) ||
+          std::abs(actual[i]-expected)<=4*L::epsilon()*expected+L::denorm_min(),"dense sigmoid");
+  }
   auto t=z.reshape({2,3}).transpose(0,1);
   auto a=t.sigmoid().template host<T>();
   check(a[0]>0 && a[1]==0 && a[2]==.5 && std::isnan(a[3]),"strided sigmoid");

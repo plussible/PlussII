@@ -105,4 +105,22 @@ void positive_roots() {
   if (differences) throw std::runtime_error("sqrt differs from hardware on positive grid");
 }
 
-int main() {run<float>();run<double>();positive_roots();}
+// Exercise every FP32 mantissa on both sides of log(1), including the
+// normalization boundary. A random sample rarely hits cancellation cases.
+void log_mantissas() {
+  constexpr unsigned tile=4096;
+  std::vector<float> x(tile),y(tile);
+  unsigned worst=0;
+  for (unsigned base=0x3f000000;base<0x40000000;base+=tile) {
+    for (unsigned i=0;i<tile;++i) x[i]=std::bit_cast<float>(base+i);
+    apply<Op::log>(x.data(),y.data(),tile);
+    for (unsigned i=0;i<tile;++i) {
+      auto error=distance(y[i],float(std::log(double(x[i]))));
+      if (error>worst) worst=error;
+    }
+  }
+  std::cout<<"FP32 log [0.5,2) worst_ulp="<<worst<<std::endl;
+  if (worst>1) throw std::runtime_error("FP32 log mantissas");
+}
+
+int main() {run<float>();run<double>();positive_roots();log_mantissas();}

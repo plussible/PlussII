@@ -74,6 +74,7 @@ static void sigmoid_dense(const Series& a, Series& out) {
   const auto* x=reinterpret_cast<const T*>(a.raw_data());
   auto* y=reinterpret_cast<T*>(out.raw_data());
   pluss::msharp::parallel_for(0,a.numel(),16384,[&](std::int64_t first,std::int64_t last) {
+#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && PLUSS_HAS_ACCELERATE
     for (auto base=first;base<last;base+=2048) {
       const int n=int(std::min<std::int64_t>(2048,last-base));
       for (int j=0;j<n;++j) y[base+j]=-std::abs(x[base+j]);
@@ -83,6 +84,10 @@ static void sigmoid_dense(const Series& a, Series& out) {
         y[base+j]=(x[base+j]<0 ? z : T(1))/(T(1)+z);
       }
     }
+#else
+    // Keep sign selection, exp(-abs(x)) and the quotient in registers.
+    math_span::apply<math_span::Op::sigmoid>(x+first,y+first,last-first);
+#endif
   });
 }
 
@@ -145,9 +150,7 @@ void sigmoid(const Series& a, Series& out) {
   if (a.scalar_type()==ScalarType::Complex64) return sigmoid_complex<Complex64>(a,out);
   if (a.scalar_type()==ScalarType::Complex128) return sigmoid_complex<Complex128>(a,out);
   auto tile=[](const float* x,float* y,int n) {
-    for (int i=0;i<n;++i) y[i]=-std::abs(x[i]);
-    math_span::apply<math_span::Op::exp>(y,y,n);
-    for (int i=0;i<n;++i) y[i]=(x[i]<0 ? y[i] : 1.f)/(1.f+y[i]);
+    math_span::apply<math_span::Op::sigmoid>(x,y,n);
   };
   if (a.scalar_type()==ScalarType::Float16 && narrow::transform<Float16>(a,out,tile)) return;
   if (a.scalar_type()==ScalarType::BFloat16 && narrow::transform<BFloat16>(a,out,tile)) return;

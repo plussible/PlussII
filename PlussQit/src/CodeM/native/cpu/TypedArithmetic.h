@@ -83,6 +83,32 @@ void avx512(const T* x, const T* y, T* z, std::int64_t n) {
   for (std::int64_t i=0; i<n; ++i) z[i] = scalar<T,op>(x[i], y[i]);
 }
 
+// AVX-512F alone does not include byte or word arithmetic. Dispatch
+// separately so Skylake-class and newer hosts can use all 64 bytes.
+template<class T,Op op>
+__attribute__((target("avx512f,avx512bw")))
+void narrow_integer(const T* x,const T* y,T* z,std::int64_t n) {
+  static_assert(std::is_integral_v<T> && sizeof(T)<=2);
+  constexpr auto lanes=64/sizeof(T);
+  std::int64_t i=0;
+  for (;i+std::int64_t(lanes)<=n;i+=lanes) {
+    auto a=_mm512_loadu_si512(x+i), b=_mm512_loadu_si512(y+i);
+    __m512i result;
+    if constexpr (op==Op::Mask) {
+      result=_mm512_min_epu8(_mm512_min_epu8(a,b),_mm512_set1_epi8(1));
+    } else if constexpr (op==Op::Add) {
+      result=sizeof(T)==1 ? _mm512_add_epi8(a,b) : _mm512_add_epi16(a,b);
+    } else if constexpr (op==Op::Sub) {
+      result=sizeof(T)==1 ? _mm512_sub_epi8(a,b) : _mm512_sub_epi16(a,b);
+    } else {
+      static_assert(sizeof(T)==2);
+      result=_mm512_mullo_epi16(a,b);
+    }
+    _mm512_storeu_si512(z+i,result);
+  }
+  if (i<n) loop<T,op>(x+i,y+i,z+i,n-i);
+}
+
 template<Op op>
 __attribute__((target("avx2,f16c")))
 void half_span(const Float16* x, const Float16* y, Float16* z, std::int64_t n) {
@@ -151,6 +177,8 @@ inline dispatch::Binary<T> select() {
   if (route==dispatch::Route::Avx512 || route==dispatch::Route::Avx2) {
     if constexpr (std::is_same_v<T,Float16>)
       if (dispatch::capabilities().f16c) return half_span<op>;
+    if constexpr (std::is_integral_v<T> && sizeof(T)<=2 && (op!=Op::Mul || sizeof(T)==2))
+      if (route==dispatch::Route::Avx512 && dispatch::capabilities().avx512bw) return narrow_integer<T,op>;
     if (route==dispatch::Route::Avx512) return avx512<T,op>;
     return avx2<T,op>;
   }

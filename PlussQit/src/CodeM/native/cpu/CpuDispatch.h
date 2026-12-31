@@ -11,6 +11,7 @@ struct Features {
   bool avx2 = false;
   bool avx512f = false;
   bool f16c = false;
+  bool avx512bw = false;
 };
 
 constexpr bool can_read_xcr0(std::uint32_t ecx) noexcept {
@@ -23,7 +24,9 @@ constexpr Features decode_x86(std::uint32_t ecx, std::uint32_t ebx7, std::uint64
   const bool ymm = can_read_xcr0(ecx) && (xcr0 & 0x6) == 0x6;
   const bool avx2 = ymm && (ebx7 & (1u << 5));
   const bool zmm = (xcr0 & 0xe0) == 0xe0; // mask, upper ZMM, high registers
-  return {false, avx2, avx2 && zmm && (ebx7 & (1u << 16)), ymm && (ecx & (1u << 29))};
+  const bool foundation = avx2 && zmm && (ebx7 & (1u << 16));
+  return {false, avx2, foundation, ymm && (ecx & (1u << 29)),
+          foundation && (ebx7 & (1u << 30))};
 }
 
 enum class Route { Baseline, Neon, Avx2, Avx512, Accelerate };

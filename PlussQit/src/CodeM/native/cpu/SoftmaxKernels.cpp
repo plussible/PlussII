@@ -1,3 +1,4 @@
+#include "ExtremaSpan.h"
 #include "NarrowMath.h"
 #include "VectorMath.h"
 #include "CodeM/native/cpu/SoftmaxKernels.h"
@@ -97,15 +98,18 @@ static bool rows_fast_(const T* ap, T* op, std::int64_t outer, std::int64_t dsiz
         for (std::int64_t i = 0; i < dsize; ++i) mx = std::max(mx, x[i]);
       }
 #else
-      T lane[8];
-      for (int k = 0; k < 8; ++k) lane[k] = -std::numeric_limits<T>::infinity();
-      std::int64_t d = 0;
-      for (; d + 8 <= dsize; d += 8) {
-        for (int k = 0; k < 8; ++k) lane[k] = x[d + k] > lane[k] ? x[d + k] : lane[k];
+      T mx;
+      if (!extrema::reduce<true>(x,dsize,mx)) {
+        T lane[8];
+        for (int k = 0; k < 8; ++k) lane[k] = -std::numeric_limits<T>::infinity();
+        std::int64_t d = 0;
+        for (; d + 8 <= dsize; d += 8) {
+          for (int k = 0; k < 8; ++k) lane[k] = x[d + k] > lane[k] ? x[d + k] : lane[k];
+        }
+        mx = lane[0];
+        for (int k = 1; k < 8; ++k) mx = lane[k] > mx ? lane[k] : mx;
+        for (; d < dsize; ++d) mx = x[d] > mx ? x[d] : mx;
       }
-      T mx = lane[0];
-      for (int k = 1; k < 8; ++k) mx = lane[k] > mx ? lane[k] : mx;
-      for (; d < dsize; ++d) mx = x[d] > mx ? x[d] : mx;
 #endif
       // For logsumexp, avoid inf - inf. Softmax retains its NaN rule
       // for rows with +inf or with no finite logits.

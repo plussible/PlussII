@@ -95,4 +95,21 @@ T neon(const T* p,std::int64_t n) {
   return finish<Max>(p,i,n,value);
 }
 #endif
+template<bool Max,class T>
+inline bool reduce(const T* p,std::int64_t n,T& value) {
+  if (n<64) return false;
+  const auto route=dispatch::arithmetic().selected.route;
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+  if (route==dispatch::Route::Avx2 || route==dispatch::Route::Avx512) {
+    value=avx2<Max>(p,n);
+    return true;
+  }
+#elif defined(__aarch64__)
+  if (route==dispatch::Route::Neon || route==dispatch::Route::Accelerate) {
+    value=neon<Max>(p,n);
+    return true;
+  }
+#endif
+  return false;
+}
 } // namespace pluss::codem::native::cpu::extrema

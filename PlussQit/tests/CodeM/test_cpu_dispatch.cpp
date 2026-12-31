@@ -39,6 +39,10 @@ void policy_tests() {
   check(!d::decode_x86(avx, 1u << 5, 0xe6).avx512f, "absent AVX-512F");
   const auto x86 = d::decode_x86(avx, both, 0xe6);
   check(x86.avx2 && x86.avx512f, "full register state");
+  constexpr auto bw=1u<<30;
+  check(!x86.avx512bw && d::decode_x86(avx,both|bw,0xe6).avx512bw,"AVX-512BW bit");
+  check(!d::decode_x86(avx,(1u<<5)|bw,0xe6).avx512bw,"BW without foundation");
+  check(!d::decode_x86(avx,both|bw,0x66).avx512bw,"BW without OS state");
   using R = d::Route;
   d::Variants v{x86, false};
   check(d::select(x86, v, "").route == R::Avx512, "full x86 selection");

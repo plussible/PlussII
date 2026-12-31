@@ -12,13 +12,17 @@
 #endif
 
 namespace pluss::codem::native::cpu::math_span {
-enum class Op { exp, log, sin, cos, tanh, sqrt };
+enum class Op { exp, log, sin, cos, tanh, sqrt, sigmoid };
 
 template<Op op, class T>
 inline T scalar(T x) {
   // Some float libm implementations lose two ULP even in scalar tails.
   if constexpr (std::is_same_v<T,float> && op!=Op::sqrt)
     return static_cast<float>(scalar<op>(static_cast<double>(x)));
+  if constexpr (op == Op::sigmoid) {
+    const T z=std::exp(-std::abs(x));
+    return (x<0 ? z : T(1))/(T(1)+z);
+  }
   if constexpr (op == Op::exp) return std::exp(x);
   if constexpr (op == Op::log) return std::log(x);
   if constexpr (op == Op::sin) return std::sin(x);
@@ -110,9 +114,10 @@ PLUSS_MATH_INLINE void floats(const float* input,float* output,std::int64_t n) {
     const I mag=bits & 0x7fffffff;
     I valid;
     F y;
-    if constexpr (op==Op::exp) {
+    if constexpr (op==Op::exp || op==Op::sigmoid) {
       valid=mag<=std::bit_cast<int>(87.f);
-      const F x=valid ? src : 0.f;
+      F x=valid ? src : 0.f;
+      if constexpr (op==Op::sigmoid) x=-std::bit_cast<F>(mag & valid);
       const F encoded=x*0x1.715476p0f+0x1.8p23f;
       const F k=encoded-0x1.8p23f;
       const F r=(x-k*0.693145751953125f)-k*1.4286068203094172e-6f;
@@ -122,6 +127,7 @@ PLUSS_MATH_INLINE void floats(const float* input,float* output,std::int64_t n) {
       const F b=1.f/24+r*(1.f/120);
       const F c=1.f/720+r*(1.f/5040)+t*(1.f/40320);
       y=scale*(1.f+(r+t*(a+t*(b+t*c))));
+      if constexpr (op==Op::sigmoid) y=((bits<0) ? y : 1.f)/(1.f+y);
     } else if constexpr (op==Op::log) {
       normal_positive(bits,valid);
       const I normalized=valid ? bits : 0x3f800000;
@@ -214,6 +220,7 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
       if constexpr (hyper) valid=mag<=std::bit_cast<std::int64_t>(20.);
       D a=std::bit_cast<D>((hyper ? mag : raw) & valid);
       if constexpr (hyper) a*=2.;
+      if constexpr (op==Op::sigmoid) a=-std::bit_cast<D>(mag & valid);
       // Rounding bias also puts the integer exponent in the low mantissa.
       constexpr double bias=0x1.8p52;
       const D encoded=a*0x1.71547652b82fep+0+bias;
@@ -231,7 +238,10 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
         const D em1=(scale-1.)+scale*residual;
         const D magnitude=em1/(em1+2.);
         y=std::bit_cast<D>(std::bit_cast<I>(magnitude) | (raw & (-0x7fffffffffffffffLL-1)));
-      } else y=scale*(1.+residual);
+      } else {
+        y=scale*(1.+residual);
+        if constexpr (op==Op::sigmoid) y=((raw<0) ? y : 1.)/(1.+y);
+      }
     }
     V result=__builtin_convertvector(y,V);
     if (all_valid(valid)) [[likely]] std::memcpy(output+i,&result,sizeof(result));
