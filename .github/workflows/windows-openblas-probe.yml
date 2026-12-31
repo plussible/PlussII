@@ -1,0 +1,98 @@
+name: Windows OpenBLAS gate
+
+# Runs the BLAS and LAPACK gate (tools/openblas_gate.cpp) against a dependency pack's Windows OpenBLAS, once with the kernels it
+# picks and once with each kernel forced, at one and two threads. A GitHub-hosted machine's CPU is not chosen, so several machines
+# are run side by side, and each prints its CPU, so the ones that stop can be told from the ones that pass.
+on:
+  workflow_dispatch:
+    inputs:
+      pack:
+        description: "pack release, as in plussmap.toml"
+        default: deps-10
+      machines:
+        description: "how many machines (1 to 20)"
+        default: "20"
+
+jobs:
+  gate:
+    strategy:
+      fail-fast: false
+      matrix:
+        replica: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    if: ${{ matrix.replica <= fromJSON(inputs.machines) }}
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      PACK: ${{ inputs.pack }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+
+      - name: Download the pack
+        shell: bash
+        run: |
+          curl -fsSL -o pack.tar.gz "https://github.com/plussible/PlussII/releases/download/${PACK}/plussii-${PACK}-Windows-AMD64.tar.gz"
+          sha256sum pack.tar.gz
+          tar -xzf pack.tar.gz
+          ls "plussii-${PACK}-Windows-AMD64/lib" | head -20
+
+      - name: Build the gate
+        shell: bash
+        run: |
+          clang++ -O2 -std=c++17 -mxsave -fms-runtime-lib=dll tools/openblas_gate.cpp -I"plussii-${PACK}-Windows-AMD64/include/openblas" "plussii-${PACK}-Windows-AMD64/lib/openblas.lib" -Wl,/NODEFAULTLIB:libcmt -o gate.exe
+
+      - name: Run it with every kernel, at one and two threads
+        shell: bash
+        run: |
+          for core in default HASWELL ZEN SANDYBRIDGE NEHALEM; do
+            for threads in 1 2; do
+              echo "::group::kernel=$core threads=$threads"
+              if [ "$core" = default ]; then unset OPENBLAS_CORETYPE; else export OPENBLAS_CORETYPE=$core; fi
+              OPENBLAS_NUM_THREADS=$threads ./gate.exe > out.txt 2>&1
+              status=$?
+              cat out.txt
+              echo "RESULT kernel=$core threads=$threads status=$status"
+              echo "::endgroup::"
+              echo "RESULT kernel=$core threads=$threads status=$status core=$(grep -m1 '^core:' out.txt | cut -c7-) cpu=$(grep -m1 '^cpu:' out.txt | cut -c6-60)" >> summary.txt
+              grep -q "^EXCEPTION" out.txt && cp out.txt "failed_${core}_${threads}.txt"
+            done
+          done
+          echo "---- summary"; cat summary.txt
+
+      - name: Name the function that stopped
+        if: always()
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for f in failed_*.txt; do
+            rva=$(sed -n 's/.*rip_rva=\(0x[0-9A-Fa-f]*\).*/\1/p' "$f" | head -1)
+            base=$(llvm-objdump -p gate.exe | sed -n 's/.*ImageBase[[:space:]]*\(0x[0-9A-Fa-f]*\).*/\1/p' | head -1)
+            echo "== $f  rva=$rva  link-time imagebase=$base"
+            llvm-nm -n --defined-only gate.exe > symbols.txt 2>/dev/null
+            python3 - "$rva" "$base" <<'PY'
+          import sys
+          rva, base = int(sys.argv[1], 16), int(sys.argv[2], 16)
+          want = base + rva
+          best = None
+          for line in open("symbols.txt", errors="replace"):
+              parts = line.split()
+              if len(parts) < 3: continue
+              try: addr = int(parts[0], 16)
+              except ValueError: continue
+              if addr <= want: best = (addr, parts[2])
+              else: break
+          print("nearest symbol:", best[1] if best else "none", "+0x%X" % (want - best[0]) if best else "")
+          PY
+          done
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-${{ matrix.replica }}
+          path: |
+            summary.txt
+            failed_*.txt
+          if-no-files-found: ignore
