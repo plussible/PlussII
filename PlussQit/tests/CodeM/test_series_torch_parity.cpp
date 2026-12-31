@@ -5,6 +5,7 @@
 #include <pluss/pluss.h>
 
 #include <cmath>
+#include <numbers>
 #include <string>
 #include <cstdint>
 #include <limits>
@@ -26,7 +27,7 @@ TEST_CASE("series parity: frac, angle, copysign and signed zero", "[series][pari
   CHECK_THAT(f[0], WithinAbs(-0.5, 1e-15));
   CHECK_THAT(f[1], WithinAbs(0.5, 1e-15));
   const auto a = v.angle().host<double>();
-  CHECK_THAT(a[0], WithinAbs(M_PI, 1e-15));
+  CHECK_THAT(a[0], WithinAbs(std::numbers::pi, 1e-15));
   CHECK(a[2] == 0.0);  // -0.0 is not negative
   const auto one = pluss::make_series(std::vector<double>{1.0, 1.0}, {2});
   const auto s = pluss::make_series(std::vector<double>{-0.0, 0.0}, {2});

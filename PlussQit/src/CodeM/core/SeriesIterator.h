@@ -36,55 +36,108 @@ public:
   // Parallel or sequential index traversal. Callback receives:
   // (linear_index, a_offset_elems, b_offset_elems, out_offset_elems)
   void for_each_index(const std::function<void(std::int64_t, std::int64_t, std::int64_t, std::int64_t)>& fn) const;
+  // Keep the existing std::function ABI. Concrete callbacks can instead
+  // inline the operation into contiguous, broadcast and strided inner loops.
+  template<class Fn>
+  void for_each_index(Fn&& fn) const {
+    for_each_span_<false>([&](auto at,auto,auto a,auto b,auto o,auto n,auto,auto sa,auto sb,auto so) {
+      if (sa==1 && sb==1 && so==1) {
+        for (std::int64_t i=0;i<n;++i) fn(at+i,a+i,b+i,o+i);
+      } else if (sa==1 && sb==0 && so==1) {
+        for (std::int64_t i=0;i<n;++i) fn(at+i,a+i,b,o+i);
+      } else if (sa==0 && sb==1 && so==1) {
+        for (std::int64_t i=0;i<n;++i) fn(at+i,a,b+i,o+i);
+      } else {
+        for (std::int64_t i=0;i<n;++i) fn(at+i,a+i*sa,b+i*sb,o+i*so);
+      }
+    });
+  }
+
+  template<class Fn>
+  void for_each_index_ternary(Fn&& fn) const {
+    for_each_span_<true>([&](auto at,auto m,auto a,auto b,auto o,auto n,auto sm,auto sa,auto sb,auto so) {
+      if (sm==1 && sa==1 && sb==1 && so==1) {
+        for (std::int64_t i=0;i<n;++i) fn(at+i,m+i,a+i,b+i,o+i);
+      } else {
+        for (std::int64_t i=0;i<n;++i) fn(at+i,m+i*sm,a+i*sa,b+i*sb,o+i*so);
+      }
+    });
+  }
+
   // The same traversal a run at a time, for kernels that write a contiguous output: fn(linear_index, a_offset,
   // b_offset, length, a_stride, b_stride) covers `length` elements along the innermost dimension, so that the kernel's
   // own loop over them can be vectorised. Long traversals are split between threads.
   template <class Fn>
   void for_each_run(Fn&& fn) const {
-    constexpr std::int64_t kElementsPerBlock = 1 << 16;  // below this a block is not worth another thread
+    for_each_span_<false>([&](auto at,auto,auto a,auto b,auto,auto n,auto,auto sa,auto sb,auto) {
+      fn(at,a,b,n,sa,sb);
+    },1<<16,1<<16);
+  }
+  void for_each_index_ternary(const std::function<void(std::int64_t, std::int64_t, std::int64_t, std::int64_t, std::int64_t)>& fn) const;
+
+private:
+  // Compute rank-dependent offsets once per worker, then carry only at
+  // row boundaries. The inline callback does no per-element index division.
+  template<bool Masked,class Fn>
+  void for_each_span_(Fn&& fn,std::int64_t threshold=1<<18,std::int64_t grain=1<<14) const {
     const std::int64_t total = numel();
     const std::size_t rank = shape_.size();
     if (total <= 0) return;
     if (rank == 0) {
-      fn(0, 0, 0, 1, 0, 0);
+      const std::int64_t z=0;
+      fn(z,z,z,z,z,total,z,z,z,z);
       return;
     }
     const std::int64_t inner = shape_[rank - 1];
     const std::int64_t sa = a_strides_[rank - 1];
     const std::int64_t sb = b_strides_[rank - 1];
-    pluss::msharp::parallel_for(0, total, kElementsPerBlock, [&](std::int64_t begin, std::int64_t end) {
+    const auto so=o_strides_.back();
+    const auto sm=Masked ? m_strides_.back() : 0;
+    auto body=[&](std::int64_t begin, std::int64_t end) {
+      if (rank==1) {
+        fn(begin,begin*sm,begin*sa,begin*sb,begin*so,end-begin,sm,sa,sb,so);
+        return;
+      }
       std::vector<std::int64_t> index(rank, 0);
       std::int64_t rest = begin;
       for (std::size_t d = rank; d-- > 0;) {
         index[d] = rest % shape_[d];
         rest /= shape_[d];
       }
+      std::int64_t m=0, o=0;
       std::int64_t a = 0;
       std::int64_t b = 0;
       for (std::size_t d = 0; d < rank; ++d) {
+        if constexpr (Masked) m+=index[d]*m_strides_[d];
+        o+=index[d]*o_strides_[d];
         a += index[d] * a_strides_[d];
         b += index[d] * b_strides_[d];
       }
       for (std::int64_t at = begin; at < end;) {
         const std::int64_t length = std::min(end - at, inner - index[rank - 1]);
-        fn(at, a, b, length, sa, sb);
+        fn(at,m,a,b,o,length,sm,sa,sb,so);
+        if constexpr (Masked) m+=length*sm;
+        o+=length*so;
         at += length;
         a += length * sa;
         b += length * sb;
         index[rank - 1] += length;
         // Carry into the outer dimensions.
         for (std::size_t d = rank - 1; d > 0 && index[d] == shape_[d]; --d) {
+          if constexpr (Masked) m+=m_strides_[d-1]-shape_[d]*m_strides_[d];
+          o+=o_strides_[d-1]-shape_[d]*o_strides_[d];
           a += a_strides_[d - 1] - shape_[d] * a_strides_[d];
           b += b_strides_[d - 1] - shape_[d] * b_strides_[d];
           index[d] = 0;
           ++index[d - 1];
         }
       }
-    });
+    };
+    if (total<threshold) body(0,total);
+    else pluss::msharp::parallel_for(0,total,grain,body);
   }
-  // (linear_index, m_off, a_off, b_off, out_off)
-  void for_each_index_ternary(const std::function<void(std::int64_t, std::int64_t, std::int64_t, std::int64_t, std::int64_t)>& fn) const;
 
+public:
   static std::vector<std::int64_t> broadcast_shape(std::span<const std::int64_t> a,
                                                   std::span<const std::int64_t> b);
 

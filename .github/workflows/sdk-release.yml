@@ -151,13 +151,37 @@ jobs:
       # so users install nothing.
       - name: Build and package with pluss
         shell: bash
-        run: tool/pluss package ${{ matrix.cuda == 'on' && '--with cuda --suffix cuda' || (matrix.mps == 'on' && '--suffix mps' || (runner.os == 'macOS' && '--without mps' || '')) }} --out dist
+        run: tool/pluss package --build-dir build_series_sdk ${{ matrix.cuda == 'on' && '--with cuda --suffix cuda' || (matrix.mps == 'on' && '--suffix mps' || (runner.os == 'macOS' && '--without mps' || '')) }} --out dist
 
       - name: Check that nothing in the download points at this machine
         shell: bash
         run: |
           python -c "import glob, zipfile; zipfile.ZipFile(glob.glob('dist/*.zip')[0]).extractall('staged')"
           python tools/check_distribution_relocation.py "$(echo staged/*)" "$GITHUB_WORKSPACE" "$PLUSS_CACHE_DIR"
+
+      - name: Verify Series CPU routes and numerical contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          prefix="$(echo staged/*)"
+          if [ "$RUNNER_OS" != "Windows" ]; then chmod +x "$prefix/bin/pluss"; fi
+          python tools/test_series_cpu_gate.py
+          python tools/check_series_cpu.py "$prefix" --logs series-checks
+          features=()
+          if [ "${{ matrix.cuda }}" = "on" ]; then features=(--with cuda); fi
+          if [ "$RUNNER_OS" = macOS ] && [ "${{ matrix.mps }}" != "on" ]; then features=(--without mps); fi
+          bash tools/check_series_kernels.sh build_series_sdk series-checks "${features[@]}"
+          # Shared runners record a sample. Only like-for-like dedicated runs gate elapsed time.
+          python tools/series_cpu_regression.py --build-dir build_series_sdk --output series-checks/performance --quick --rounds 1 -- "${features[@]}"
+
+      - name: Retain Series verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: series-checks-${{ matrix.name }}
+          path: series-checks/
+          retention-days: 7
+          if-no-files-found: warn
 
       - name: Verify let with the packaged Pluss CLI
         shell: bash

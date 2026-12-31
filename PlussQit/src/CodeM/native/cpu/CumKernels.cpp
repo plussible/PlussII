@@ -1,3 +1,5 @@
+#include "AxisBlocks.h"
+#include "CodeM/core/Float8.h"
 #include "CodeM/native/cpu/CumKernels.h"
 #include "CodeM/core/Errors.h"
 #include "CodeM/core/Half.h"
@@ -21,76 +23,74 @@ static void outer_reduce_inner(const Series& a, std::int64_t dim, std::int64_t& 
   inner = 1; for (std::int64_t i=dim+1;i<nd;++i) inner *= sz[(size_t)i];
 }
 
-template <class T, class Op>
-static void cum_impl(const Series& a, std::int64_t dim, Series& out, Op&& op, T init) {
-  PLUSS_CHECK(a.is_contiguous() && out.is_contiguous(), "cum: requires contiguous");
-  std::int64_t outer, reduce, inner;
-  outer_reduce_inner(a, dim, outer, reduce, inner);
-  const T* ap = reinterpret_cast<const T*>(a.raw_data());
-  T* optr = reinterpret_cast<T*>(out.raw_data());
-  for (std::int64_t o=0; o<outer; ++o) {
-    for (std::int64_t i=0; i<inner; ++i) {
-      T acc = init;
-      const std::int64_t base = o*reduce*inner + i;
-      for (std::int64_t r=0; r<reduce; ++r) {
-        const std::int64_t idx = base + r*inner;
-        acc = op(acc, ap[idx], r);
-        optr[idx] = acc;
+// Narrow inputs accumulate in FP32. Signed integers use unsigned intermediates
+// so wrapping arithmetic never invokes signed overflow.
+template<bool Product,class T,class Load,class Store>
+static void scan(const Series& a,Series& out,std::int64_t outer,std::int64_t width,
+                 std::int64_t inner,Load load,Store store) {
+  if (!a.numel()) return;
+  const auto* x=reinterpret_cast<const T*>(a.raw_data());
+  auto* y=reinterpret_cast<T*>(out.raw_data());
+  using Acc=decltype(load(T{}));
+  auto combine=[](Acc u,Acc v) {
+    if constexpr (Product) return u*v;
+    else return u+v;
+  };
+  axis_blocks(outer,width,inner,[&](auto base,auto,auto n) {
+    if (n==1) {
+      Acc acc=load(x[base]);
+      y[base]=x[base];
+      for (std::int64_t k=1;k<width;++k) {
+        const auto i=base+k*inner;
+        acc=combine(acc,load(x[i]));
+        y[i]=store(acc);
+      }
+      return;
+    }
+    Acc lanes[axis_lanes];
+    for (std::int64_t j=0;j<n;++j) {
+      lanes[j]=load(x[base+j]);
+      y[base+j]=x[base+j];
+    }
+    for (std::int64_t k=1;k<width;++k) {
+      const auto start=base+k*inner;
+      for (std::int64_t j=0;j<n;++j) {
+        lanes[j]=combine(lanes[j],load(x[start+j]));
+        y[start+j]=store(lanes[j]);
       }
     }
-  }
+  });
 }
 
-void cumsum_dim(const Series& a, std::int64_t dim, Series& out) {
-  PLUSS_CHECK(a.scalar_type()==out.scalar_type(), "cumsum: dtype mismatch");
+template<bool Product>
+static void dispatch_scan(const Series& a,std::int64_t dim,Series& out) {
+  PLUSS_CHECK(a.is_contiguous() && out.is_contiguous() && a.scalar_type()==out.scalar_type(),"scan: incompatible storage");
+  std::int64_t outer,width,inner;
+  outer_reduce_inner(a,dim,outer,width,inner);
+  auto identity=[](auto v){return v;};
+  auto run=[&]<class T>(T,auto load,auto store) {
+    scan<Product,T>(a,out,outer,width,inner,load,store);
+  };
   switch (a.scalar_type()) {
-    case ScalarType::Float64:
-      cum_impl<double>(a, dim, out, [](double acc, double x, std::int64_t r){ return (r==0)? x : (acc+x); }, 0.0);
-      return;
-    case ScalarType::Float32:
-      cum_impl<float>(a, dim, out, [](float acc, float x, std::int64_t r){ return (r==0)? x : (acc+x); }, 0.0f);
-      return;
-    case ScalarType::Complex128:
-      cum_impl<Complex128>(a, dim, out, [](Complex128 acc, Complex128 x, std::int64_t r){ return (r==0)? x : (acc+x); }, Complex128(0.0, 0.0));
-      return;
-    case ScalarType::Complex64:
-      cum_impl<Complex64>(a, dim, out, [](Complex64 acc, Complex64 x, std::int64_t r){ return (r==0)? x : (acc+x); }, Complex64(0.0f, 0.0f));
-      return;
-    case ScalarType::Int64:
-      cum_impl<std::int64_t>(a, dim, out, [](std::int64_t acc, std::int64_t x, std::int64_t r){ return (r==0)? x : (acc+x); }, 0);
-      return;
-    case ScalarType::Int32:
-      cum_impl<std::int32_t>(a, dim, out, [](std::int32_t acc, std::int32_t x, std::int64_t r){ return (r==0)? x : static_cast<std::int32_t>(acc+x); }, 0);
-      return;
-    default: break;
+    case ScalarType::Float64: return run(double{},identity,identity);
+    case ScalarType::Float32: return run(float{},identity,identity);
+    case ScalarType::Float16: return run(Float16{},float16_to_float,float16_from_float);
+    case ScalarType::BFloat16: return run(BFloat16{},bfloat16_to_float,bfloat16_from_float);
+    case ScalarType::Float8E4M3FN: return run(Float8E4M3FN{},float8e4m3fn_to_float,float8e4m3fn_from_float);
+    case ScalarType::Float8E5M2: return run(Float8E5M2{},float8e5m2_to_float,float8e5m2_from_float);
+    case ScalarType::Complex128: return run(Complex128{},identity,identity);
+    case ScalarType::Complex64: return run(Complex64{},identity,identity);
+    case ScalarType::UInt64: return run(std::uint64_t{},identity,identity);
+    case ScalarType::Int64: return run(std::int64_t{},[](auto x){return std::uint64_t(x);},[](auto x){return std::int64_t(x);});
+    case ScalarType::Int32: return run(std::int32_t{},[](auto x){return std::uint32_t(x);},[](auto x){return std::int32_t(x);});
+    default: throw_error("scan: expected promoted integer or floating storage");
   }
-  throw_error("cumsum: dtype not implemented");
 }
 
-void cumprod_dim(const Series& a, std::int64_t dim, Series& out) {
-  PLUSS_CHECK(a.scalar_type()==out.scalar_type(), "cumprod: dtype mismatch");
-  switch (a.scalar_type()) {
-    case ScalarType::Float64:
-      cum_impl<double>(a, dim, out, [](double acc, double x, std::int64_t r){ return (r==0)? x : (acc*x); }, 1.0);
-      return;
-    case ScalarType::Float32:
-      cum_impl<float>(a, dim, out, [](float acc, float x, std::int64_t r){ return (r==0)? x : (acc*x); }, 1.0f);
-      return;
-    case ScalarType::Complex128:
-      cum_impl<Complex128>(a, dim, out, [](Complex128 acc, Complex128 x, std::int64_t r){ return (r==0)? x : (acc*x); }, Complex128(1.0, 0.0));
-      return;
-    case ScalarType::Complex64:
-      cum_impl<Complex64>(a, dim, out, [](Complex64 acc, Complex64 x, std::int64_t r){ return (r==0)? x : (acc*x); }, Complex64(1.0f, 0.0f));
-      return;
-    case ScalarType::Int64:
-      cum_impl<std::int64_t>(a, dim, out, [](std::int64_t acc, std::int64_t x, std::int64_t r){ return (r==0)? x : (acc*x); }, 1);
-      return;
-    case ScalarType::Int32:
-      cum_impl<std::int32_t>(a, dim, out, [](std::int32_t acc, std::int32_t x, std::int64_t r){ return (r==0)? x : static_cast<std::int32_t>(acc*x); }, 1);
-      return;
-    default: break;
-  }
-  throw_error("cumprod: dtype not implemented");
+void cumsum_dim(const Series& a,std::int64_t dim,Series& out) {
+  dispatch_scan<false>(a,dim,out);
 }
-
-} // namespace
+void cumprod_dim(const Series& a,std::int64_t dim,Series& out) {
+  dispatch_scan<true>(a,dim,out);
+}
+} // namespace pluss::codem::native::cpu

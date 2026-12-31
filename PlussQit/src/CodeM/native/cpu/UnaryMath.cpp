@@ -1,3 +1,6 @@
+#include "NarrowMath.h"
+#include <array>
+#include "VectorMath.h"
 #include "CodeM/core/Errors.h"
 #include "CodeM/core/SeriesSlim.h"
 #include "CodeM/core/ScalarType.h"
@@ -46,6 +49,22 @@ static void unary_apply_convert(const Series& a, Series& out, ToF&& to_f, FromF&
     const auto n = out.numel();
     auto* op = reinterpret_cast<OutT*>(out.raw_data());
     const auto* ap = reinterpret_cast<const InT*>(a.raw_data());
+    // Each FP8 format has only 256 bit patterns. Decode, evaluate and
+    // round each pattern once per operation instead of once per element.
+    if constexpr (sizeof(InT)==1 && sizeof(OutT)==1) {
+      if (n>=256 && std::fegetround()==FE_TONEAREST) {
+        static const auto table=[&] {
+          std::array<OutT,256> values{};
+          for (int i=0;i<256;++i)
+            values[i]=from_f(fn(to_f(InT{static_cast<std::uint8_t>(i)})));
+          return values;
+        }();
+        for_each_chunk_(n,[&](auto first,auto end) {
+          for (auto j=first;j<end;++j) op[j]=table[ap[j].x];
+        });
+        return;
+      }
+    }
     for_each_chunk_(n, [&](std::int64_t b0, std::int64_t b1) {
 #if defined(__clang__)
 #pragma clang loop vectorize(enable)
@@ -111,18 +130,100 @@ static bool vector_math_(const Series& a, Series& out, Vv&& vv) {
 #define PLUSS_VV_(T, VV)
 #endif
 
+template<math_span::Op operation, class T>
+static bool apply_math(const Series& a, Series& out) {
+  if (!fast_contiguous_unary_ok_(a,out) || a.numel()<8) return false;
+  const auto* input=reinterpret_cast<const T*>(a.raw_data());
+  auto* output=reinterpret_cast<T*>(out.raw_data());
+  for_each_chunk_(a.numel(), [&](auto first,auto end) {
+    math_span::apply<operation>(input+first,output+first,end-first);
+  });
+  return true;
+}
+
+// Decompose finite complex tiles into the same real spans as the public
+// real operators. Keep scalar libm at branch cuts, poles and extreme scales.
+template<class C, math_span::Op op, class Scalar>
+static void complex_math(const Series& a, Series& out, Scalar fallback) {
+  using T=typename C::value_type;
+  using math_span::Op;
+  if (!fast_contiguous_unary_ok_(a,out) || a.numel()<16 ||
+      std::fegetround()!=FE_TONEAREST ||
+      dispatch::arithmetic().selected.route==dispatch::Route::Baseline) {
+    unary_apply<C>(a,out,fallback);
+    return;
+  }
+  const auto* x=reinterpret_cast<const C*>(a.raw_data());
+  auto* y=reinterpret_cast<C*>(out.raw_data());
+  pluss::msharp::parallel_for(0,a.numel(),8192,[&](std::int64_t first,std::int64_t last) {
+    constexpr int tile=256;
+    alignas(64) T angle[tile], arg[tile], sine[tile], cosine[tile], e[tile], t[tile];
+    bool regular[tile];
+    for (auto base=first;base<last;base+=tile) {
+      const int n=int(std::min<std::int64_t>(tile,last-base));
+      for (int j=0;j<n;++j) {
+        const C z=x[base+j];
+        constexpr bool trig=op==Op::sin || op==Op::cos;
+        T u=trig ? z.imag() : z.real();
+        T v=trig ? z.real() : z.imag();
+        bool ok=std::abs(u)<=20 && std::abs(v)<=20;
+        if constexpr (op==Op::log) {
+          // Avoid cancellation near the unit circle and retain atan2's
+          // convention for the signed imaginary zero on the negative axis.
+          const T norm=ok ? u*u+v*v : 0;
+          ok=norm>=std::numeric_limits<T>::min() && (norm<.5 || norm>2);
+          arg[j]=ok ? norm : T(1);
+        } else {
+          angle[j]=ok ? v : 0;
+          arg[j]=ok ? u : 0;
+        }
+        regular[j]=ok;
+      }
+      if constexpr (op==Op::log) {
+        math_span::apply<Op::log>(arg,e,n);
+      } else {
+        math_span::apply<Op::sin>(angle,sine,n);
+        math_span::apply<Op::cos>(angle,cosine,n);
+        math_span::apply<Op::exp>(arg,e,n);
+        if constexpr (op!=Op::exp) math_span::apply<Op::tanh>(arg,t,n);
+      }
+      for (int j=0;j<n;++j) {
+        const C z=x[base+j];
+        if (!regular[j]) { y[base+j]=fallback(z); continue; }
+        if constexpr (op==Op::log) {
+          y[base+j]=C(T(.5)*e[j],std::atan2(z.imag(),z.real()));
+        } else if constexpr (op==Op::exp) {
+          y[base+j]=C(e[j]*cosine[j],e[j]*sine[j]);
+        } else {
+          // sinh(u) = tanh(u) cosh(u) avoids subtracting nearly equal exponentials.
+          T ch=T(.5)*(e[j]+T(1)/e[j]), sh=t[j]*ch;
+          if constexpr (op==Op::sin) y[base+j]=C(sine[j]*ch,cosine[j]*sh);
+          if constexpr (op==Op::cos) y[base+j]=C(cosine[j]*ch,-sine[j]*sh);
+          if constexpr (op==Op::tanh) {
+            T den=sh*sh+cosine[j]*cosine[j];
+            y[base+j]=den<T(.01) ? fallback(z) : C(sh*ch/den,sine[j]*cosine[j]/den);
+          }
+        }
+      }
+    }
+  });
+}
+
 #define DEFINE_UNARY(name, VVD, VVF, EXPR_D, EXPR_F) \
   void name(const Series& a, Series& out) { \
     switch (a.scalar_type()) { \
       case ScalarType::Float64: \
         PLUSS_VV_(double, VVD) \
+        if (apply_math<math_span::Op::name,double>(a,out)) return; \
         unary_apply<double>(a, out, [](double x) { return (EXPR_D); }); \
         return; \
       case ScalarType::Float32: \
         PLUSS_VV_(float, VVF) \
+        if (apply_math<math_span::Op::name,float>(a,out)) return; \
         unary_apply<float>(a, out, [](float x) { return static_cast<float>(EXPR_F); }); \
         return; \
       case ScalarType::Float16: \
+        if (narrow::unary<Float16,math_span::Op::name>(a,out)) return; \
         unary_apply_convert<Float16, Float16>( \
             a, out, \
             [](Float16 x) { return float16_to_float(x); }, \
@@ -130,6 +231,7 @@ static bool vector_math_(const Series& a, Series& out, Vv&& vv) {
             [](float x) { return static_cast<float>(EXPR_F); }); \
         return; \
       case ScalarType::BFloat16: \
+        if (narrow::unary<BFloat16,math_span::Op::name>(a,out)) return; \
         unary_apply_convert<BFloat16, BFloat16>( \
             a, out, \
             [](BFloat16 x) { return bfloat16_to_float(x); }, \
@@ -151,10 +253,10 @@ static bool vector_math_(const Series& a, Series& out, Vv&& vv) {
             [](float x) { return static_cast<float>(EXPR_F); }); \
         return; \
       case ScalarType::Complex64: \
-        unary_apply<Complex64>(a, out, [](Complex64 x) { return static_cast<Complex64>(EXPR_D); }); \
+        complex_math<Complex64, math_span::Op::name>(a, out, [](Complex64 x) { return static_cast<Complex64>(EXPR_D); }); \
         return; \
       case ScalarType::Complex128: \
-        unary_apply<Complex128>(a, out, [](Complex128 x) { return static_cast<Complex128>(EXPR_D); }); \
+        complex_math<Complex128, math_span::Op::name>(a, out, [](Complex128 x) { return static_cast<Complex128>(EXPR_D); }); \
         return; \
       default: \
         break; \
@@ -162,87 +264,7 @@ static bool vector_math_(const Series& a, Series& out, Vv&& vv) {
     throw_error(#name ": dtype not implemented"); \
   }
 
-void exp(const Series& a, Series& out) {
-  switch (a.scalar_type()) {
-    case ScalarType::Float64: {
-      if (fast_contiguous_unary_ok_(a, out)) {
-        const auto n = a.numel();
-        auto* op = reinterpret_cast<double*>(out.raw_data());
-        const auto* ap = reinterpret_cast<const double*>(a.raw_data());
-#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
-        if (n <= static_cast<std::int64_t>(std::numeric_limits<int>::max())) {
-          for_each_chunk_(n, [&](std::int64_t b0, std::int64_t b1) {
-            int nn = static_cast<int>(b1 - b0);
-            vvexp(op + b0, ap + b0, &nn);
-          });
-          return;
-        }
-#endif
-        unary_apply<double>(a, out, [](double x) { return std::exp(x); });
-        return;
-      }
-      unary_apply<double>(a, out, [](double x) { return std::exp(x); });
-      return;
-    }
-    case ScalarType::Float32: {
-      if (fast_contiguous_unary_ok_(a, out)) {
-        const auto n = a.numel();
-        auto* op = reinterpret_cast<float*>(out.raw_data());
-        const auto* ap = reinterpret_cast<const float*>(a.raw_data());
-#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
-        if (n <= static_cast<std::int64_t>(std::numeric_limits<int>::max())) {
-          for_each_chunk_(n, [&](std::int64_t b0, std::int64_t b1) {
-            int nn = static_cast<int>(b1 - b0);
-            vvexpf(op + b0, ap + b0, &nn);
-          });
-          return;
-        }
-#endif
-        unary_apply<float>(a, out, [](float x) { return std::exp(x); });
-        return;
-      }
-      unary_apply<float>(a, out, [](float x) { return std::exp(x); });
-      return;
-    }
-    case ScalarType::Float16:
-      unary_apply_convert<Float16, Float16>(
-          a, out,
-          [](Float16 x) { return float16_to_float(x); },
-          [](float y) { return float16_from_float(y); },
-          [](float x) { return std::exp(x); });
-      return;
-    case ScalarType::BFloat16:
-      unary_apply_convert<BFloat16, BFloat16>(
-          a, out,
-          [](BFloat16 x) { return bfloat16_to_float(x); },
-          [](float y) { return bfloat16_from_float(y); },
-          [](float x) { return std::exp(x); });
-      return;
-    case ScalarType::Float8E4M3FN:
-      unary_apply_convert<Float8E4M3FN, Float8E4M3FN>(
-          a, out,
-          [](Float8E4M3FN x) { return float8e4m3fn_to_float(x); },
-          [](float y) { return float8e4m3fn_from_float(y); },
-          [](float x) { return std::exp(x); });
-      return;
-    case ScalarType::Float8E5M2:
-      unary_apply_convert<Float8E5M2, Float8E5M2>(
-          a, out,
-          [](Float8E5M2 x) { return float8e5m2_to_float(x); },
-          [](float y) { return float8e5m2_from_float(y); },
-          [](float x) { return std::exp(x); });
-      return;
-    case ScalarType::Complex64:
-      unary_apply<Complex64>(a, out, [](Complex64 x) { return std::exp(x); });
-      return;
-    case ScalarType::Complex128:
-      unary_apply<Complex128>(a, out, [](Complex128 x) { return std::exp(x); });
-      return;
-    default: break;
-  }
-  throw_error("exp: dtype not implemented");
-}
-
+DEFINE_UNARY(exp, vvexp, vvexpf, std::exp(x), std::exp(x))
 DEFINE_UNARY(log, vvlog, vvlogf, std::log(x), std::log(x))
 DEFINE_UNARY(sin, vvsin, vvsinf, std::sin(x), std::sin(x))
 DEFINE_UNARY(cos, vvcos, vvcosf, std::cos(x), std::cos(x))

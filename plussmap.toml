@@ -1328,6 +1328,33 @@ pch = "none"
 [target.plussqit_codem_autodiff_tests.windows]
 flags = ["-include", "${project}/PlussQit/tests/support/windows_posix.h"]
 
+[target.plussqit_cpu_dispatch_tests]
+type = "test"
+sources = ["PlussQit/tests/CodeM/test_cpu_dispatch.cpp"]
+deps = ["plussqit_codem"]
+pch = "none"
+
+# Optional, benchmark-only comparison with an installed Highway library.
+[target.series_simd_compare]
+default = false
+sources = ["PlussQit/benchmarks/series_simd_compare.cpp"]
+include = ["PlussQit/benchmarks"]
+deps = ["plussqit_codem"]
+pch = "none"
+
+[target.series_simd_compare.linux]
+link = ["-lhwy"]
+
+[target.series_simd_compare.macos]
+include = ["${env:HWY_PREFIX:-/opt/homebrew/opt/highway}/include"]
+link = ["${env:HWY_PREFIX:-/opt/homebrew/opt/highway}/lib/libhwy.dylib"]
+
+[target.series_cpu_baseline]
+default = false
+sources = ["PlussQit/benchmarks/series_cpu_baseline.cpp"]
+deps = ["plussqit_codem"]
+pch = "none"
+
 # The vector maths of Series (exp, log, sin, cos, softmax, log_softmax, logsumexp) against a double-precision reference. Its own main.
 [target.plussqit_codem_vector_math_tests]
 type = "test"
@@ -2851,4 +2878,52 @@ type = "test"
 sources = ["PlussQit/tests/CodeM/test_series_tape_threads.cpp"]
 deps = ["plussqit_codem"]
 include = ["PlussQit/src"]
+pch = "none"
+
+[target.series_msharp]
+default = false
+sources = ["PlussQit/benchmarks/series_msharp.cpp"]
+deps = ["plussqit_codem"]
+pch = "none"
+
+[target.plussqit_msharp_tests]
+type = "test"
+sources = ["PlussQit/tests/CodeM/test_msharp.cpp"]
+deps = ["plussqit_codem"]
+pch = "none"
+
+[target.plussqit_reduction_accuracy]
+type = "test"
+sources = ["PlussQit/tests/CodeM/test_reduction_accuracy.cpp"]
+deps = ["plussqit_codem"]
+pch = "none"
+
+[target.plussqit_math_accuracy]
+type = "test"
+sources = ["PlussQit/tests/CodeM/test_math_accuracy.cpp"]
+deps = ["plussqit_codem"]
+pch = "none"
+
+[target.plussqit_activation_accuracy]
+type = "test"
+sources = ["PlussQit/tests/CodeM/test_activation_accuracy.cpp"]
+deps = ["plussqit_codem"]
+pch = "none"
+
+[target.series_dtype_audit]
+default = false
+sources = ["PlussQit/benchmarks/series_dtype_audit.cpp"]
+deps = ["plussqit_codem"]
+pch = "none"
+
+[target.plussqit_dtype_accuracy]
+type = "test"
+sources = ["PlussQit/tests/CodeM/test_dtype_accuracy.cpp"]
+deps = ["plussqit_codem"]
+pch = "none"
+
+[target.plussqit_blas_layout]
+default = false
+sources = ["PlussQit/benchmarks/series_blas_layout.cpp"]
+deps = ["plussqit_codem"]
 pch = "none"

@@ -14,6 +14,14 @@ pluss doctor
 Each step prints `[ok]` or `[FAIL]` with what to do. It finds the download and the C++ compiler (`CXX` names another), then builds and runs a small program against the download. CMake, version 3.28 or newer, is checked only when programs are set to be built with it; otherwise it is needed just for folders with a `CMakeLists.txt`. For notebooks use [`pluss kernel check`](cli-kernel/check.md). The exit code is 0 when everything needed to run programs is in place. The test program prints the version, the
 compiler, the system and the compute platforms it can use.
 
+## Series CPU acceleration
+
+The test program uses the linked SDK to run short, dense arithmetic and math checks. The processor and operating system determine usable SIMD features. The SDK determines which variants are built. The rows for FP32, FP64 and FP16 show the routes exercised by those probes. Other operations, shapes and rounding modes can take different routes.
+
+The MSharp budget counts the calling thread and reflects detected hardware, process affinity, CPU quota and a valid `PLUSS_NUM_THREADS` limit. It is a ceiling. The number of busy workers varies by operation. The BLAS line identifies the configured provider. OpenBLAS also reports its core and thread count. A warning appears if that count exceeds the MSharp budget. LAPACK reports build support. Neither provider is benchmarked by this command.
+
+Set `PLUSS_CPU_DISPATCH=baseline` for a deliberate baseline check. Unsupported or unknown overrides produce a warning and fall back safely. Unset the override to restore automatic selection. A fallback alone leaves the numerical test eligible to pass. Incorrect numerical output fails the command. Older SDKs without diagnostic support keep the original sum check.
+
 ## Exit codes
 
 | Code | Meaning |
@@ -44,6 +52,18 @@ compiler:  AppleClang 21.0.0
 system:    macOS arm64
 platforms: cpu, mps
 sum:       6
+
+Series CPU acceleration
+  Usable SIMD       neon
+  Built arithmetic  baseline neon accelerate
+  Dispatch request  auto
+  FP32 add          accelerate [ok]
+  FP64 add          accelerate [ok]
+  FP16 add          neon [ok]
+  FP32 exp          neon [ok]
+  MSharp CPU budget 10 (hardware 10)
+  BLAS provider     Accelerate
+  LAPACK            enabled
 
 Everything needed to run programs is in place.
 CMake is not installed; it is needed only to run or build a project folder that has a CMakeLists.txt.

@@ -1,0 +1,133 @@
+name: Series CPU dispatch
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        env:
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: core.protectNTFS
+          GIT_CONFIG_VALUE_0: 'false'
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            PlussAI
+            PlussMa
+            PlussMic
+            PlussPl
+            PlussQit
+            PlussTils
+            ExLibs
+            cmake
+            docs
+            examples
+            include
+            pluss
+            tools
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare benchmark environment
+        run: |
+          python -m pip install pyyaml numpy threadpoolctl
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update
+            sudo apt-get install -y libcurl4-openssl-dev libx11-dev libxi-dev libfreetype-dev libsqlite3-dev libhwy-dev
+            lscpu | tee machine.txt
+          else
+            powershell -Command "Get-CimInstance Win32_Processor | Format-List Name,NumberOfCores,NumberOfLogicalProcessors" | tee machine.txt
+            curl -fsSL --retry 2 -o highway.tgz https://github.com/google/highway/archive/refs/tags/1.3.0.tar.gz
+            tar xzf highway.tgz
+            cat >>plussmap.toml <<'TOML'
+
+          [target.hwy_windows]
+          default = false
+          sources = ["PlussQit/benchmarks/series_simd_compare.cpp", "highway-1.3.0/hwy/abort.cc", "highway-1.3.0/hwy/per_target.cc", "highway-1.3.0/hwy/print.cc", "highway-1.3.0/hwy/targets.cc", "highway-1.3.0/hwy/timer.cc", "highway-1.3.0/hwy/aligned_allocator.cc"]
+          include = ["PlussQit/benchmarks","highway-1.3.0"]
+          deps = ["plussqit_codem"]
+          pch = "none"
+          TOML
+          fi
+      - name: Bootstrap Pluss
+        run: python tools/bootstrap_pluss.py
+      - name: Verify CPU vector math
+        run: tool/pluss run --target plussqit_codem_vector_math_tests --release --build-dir build_cpu
+      - name: Validate automatic, baseline and forced routes
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          for route in auto baseline avx2 avx512 neon unsupported; do
+            PLUSS_CPU_DISPATCH="$route" tool/pluss run --target plussqit_cpu_dispatch_tests --release --build-dir build_cpu | tee "results/$route.log"
+            grep -q 'dispatch tests passed' "results/$route.log"
+          done
+          grep -q 'selected=baseline rejected=0' results/baseline.log
+          grep -q 'selected=baseline rejected=1' results/unsupported.log
+          if [ "$RUNNER_ARCH" = ARM64 ]; then
+            grep -q 'selected=neon rejected=0' results/auto.log
+          else
+            grep -Eq 'selected=avx(2|512) rejected=0' results/auto.log
+            grep -q 'selected=avx2 rejected=0' results/avx2.log
+          fi
+          echo "::notice::$(grep -h '^request=' results/*.log | paste -sd ';' -)"
+      - name: Audit types
+        run: |
+          set -euo pipefail
+          tool/pluss run --target plussqit_dtype_accuracy --release --build-dir build_cpu
+          PLUSS_CPU_DISPATCH=baseline tool/pluss run --target plussqit_dtype_accuracy --release --build-dir build_cpu
+          for n in 1 2; do
+            PLUSS_NUM_THREADS=$n tool/pluss run --target series_dtype_audit --release --build-dir build_cpu > "results/dtypes-$n.log" 2>"results/rejections-$n.log"
+            python PlussQit/benchmarks/compare_series_dtypes.py "results/dtypes-$n.log" "results/torch-$n.log" --threads "$n"
+            if grep -q 'Sample mismatch' "results/torch-$n.log"; then exit 1; fi
+          done
+      - name: Compare Highway on Windows
+        if: runner.os == 'Windows'
+        run: |
+          set -euo pipefail
+          for i in 1 2 3; do
+            tool/pluss run --target hwy_windows --release --build-dir build_cpu | tee "results/highway-$i.log"
+          done
+      - name: Check SIMD code generation and compare Highway
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          objdump -d -C build_cpu/obj/plussqit_codem/CpuDispatch-*.o > results/instructions.log
+          if [ "$RUNNER_ARCH" = ARM64 ]; then
+            grep -E 'f(add|mul).*v[0-9]+\.(4s|2d)' results/instructions.log > results/neon-instructions.log
+          else
+            grep -E '(vadd|vmul)(ps|pd).*%ymm' results/instructions.log > results/avx2-instructions.log
+            grep -E '(vadd|vmul)(ps|pd).*%zmm' results/instructions.log > results/avx512-instructions.log
+          fi
+          dpkg-query -W libhwy-dev
+          for i in 1 2 3; do
+            tool/pluss run --target series_simd_compare --release --build-dir build_cpu | tee "results/highway-$i.log"
+          done
+      - name: Compare non-matrix Series operations with Torch and NumPy
+        run: |
+          cli=tool/pluss
+          if [ "$RUNNER_OS" = Windows ]; then cli=tool/pluss.exe; fi
+          python PlussQit/benchmarks/run_series_cpu.py baseline --non-matrix --workers 2 --cli "$cli" --revision "$GITHUB_SHA" --build-dir build_cpu
+      - name: Diagnose Windows failures with portable arithmetic
+        if: failure() && runner.os == 'Windows'
+        run: PLUSS_CPU_DISPATCH=baseline tool/pluss.exe run --target series_cpu_baseline --release --build-dir build_cpu -- --non-matrix --values portable.bin
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: series-dispatch-${{ matrix.os }}
+          path: |
+            machine.txt
+            results/*.log
+            baseline/*.json
+            baseline/*.log

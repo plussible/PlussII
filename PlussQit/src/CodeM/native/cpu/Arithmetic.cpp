@@ -1,3 +1,6 @@
+#include "TypedArithmetic.h"
+#include "CodeM/core/Float8.h"
+#include "CodeM/native/cpu/ScalarSpan.h"
 #include "CodeM/core/Errors.h"
 #include "CodeM/core/Half.h"
 #include "CodeM/core/Complex.h"
@@ -13,9 +16,7 @@
 #include <algorithm>
 #include <sstream>
 #include <type_traits>
-#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
-#include <Accelerate/Accelerate.h>
-#endif
+#include "CodeM/native/cpu/CpuDispatch.h"
 
 namespace pluss::codem::native::cpu {
 
@@ -55,90 +56,34 @@ static void fast_contiguous_binary_(const Series& a, const Series& b, Series& ou
   });
 }
 
+// Resolve the operation before MSharp partitions the span.
 template <class T>
-static bool try_accelerate_add_(const Series& a, const Series& b, Series& out) {
-#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
+static void run_span(const Series& a, const Series& b, Series& out,
+                     dispatch::Binary<T> fn, dispatch::Route route) {
   const auto n = out.numel();
-  constexpr std::int64_t kParallelThreshold = (1LL << 20);
-  if constexpr (std::is_same_v<T, float>) {
-    if (n <= 0) return true;
-    const auto* ap = reinterpret_cast<const float*>(a.raw_data());
-    const auto* bp = reinterpret_cast<const float*>(b.raw_data());
-    auto* op = reinterpret_cast<float*>(out.raw_data());
-    if (n < kParallelThreshold) {
-      vDSP_vadd(ap, 1, bp, 1, op, 1, static_cast<vDSP_Length>(n));
-      return true;
-    }
-    const std::int64_t grain = std::max<std::int64_t>(1LL << 18, n / 32);
-    pluss::msharp::parallel_for(0, n, grain, [&](std::int64_t b0, std::int64_t b1) {
-      vDSP_vadd(ap + b0, 1, bp + b0, 1, op + b0, 1, static_cast<vDSP_Length>(b1 - b0));
-    });
-    return true;
+  if (n == 0) return;
+  const auto* x = reinterpret_cast<const T*>(a.raw_data());
+  const auto* y = reinterpret_cast<const T*>(b.raw_data());
+  auto* z = reinterpret_cast<T*>(out.raw_data());
+  if (n < (1LL << 20)) {
+    fn(x, y, z, n);
+    return;
   }
-  if constexpr (std::is_same_v<T, double>) {
-    if (n <= 0) return true;
-    const auto* ap = reinterpret_cast<const double*>(a.raw_data());
-    const auto* bp = reinterpret_cast<const double*>(b.raw_data());
-    auto* op = reinterpret_cast<double*>(out.raw_data());
-    if (n < kParallelThreshold) {
-      vDSP_vaddD(ap, 1, bp, 1, op, 1, static_cast<vDSP_Length>(n));
-      return true;
-    }
-    const std::int64_t grain = std::max<std::int64_t>(1LL << 18, n / 32);
-    pluss::msharp::parallel_for(0, n, grain, [&](std::int64_t b0, std::int64_t b1) {
-      vDSP_vaddD(ap + b0, 1, bp + b0, 1, op + b0, 1, static_cast<vDSP_Length>(b1 - b0));
-    });
-    return true;
-  }
-#endif
-  (void)a; (void)b; (void)out;
-  return false;
+  // A 1 MiB minimum per input gives FP64 twice as many blocks as the
+  // previous fixed element count on Apple Silicon. Keep portable defaults.
+  const std::int64_t minimum = route == dispatch::Route::Accelerate
+      ? (1LL << 20) / sizeof(T) : (1LL << 17);
+  // On two-worker Arm machines larger spans limit contention on the queue.
+  const bool small_arm = route == dispatch::Route::Neon && pluss::msharp::cpu_budget().workers() <= 2;
+  const auto grain = std::max<std::int64_t>(small_arm ? 1LL << 18 : minimum, n / 32);
+  pluss::msharp::parallel_for(0, n, grain, [&](std::int64_t first, std::int64_t end) {
+    fn(x + first, y + first, z + first, end - first);
+  });
 }
-
-template <class T>
-static bool try_accelerate_mul_(const Series& a, const Series& b, Series& out) {
-#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
-  const auto n = out.numel();
-  constexpr std::int64_t kParallelThreshold = (1LL << 20);
-  if constexpr (std::is_same_v<T, float>) {
-    if (n <= 0) return true;
-    const auto* ap = reinterpret_cast<const float*>(a.raw_data());
-    const auto* bp = reinterpret_cast<const float*>(b.raw_data());
-    auto* op = reinterpret_cast<float*>(out.raw_data());
-    if (n < kParallelThreshold) {
-      vDSP_vmul(ap, 1, bp, 1, op, 1, static_cast<vDSP_Length>(n));
-      return true;
-    }
-    const std::int64_t grain = std::max<std::int64_t>(1LL << 18, n / 32);
-    pluss::msharp::parallel_for(0, n, grain, [&](std::int64_t b0, std::int64_t b1) {
-      vDSP_vmul(ap + b0, 1, bp + b0, 1, op + b0, 1, static_cast<vDSP_Length>(b1 - b0));
-    });
-    return true;
-  }
-  if constexpr (std::is_same_v<T, double>) {
-    if (n <= 0) return true;
-    const auto* ap = reinterpret_cast<const double*>(a.raw_data());
-    const auto* bp = reinterpret_cast<const double*>(b.raw_data());
-    auto* op = reinterpret_cast<double*>(out.raw_data());
-    if (n < kParallelThreshold) {
-      vDSP_vmulD(ap, 1, bp, 1, op, 1, static_cast<vDSP_Length>(n));
-      return true;
-    }
-    const std::int64_t grain = std::max<std::int64_t>(1LL << 18, n / 32);
-    pluss::msharp::parallel_for(0, n, grain, [&](std::int64_t b0, std::int64_t b1) {
-      vDSP_vmulD(ap + b0, 1, bp + b0, 1, op + b0, 1, static_cast<vDSP_Length>(b1 - b0));
-    });
-    return true;
-  }
-#endif
-  (void)a; (void)b; (void)out;
-  return false;
-}
-
 
 template <class T, class Op>
-static void binary_apply(const Series& a, const Series& b, Series& out, Op&& op) {
-  if (fast_contiguous_binary_ok_(a,b,out)) { fast_contiguous_binary_<T>(a,b,out,op); return; }
+static void binary_apply(const Series& a, const Series& b, Series& out, Op&& op, dispatch::Binary<T> span = nullptr) {
+  if (!span && fast_contiguous_binary_ok_(a,b,out)) { fast_contiguous_binary_<T>(a,b,out,op); return; }
   SeriesIterator it = SeriesIterator::binary(a, b, out);
   const auto* ap = reinterpret_cast<const T*>(a.raw_data());
   const auto* bp = reinterpret_cast<const T*>(b.raw_data());
@@ -150,6 +95,7 @@ static void binary_apply(const Series& a, const Series& b, Series& out, Op&& op)
     const T* y = bp + bo;
     // The usual shapes (both running, or one of them held) get loops the compiler can vectorise.
     if (sa == 1 && sb == 1) {
+      if (span && n >= 32) return span(x,y,to,n);
       for (std::int64_t i = 0; i < n; ++i) to[i] = op(x[i], y[i]);
     } else if (sa == 1 && sb == 0) {
       const T held = *y;
@@ -164,6 +110,36 @@ static void binary_apply(const Series& a, const Series& b, Series& out, Op&& op)
 }
 
 
+
+// One dispatch per expression, including row broadcasts. The iterator
+// handles outer strides and supplies contiguous runs without expanding rows.
+template<class T, class Op>
+static void arithmetic_apply(const Series& a, const Series& b, Series& out,
+                             dispatch::Binary<T> dispatch::SpanOps<T>::*member, Op op) {
+  const auto& table = dispatch::arithmetic();
+  const auto& ops = [&]() -> const dispatch::SpanOps<T>& {
+    if constexpr (std::is_same_v<T,float>) return table.f32;
+    else return table.f64;
+  }();
+  auto fn = ops.*member;
+  if (fast_contiguous_binary_ok_(a,b,out))
+    return run_span(a,b,out,fn,table.selected.route);
+  // Hold a scalar once for the whole flattened input. No per-row
+  // iterator state, expanded buffer or change to operand order.
+  if (out.numel() == 0) return;
+  if (a.numel() == 1 || b.numel() == 1) {
+    const bool left = a.numel() == 1;
+    const auto& dense = left ? b : a;
+    if (dense.is_contiguous() && out.is_contiguous() && dense.numel() == out.numel()) {
+      const T value = *reinterpret_cast<const T*>((left ? a : b).raw_data());
+      auto* dst = reinterpret_cast<T*>(out.raw_data());
+      const auto* src = reinterpret_cast<const T*>(dense.raw_data());
+      scalar_span(src, dst, out.numel(), value, left, op);
+      return;
+    }
+  }
+  binary_apply<T>(a,b,out,op,fn);
+}
 
 template <class T, class Op>
 static void unary_apply(const Series& a, Series& out, Op&& op) {
@@ -184,6 +160,10 @@ static void unary_apply(const Series& a, Series& out, Op&& op) {
 // Float16/BFloat16: compute in float32 then cast back to storage type.
 template <class HalfT, class FromF32, class ToF32, class Op>
 static void binary_half_apply(const Series& a, const Series& b, Series& out, Op&& op, FromF32&& from, ToF32&& to) {
+  if (fast_contiguous_binary_ok_(a,b,out)) {
+    fast_contiguous_binary_<HalfT>(a,b,out,[&](HalfT x,HalfT y){return from(op(to(x),to(y)));});
+    return;
+  }
   SeriesIterator it = SeriesIterator::binary(a, b, out);
   const auto* ap = reinterpret_cast<const HalfT*>(a.raw_data());
   const auto* bp = reinterpret_cast<const HalfT*>(b.raw_data());
@@ -210,8 +190,10 @@ static void unary_half_apply(const Series& a, Series& out, Op&& op, FromF32&& fr
   void name(const Series& a, const Series& b, const Series& out_) { \
     auto& out = const_cast<Series&>(out_); \
     switch (a.scalar_type()) { \
-      case ScalarType::Float64: binary_apply<double>(a,b,out,[](double x,double y){ return (double)(x OP y); }); return; \
-      case ScalarType::Float32: binary_apply<float>(a,b,out,[](float x,float y){ return (float)(x OP y); }); return; \
+      case ScalarType::Float64: arithmetic_apply<double>(a,b,out,&dispatch::SpanOps<double>::name,[](double x,double y){ return (double)(x OP y); }); return; \
+      case ScalarType::Float32: arithmetic_apply<float>(a,b,out,&dispatch::SpanOps<float>::name,[](float x,float y){ return (float)(x OP y); }); return; \
+      case ScalarType::Float8E4M3FN: binary_half_apply<Float8E4M3FN>(a,b,out,[](float x,float y){ return (float)(x OP y); }, float8e4m3fn_from_float, float8e4m3fn_to_float); return; \
+      case ScalarType::Float8E5M2: binary_half_apply<Float8E5M2>(a,b,out,[](float x,float y){ return (float)(x OP y); }, float8e5m2_from_float, float8e5m2_to_float); return; \
       case ScalarType::Float16: binary_half_apply<Float16>(a,b,out,[](float x,float y){ return (float)(x OP y); }, float16_from_float, float16_to_float); return; \
       case ScalarType::BFloat16: binary_half_apply<BFloat16>(a,b,out,[](float x,float y){ return (float)(x OP y); }, bfloat16_from_float, bfloat16_to_float); return; \
       case ScalarType::Complex64: binary_apply<Complex64>(a,b,out,[](Complex64 x, Complex64 y){ return x OP y; }); return; \
@@ -228,85 +210,57 @@ static void unary_half_apply(const Series& a, Series& out, Op&& op, FromF32&& fr
     } \
   }
 
-DISPATCH_BINARY_INTS(sub, -)
 DISPATCH_BINARY_INTS(div, /)
 
 #undef DISPATCH_BINARY_INTS
 
-void add(const Series& a, const Series& b, const Series& out_) {
-  auto& out = const_cast<Series&>(out_);
-  if (fast_contiguous_binary_ok_(a, b, out)) {
-    switch (a.scalar_type()) {
-      case ScalarType::Float32:
-        if (try_accelerate_add_<float>(a, b, out)) return;
-        break;
-      case ScalarType::Float64:
-        if (try_accelerate_add_<double>(a, b, out)) return;
-        break;
-      default: break;
-    }
-  }
+template<typed::Op op, class T>
+static void typed_apply_(const Series& a, const Series& b, Series& out) {
+  const auto fn = typed::select<T,op>();
+  if (fast_contiguous_binary_ok_(a,b,out))
+    return run_span<T>(a,b,out,fn,dispatch::arithmetic().selected.route);
+  binary_apply<T>(a,b,out,typed::scalar<T,op>,fn);
+}
+
+template<typed::Op op>
+static void pointwise_(const Series& a, const Series& b, Series& out) {
   switch (a.scalar_type()) {
-    case ScalarType::Float64: binary_apply<double>(a,b,out,[](double x,double y){ return x + y; }); return;
-    case ScalarType::Float32: binary_apply<float>(a,b,out,[](float x,float y){ return x + y; }); return;
-    case ScalarType::Float16: binary_half_apply<Float16>(a,b,out,[](float x,float y){ return x + y; }, float16_from_float, float16_to_float); return;
-    case ScalarType::BFloat16: binary_half_apply<BFloat16>(a,b,out,[](float x,float y){ return x + y; }, bfloat16_from_float, bfloat16_to_float); return;
-    case ScalarType::Complex64: binary_apply<Complex64>(a,b,out,[](Complex64 x, Complex64 y){ return x + y; }); return;
-    case ScalarType::Complex128: binary_apply<Complex128>(a,b,out,[](Complex128 x, Complex128 y){ return x + y; }); return;
-    case ScalarType::Int8: binary_apply<std::int8_t>(a,b,out,[](auto x,auto y){ return (std::int8_t)(x + y); }); return;
-    case ScalarType::UInt8: binary_apply<std::uint8_t>(a,b,out,[](auto x,auto y){ return (std::uint8_t)(x + y); }); return;
-    case ScalarType::Int16: binary_apply<std::int16_t>(a,b,out,[](auto x,auto y){ return (std::int16_t)(x + y); }); return;
-    case ScalarType::UInt16: binary_apply<std::uint16_t>(a,b,out,[](auto x,auto y){ return (std::uint16_t)(x + y); }); return;
-    case ScalarType::Int32: binary_apply<std::int32_t>(a,b,out,[](auto x,auto y){ return (std::int32_t)(x + y); }); return;
-    case ScalarType::UInt32: binary_apply<std::uint32_t>(a,b,out,[](auto x,auto y){ return (std::uint32_t)(x + y); }); return;
-    case ScalarType::Int64: binary_apply<std::int64_t>(a,b,out,[](auto x,auto y){ return (std::int64_t)(x + y); }); return;
-    case ScalarType::UInt64: binary_apply<std::uint64_t>(a,b,out,[](auto x,auto y){ return (std::uint64_t)(x + y); }); return;
-    default: throw_error("add: dtype not implemented");
+    case ScalarType::Bool:
+      if constexpr (op == typed::Op::Mul)
+        return typed_apply_<typed::Op::Mask,std::uint8_t>(a,b,out);
+      throw_error("arithmetic: Bool requires promotion");
+    case ScalarType::Float32:
+      return arithmetic_apply<float>(a,b,out,op == typed::Op::Add ? &dispatch::SpanOps<float>::add :
+          op == typed::Op::Sub ? &dispatch::SpanOps<float>::sub : &dispatch::SpanOps<float>::mul,typed::apply<op,float>);
+    case ScalarType::Float64:
+      return arithmetic_apply<double>(a,b,out,op == typed::Op::Add ? &dispatch::SpanOps<double>::add :
+          op == typed::Op::Sub ? &dispatch::SpanOps<double>::sub : &dispatch::SpanOps<double>::mul,typed::apply<op,double>);
+    case ScalarType::Float8E4M3FN: return typed_apply_<op,Float8E4M3FN>(a,b,out);
+    case ScalarType::Float8E5M2: return typed_apply_<op,Float8E5M2>(a,b,out);
+    case ScalarType::Float16: return typed_apply_<op,Float16>(a,b,out);
+    case ScalarType::BFloat16: return typed_apply_<op,BFloat16>(a,b,out);
+    case ScalarType::Complex64: return typed_apply_<op,Complex64>(a,b,out);
+    case ScalarType::Complex128: return typed_apply_<op,Complex128>(a,b,out);
+    case ScalarType::Int8: return typed_apply_<op,std::int8_t>(a,b,out);
+    case ScalarType::UInt8: return typed_apply_<op,std::uint8_t>(a,b,out);
+    case ScalarType::Int16: return typed_apply_<op,std::int16_t>(a,b,out);
+    case ScalarType::UInt16: return typed_apply_<op,std::uint16_t>(a,b,out);
+    case ScalarType::Int32: return typed_apply_<op,std::int32_t>(a,b,out);
+    case ScalarType::UInt32: return typed_apply_<op,std::uint32_t>(a,b,out);
+    case ScalarType::Int64: return typed_apply_<op,std::int64_t>(a,b,out);
+    case ScalarType::UInt64: return typed_apply_<op,std::uint64_t>(a,b,out);
+    default: throw_error("arithmetic: unsupported dtype");
   }
 }
 
-void mul(const Series& a, const Series& b, const Series& out_) {
-  auto& out = const_cast<Series&>(out_);
-  if (fast_contiguous_binary_ok_(a, b, out)) {
-    switch (a.scalar_type()) {
-      case ScalarType::Float32:
-        if (try_accelerate_mul_<float>(a, b, out)) return;
-        break;
-      case ScalarType::Float64:
-        if (try_accelerate_mul_<double>(a, b, out)) return;
-        break;
-      default: break;
-    }
-  }
-  switch (a.scalar_type()) {
-    case ScalarType::Bool:
-      binary_apply<std::uint8_t>(a, b, out, [](std::uint8_t x, std::uint8_t y) {
-        return static_cast<std::uint8_t>((x != 0) && (y != 0));
-      });
-      return;
-    case ScalarType::Float64: binary_apply<double>(a,b,out,[](double x,double y){ return x * y; }); return;
-    case ScalarType::Float32: binary_apply<float>(a,b,out,[](float x,float y){ return x * y; }); return;
-    case ScalarType::Float16: binary_half_apply<Float16>(a,b,out,[](float x,float y){ return x * y; }, float16_from_float, float16_to_float); return;
-    case ScalarType::BFloat16: binary_half_apply<BFloat16>(a,b,out,[](float x,float y){ return x * y; }, bfloat16_from_float, bfloat16_to_float); return;
-    case ScalarType::Complex64: binary_apply<Complex64>(a,b,out,[](Complex64 x, Complex64 y){ return x * y; }); return;
-    case ScalarType::Complex128: binary_apply<Complex128>(a,b,out,[](Complex128 x, Complex128 y){ return x * y; }); return;
-    case ScalarType::Int8: binary_apply<std::int8_t>(a,b,out,[](auto x,auto y){ return (std::int8_t)(x * y); }); return;
-    case ScalarType::UInt8: binary_apply<std::uint8_t>(a,b,out,[](auto x,auto y){ return (std::uint8_t)(x * y); }); return;
-    case ScalarType::Int16: binary_apply<std::int16_t>(a,b,out,[](auto x,auto y){ return (std::int16_t)(x * y); }); return;
-    case ScalarType::UInt16: binary_apply<std::uint16_t>(a,b,out,[](auto x,auto y){ return (std::uint16_t)(x * y); }); return;
-    case ScalarType::Int32: binary_apply<std::int32_t>(a,b,out,[](auto x,auto y){ return (std::int32_t)(x * y); }); return;
-    case ScalarType::UInt32: binary_apply<std::uint32_t>(a,b,out,[](auto x,auto y){ return (std::uint32_t)(x * y); }); return;
-    case ScalarType::Int64: binary_apply<std::int64_t>(a,b,out,[](auto x,auto y){ return (std::int64_t)(x * y); }); return;
-    case ScalarType::UInt64: binary_apply<std::uint64_t>(a,b,out,[](auto x,auto y){ return (std::uint64_t)(x * y); }); return;
-    default: {
-      std::ostringstream oss;
-      oss << "mul: dtype not implemented (lhs=" << dtype_of(a.scalar_type()).name
-          << ", rhs=" << dtype_of(b.scalar_type()).name
-          << ", out=" << dtype_of(out.scalar_type()).name
-          << ").";
-      throw_error(oss.str());
-    }
-  }
+void add(const Series& a, const Series& b, const Series& out) {
+  pointwise_<typed::Op::Add>(a,b,const_cast<Series&>(out));
+}
+void sub(const Series& a, const Series& b, const Series& out) {
+  pointwise_<typed::Op::Sub>(a,b,const_cast<Series&>(out));
+}
+void mul(const Series& a, const Series& b, const Series& out) {
+  pointwise_<typed::Op::Mul>(a,b,const_cast<Series&>(out));
 }
 
 // Integer-exact scalar op: unlike the double-based scalar convenience path in

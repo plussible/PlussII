@@ -1,6 +1,7 @@
 // float32 exp, log, sin, cos, softmax, log_softmax and logsumexp on contiguous data, against a double-precision
 // reference, over sizes below and above the thread-splitting thresholds and over special values.
 #include <pluss/pluss.h>
+#include "CodeM/native/cpu/SoftmaxKernels.h"
 
 #include <atomic>
 #include <cmath>
@@ -57,6 +58,32 @@ std::vector<float> random_values(std::size_t n, float lo, float hi, unsigned see
   return x;
 }
 
+// The normalization term is smaller than one ULP of the offset. The third
+// row also checks unequal, exactly representable logits with a tied maximum.
+template <class T>
+void check_large_offsets(T offset, T step, double tolerance) {
+  auto s = pluss::make_series(std::vector<T>{
+      offset, offset, offset, offset,
+      -offset, -offset, -offset, -offset,
+      offset, offset - step, offset, offset - 2 * step}).reshape({3, 4});
+  auto p = s.softmax(-1).flatten(0, -1).template items<T>();
+  auto lp = s.log_softmax(-1).flatten(0, -1).template items<T>();
+  const std::string tag = sizeof(T) == 4 ? "float32" : "float64";
+  for (int row = 0; row < 3; ++row) {
+    const double gap = row == 2 ? step : 0;
+    const double denom = 2 + std::exp(-gap) + std::exp(-2 * gap);
+    double total = 0;
+    for (int col = 0; col < 4; ++col) {
+      const double z = col == 1 ? -gap : col == 3 ? -2 * gap : 0;
+      const auto i = 4 * row + col;
+      total += p[i];
+      expect(close_to(p[i], std::exp(z) / denom, tolerance, 0), tag + " large-offset softmax");
+      expect(close_to(lp[i], z - std::log(denom), tolerance, 0), tag + " large-offset log_softmax");
+    }
+    expect(close_to(total, 1, 0, tolerance), tag + " softmax row sum");
+  }
+}
+
 }  // namespace
 
 int main() {
@@ -82,6 +109,37 @@ int main() {
     check_op("sin special", [](const pluss::Series& s) { return s.sin(); }, [](double v) { return std::sin(v); }, sp, 0, 4e-7);
     check_op("cos special", [](const pluss::Series& s) { return s.cos(); }, [](double v) { return std::cos(v); }, sp, 0, 4e-7);
 
+    check_large_offsets<float>(1e8f, 8.f, 2e-6);
+    check_large_offsets<double>(1e16, 2., 2e-14);
+    // Exercise the native kernels directly. Public Series dispatch can
+    // use the composite formula instead for narrow types and other axes.
+    for (auto dtype : {pluss::ScalarType::Float16, pluss::ScalarType::BFloat16,
+                       pluss::ScalarType::Float32, pluss::ScalarType::Float64}) {
+      auto x = pluss::make_series(std::vector<float>(16, dtype == pluss::ScalarType::Float16 ? 60000.f : 1e8f))
+                   .reshape({4, 4}).to(dtype);
+      for (int axis : {0, 1}) {
+        auto p = pluss::codem::native::cpu::softmax(x, axis).to(pluss::ScalarType::Float64).host<double>();
+        auto lp = pluss::codem::native::cpu::log_softmax(x, axis).to(pluss::ScalarType::Float64).host<double>();
+        const double tol = dtype == pluss::ScalarType::BFloat16 ? 0.005 :
+                           dtype == pluss::ScalarType::Float16 ? 0.001 : 1e-6;
+        for (int i = 0; i < 16; ++i) {
+          expect(close_to(p[i], 0.25, 0, tol), "native softmax equal logits");
+          expect(close_to(lp[i], -std::log(4.), 0, tol), "native log_softmax equal logits");
+        }
+      }
+    }
+    for (bool log_mode : {false, true}) {
+      auto x = pluss::make_series(std::vector<float>(4, 1e8f));
+      x.tracks_slope_(true);
+      auto y = log_mode ? x.log_softmax(0) : x.softmax(0);
+      auto weights = pluss::make_series(std::vector<float>{1, 0, 0, 0});
+      y.mul(weights).sum().reverse();
+      auto grad = x.sensitivity().host<float>();
+      for (int i = 0; i < 4; ++i) {
+        double expected = (i == 0 ? 0.75 : -0.25) * (log_mode ? 1.0 : 0.25);
+        expect(close_to(grad[i], expected, 0, 1e-6), "large-offset softmax gradient");
+      }
+    }
     // softmax family over the last dimension, rows long and short, enough rows to be split over threads
     for (auto shape : {std::pair<std::int64_t, std::int64_t>{3, 5}, {64, 1000}, {1000, 300}, {5, 20000}}) {
       const auto rows = shape.first, cols = shape.second;

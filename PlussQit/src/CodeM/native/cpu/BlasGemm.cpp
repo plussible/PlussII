@@ -3,11 +3,12 @@
 #include <algorithm>
 #include <cstdlib>
 #include <mutex>
+#include <ostream>
 #include <set>
 #include <complex>
 #include <cstring>
 #include <limits>
-#include <thread>
+#include "MSharp/Parallel.h"
 
 #ifndef PLUSSQIT_CPU_BLAS_PROVIDER
 #define PLUSSQIT_CPU_BLAS_PROVIDER 0
@@ -58,6 +59,7 @@ constexpr bool in_int_range_(std::int64_t v) noexcept {
 
 #if PLUSSQIT_HAS_CBLAS_BACKEND && (PLUSSQIT_CPU_BLAS_PROVIDER == PLUSSQIT_CPU_BLAS_PROVIDER_OPENBLAS)
 extern "C" void openblas_set_num_threads(int);
+extern "C" int openblas_get_num_threads(void);
 namespace {
 // OpenBLAS starts one thread per core. On a machine with 100 or more cores, the factorisations (LU, inverse, solve) run
 // several times slower with all of them than with a few dozen, because every small panel step wakes every thread, and
@@ -67,13 +69,14 @@ constexpr int kMaxThreads = 32;
 struct ThreadCap_ {
   ThreadCap_() {
     if (std::getenv("OPENBLAS_NUM_THREADS") || std::getenv("GOTO_NUM_THREADS") || std::getenv("OMP_NUM_THREADS")) return;
-    if (std::thread::hardware_concurrency() > static_cast<unsigned>(kMaxThreads)) openblas_set_num_threads(kMaxThreads);
+    const int cap = static_cast<int>(std::min<unsigned>(kMaxThreads, pluss::msharp::cpu_budget().workers()));
+    if (openblas_get_num_threads() > cap) openblas_set_num_threads(cap);
   }
 };
 const ThreadCap_ thread_cap_;
 }  // namespace
 
-extern "C" int openblas_get_num_threads(void);
+
 namespace {
 // The solvers that are bound by memory traffic or by small steps (symmetric eigenvalues, small factorisations) run
 // several times faster on a few threads than on 32. They ask for a lower count for the length of one call
@@ -145,22 +148,72 @@ const char* provider_name() noexcept {
   }
 }
 
+#if PLUSSQIT_HAS_CBLAS_BACKEND && (PLUSSQIT_CPU_BLAS_PROVIDER == PLUSSQIT_CPU_BLAS_PROVIDER_OPENBLAS)
+extern "C" char* openblas_get_config(void);
+extern "C" char* openblas_get_corename(void);
+#endif
+
+int openblas_threads() noexcept {
+#if PLUSSQIT_HAS_CBLAS_BACKEND && (PLUSSQIT_CPU_BLAS_PROVIDER == PLUSSQIT_CPU_BLAS_PROVIDER_OPENBLAS)
+  return openblas_get_num_threads();
+#else
+  return 0;
+#endif
+}
+
+void print_runtime(std::ostream& out) {
+#if PLUSSQIT_HAS_CBLAS_BACKEND && (PLUSSQIT_CPU_BLAS_PROVIDER == PLUSSQIT_CPU_BLAS_PROVIDER_OPENBLAS)
+  out << openblas_get_config() << " core=" << openblas_get_corename()
+      << " threads=" << openblas_threads() << std::endl;
+#else
+  out << provider_name() << std::endl;
+#endif
+}
+
 bool available() noexcept {
   return provider() != Provider::None;
 }
 
+namespace {
+#if PLUSSQIT_HAS_CBLAS_BACKEND
+struct GemmScope {
+#if PLUSSQIT_CPU_BLAS_PROVIDER == PLUSSQIT_CPU_BLAS_PROVIDER_OPENBLAS
+  // Reuse solver coordination so overlapping worker calls share the lowest cap.
+  bool nested = pluss::msharp::parallel_worker_flag() || pluss::msharp::pool_thread_flag();
+  GemmScope() { if (nested) pluss_blas_threads_enter(1); }
+  ~GemmScope() { if (nested) pluss_blas_threads_leave(1); }
+#endif
+};
+
+bool fits(Layout layout, std::int64_t rows, std::int64_t cols) noexcept {
+  return in_int_range_(layout.leading) && layout.leading >= (layout.transposed ? rows : cols);
+}
+auto operation(Layout layout) noexcept {
+  return layout.transposed ? CblasTrans : CblasNoTrans;
+}
+#endif
+} // namespace
+
 bool gemm_f32(const float* a, const float* b, float* c,
               std::int64_t m, std::int64_t n, std::int64_t k) noexcept {
+  return gemm_f32(a, b, c, m, n, k, {k}, {n});
+}
+
+bool gemm_f32(const float* a, const float* b, float* c,
+              std::int64_t m, std::int64_t n, std::int64_t k, Layout left, Layout right) noexcept {
 #if PLUSSQIT_HAS_CBLAS_BACKEND
   if (!in_int_range_(m) || !in_int_range_(n) || !in_int_range_(k)) return false;
   if (m == 0 || n == 0) return true;
   if (k == 0) { for (std::int64_t i = 0; i < m * n; ++i) c[i] = 0; return true; }  // empty inner dimension: the product is zero (BLAS rejects lda = 0)
-  cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
+  if (!fits(left, m, k) || !fits(right, k, n)) return false;
+  [[maybe_unused]] GemmScope scope;
+  cblas_sgemm(CblasRowMajor, operation(left), operation(right),
               static_cast<int>(m), static_cast<int>(n), static_cast<int>(k),
-              1.0f, a, static_cast<int>(k), b, static_cast<int>(n),
+              1.0f, a, static_cast<int>(left.leading), b, static_cast<int>(right.leading),
               0.0f, c, static_cast<int>(n));
   return true;
 #else
+  (void)left; (void)right;
   (void)a;
   (void)b;
   (void)c;
@@ -173,16 +226,24 @@ bool gemm_f32(const float* a, const float* b, float* c,
 
 bool gemm_f64(const double* a, const double* b, double* c,
               std::int64_t m, std::int64_t n, std::int64_t k) noexcept {
+  return gemm_f64(a, b, c, m, n, k, {k}, {n});
+}
+
+bool gemm_f64(const double* a, const double* b, double* c,
+              std::int64_t m, std::int64_t n, std::int64_t k, Layout left, Layout right) noexcept {
 #if PLUSSQIT_HAS_CBLAS_BACKEND
   if (!in_int_range_(m) || !in_int_range_(n) || !in_int_range_(k)) return false;
   if (m == 0 || n == 0) return true;
   if (k == 0) { for (std::int64_t i = 0; i < m * n; ++i) c[i] = 0; return true; }  // empty inner dimension: the product is zero (BLAS rejects lda = 0)
-  cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
+  if (!fits(left, m, k) || !fits(right, k, n)) return false;
+  [[maybe_unused]] GemmScope scope;
+  cblas_dgemm(CblasRowMajor, operation(left), operation(right),
               static_cast<int>(m), static_cast<int>(n), static_cast<int>(k),
-              1.0, a, static_cast<int>(k), b, static_cast<int>(n),
+              1.0, a, static_cast<int>(left.leading), b, static_cast<int>(right.leading),
               0.0, c, static_cast<int>(n));
   return true;
 #else
+  (void)left; (void)right;
   (void)a;
   (void)b;
   (void)c;
@@ -194,37 +255,51 @@ bool gemm_f64(const double* a, const double* b, double* c,
 }
 
 bool gemm_c64(const void* a, const void* b, void* c, std::int64_t m, std::int64_t n, std::int64_t k) noexcept {
+  return gemm_c64(a, b, c, m, n, k, {k}, {n});
+}
+
+bool gemm_c64(const void* a, const void* b, void* c, std::int64_t m, std::int64_t n, std::int64_t k, Layout left, Layout right) noexcept {
 #if PLUSSQIT_HAS_CBLAS_BACKEND
   if (!in_int_range_(m) || !in_int_range_(n) || !in_int_range_(k)) return false;
   if (m == 0 || n == 0) return true;
   if (k == 0) { std::memset(c, 0, static_cast<std::size_t>(m * n) * 2 * sizeof(float)); return true; }
   // std::complex has the layout of a pair; the pointer types follow whichever prototype the BLAS header declares.
   const std::complex<float> alpha{1.0f, 0.0f}, beta{0.0f, 0.0f};
-  cblas_cgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
+  if (!fits(left, m, k) || !fits(right, k, n)) return false;
+  [[maybe_unused]] GemmScope scope;
+  cblas_cgemm(CblasRowMajor, operation(left), operation(right),
               static_cast<int>(m), static_cast<int>(n), static_cast<int>(k),
-              &alpha, static_cast<const std::complex<float>*>(a), static_cast<int>(k),
-              static_cast<const std::complex<float>*>(b), static_cast<int>(n), &beta,
+              &alpha, static_cast<const std::complex<float>*>(a), static_cast<int>(left.leading),
+              static_cast<const std::complex<float>*>(b), static_cast<int>(right.leading), &beta,
               static_cast<std::complex<float>*>(c), static_cast<int>(n));
   return true;
 #else
+  (void)left; (void)right;
   (void)a; (void)b; (void)c; (void)m; (void)n; (void)k;
   return false;
 #endif
 }
 
 bool gemm_c128(const void* a, const void* b, void* c, std::int64_t m, std::int64_t n, std::int64_t k) noexcept {
+  return gemm_c128(a, b, c, m, n, k, {k}, {n});
+}
+
+bool gemm_c128(const void* a, const void* b, void* c, std::int64_t m, std::int64_t n, std::int64_t k, Layout left, Layout right) noexcept {
 #if PLUSSQIT_HAS_CBLAS_BACKEND
   if (!in_int_range_(m) || !in_int_range_(n) || !in_int_range_(k)) return false;
   if (m == 0 || n == 0) return true;
   if (k == 0) { std::memset(c, 0, static_cast<std::size_t>(m * n) * 2 * sizeof(double)); return true; }
   const std::complex<double> alpha{1.0, 0.0}, beta{0.0, 0.0};
-  cblas_zgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
+  if (!fits(left, m, k) || !fits(right, k, n)) return false;
+  [[maybe_unused]] GemmScope scope;
+  cblas_zgemm(CblasRowMajor, operation(left), operation(right),
               static_cast<int>(m), static_cast<int>(n), static_cast<int>(k),
-              &alpha, static_cast<const std::complex<double>*>(a), static_cast<int>(k),
-              static_cast<const std::complex<double>*>(b), static_cast<int>(n), &beta,
+              &alpha, static_cast<const std::complex<double>*>(a), static_cast<int>(left.leading),
+              static_cast<const std::complex<double>*>(b), static_cast<int>(right.leading), &beta,
               static_cast<std::complex<double>*>(c), static_cast<int>(n));
   return true;
 #else
+  (void)left; (void)right;
   (void)a; (void)b; (void)c; (void)m; (void)n; (void)k;
   return false;
 #endif
@@ -236,6 +311,7 @@ bool gemm(const float* a, bool transpose_a, const float* b, bool transpose_b, fl
   if (!in_int_range_(m) || !in_int_range_(n) || !in_int_range_(k)) return false;
   if (m == 0 || n == 0) return true;
   if (k == 0) { for (std::int64_t i = 0; i < m * n; ++i) c[i] = beta == 0 ? 0 : beta * c[i]; return true; }
+  [[maybe_unused]] GemmScope scope;
   cblas_sgemm(CblasRowMajor, transpose_a ? CblasTrans : CblasNoTrans, transpose_b ? CblasTrans : CblasNoTrans,
               static_cast<int>(m), static_cast<int>(n), static_cast<int>(k),
               1.0f, a, static_cast<int>(transpose_a ? m : k), b, static_cast<int>(transpose_b ? k : n),
@@ -253,6 +329,7 @@ bool gemm(const double* a, bool transpose_a, const double* b, bool transpose_b, 
   if (!in_int_range_(m) || !in_int_range_(n) || !in_int_range_(k)) return false;
   if (m == 0 || n == 0) return true;
   if (k == 0) { for (std::int64_t i = 0; i < m * n; ++i) c[i] = beta == 0 ? 0 : beta * c[i]; return true; }
+  [[maybe_unused]] GemmScope scope;
   cblas_dgemm(CblasRowMajor, transpose_a ? CblasTrans : CblasNoTrans, transpose_b ? CblasTrans : CblasNoTrans,
               static_cast<int>(m), static_cast<int>(n), static_cast<int>(k),
               1.0, a, static_cast<int>(transpose_a ? m : k), b, static_cast<int>(transpose_b ? k : n),

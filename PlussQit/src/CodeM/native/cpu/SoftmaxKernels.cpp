@@ -1,3 +1,6 @@
+#include "ExtremaSpan.h"
+#include "NarrowMath.h"
+#include "VectorMath.h"
 #include "CodeM/native/cpu/SoftmaxKernels.h"
 #include "CodeM/core/Errors.h"
 #include "CodeM/core/Half.h"
@@ -16,6 +19,34 @@
 
 namespace pluss::codem::native::cpu {
 
+// For max >= x, max-x fits the corresponding unsigned width even
+// across the signed range. Convert the difference, never the original
+// logits, so adjacent 64-bit values remain distinguishable.
+Series shifted_integer_logits(const Series& input,const Series& maxima,std::int64_t dim) {
+  auto out=pluss::codem::factory::empty(input.sizes(),ScalarType::Float32);
+  const auto width=input.size(dim);
+  std::int64_t inner=1;
+  for (auto k=dim+1;k<input.dim();++k) inner*=input.size(k);
+  auto* dst=reinterpret_cast<float*>(out.raw_data());
+  auto run=[&]<class U>() {
+    const auto* x=reinterpret_cast<const U*>(input.raw_data());
+    const auto* mx=reinterpret_cast<const U*>(maxima.raw_data());
+    pluss::msharp::parallel_for(0,maxima.numel(),std::max<std::int64_t>(1,32768/width),
+      [&](auto first,auto last) {
+        for (auto r=first;r<last;++r) {
+          const auto base=(r/inner)*width*inner+r%inner;
+          for (std::int64_t j=0;j<width;++j) {
+            const auto at=base+j*inner;
+            dst[at]=-static_cast<float>(mx[r]-x[at]);
+          }
+        }
+      });
+  };
+  if (input.dtype().itemsize==8) run.template operator()<std::uint64_t>();
+  else run.template operator()<std::uint32_t>();
+  return out;
+}
+
 static void check_softmax_dtype(const Series& a, const char* name) {
   PLUSS_CHECK(a.scalar_type() != ScalarType::Complex64 && a.scalar_type() != ScalarType::Complex128,
               std::string(name) + ": complex dtype not supported");
@@ -29,7 +60,6 @@ static void check_softmax_dtype(const Series& a, const char* name) {
 
 #if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
 // Rows over the last dimension: vectorised max, shift, exp and sum per row, rows split over threads.
-// A row whose maximum is not finite is left to the scalar code so its special values behave as before.
 template <class T> struct RowVec;
 template <> struct RowVec<float> {
   static void maxv(const float* a, float* m, std::int64_t n) { vDSP_maxv(a, 1, m, (vDSP_Length)n); }
@@ -43,94 +73,88 @@ template <> struct RowVec<double> {
   static void expv(double* a, std::int64_t n) { int k = (int)n; vvexp(a, a, &k); }
   static double sumv(const double* a, std::int64_t n) { double r; vDSP_sveD(a, 1, &r, (vDSP_Length)n); return r; }
 };
-// mode 0: softmax, 1: log_softmax, 2: logsumexp (one value per row in `out`)
-template <class T>
-static bool rows_fast_(const T* ap, T* op, std::int64_t outer, std::int64_t dsize, int mode) {
-  if (dsize < 2 || dsize > (1LL << 30)) return false;
-  auto body = [&](std::int64_t r0, std::int64_t r1) {
-    std::vector<T> tmp((std::size_t)dsize);
-    for (std::int64_t r = r0; r < r1; ++r) {
-      const T* x = ap + r * dsize;
-      T mx; RowVec<T>::maxv(x, &mx, dsize);
-      if (!std::isfinite(mx)) {  // all -inf, +inf or NaN lanes: scalar rule
-        T m2 = -std::numeric_limits<T>::infinity();
-        for (std::int64_t d = 0; d < dsize; ++d) m2 = std::max(m2, x[d]);
-        const T shift = (mode == 2 && std::isinf(m2)) ? T(0) : m2;  // logsumexp: an infinite maximum must not make inf - inf
-        T sum = 0;
-        for (std::int64_t d = 0; d < dsize; ++d) sum += std::exp(x[d] - shift);
-        const T lse = shift + std::log(sum);
-        if (mode == 2) op[r] = lse;
-        else for (std::int64_t d = 0; d < dsize; ++d) op[r * dsize + d] = mode == 1 ? x[d] - lse : std::exp(x[d] - lse);
-        continue;
-      }
-      RowVec<T>::shift(x, -mx, tmp.data(), dsize);
-      RowVec<T>::expv(tmp.data(), dsize);
-      const T lse = mx + std::log(RowVec<T>::sumv(tmp.data(), dsize));
-      if (mode == 2) { op[r] = lse; continue; }
-      T* o = op + r * dsize;
-      RowVec<T>::shift(x, -lse, o, dsize);
-      if (mode == 0) RowVec<T>::expv(o, dsize);
-    }
-  };
-  const std::int64_t grain = std::max<std::int64_t>(1, (1LL << 15) / dsize);
-  if (outer * dsize < (1LL << 16)) body(0, outer);
-  else pluss::msharp::parallel_for(0, outer, grain, [&](std::int64_t r0, std::int64_t r1) { body(r0, r1); });
-  return true;
-}
 #endif
 
+enum class RowOp { Softmax, LogSoftmax, LogSumExp };
 
-#if !(defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1))
-// Rows over the last dimension for builds without a platform vector library: each row is one maximum, one pass of exp
-// and sum, one logarithm and one pass over the output; rows are split over threads.
-// mode 0: softmax, 1: log_softmax, 2: logsumexp (one value per row in `op`). A row whose maximum is not finite takes
-// the scalar rule, so infinite and NaN rows behave as in the scalar code.
+// Keep the normalizer in shifted coordinates. Adding mx back before
+// normalizing can round away log(sum), even for four identical logits.
 template <class T>
-static bool rows_fast_(const T* ap, T* op, std::int64_t outer, std::int64_t dsize, int mode) {
+static bool rows_fast_(const T* ap, T* op, std::int64_t outer, std::int64_t dsize, RowOp mode) {
   if (dsize < 2 || dsize > (1LL << 30)) return false;
   auto body = [&](std::int64_t r0, std::int64_t r1) {
-    std::vector<T> tmp((std::size_t)dsize);
+    // Softmax can store the shifted exponentials directly in the output.
+#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
+    std::vector<T> scratch(mode == RowOp::Softmax ? 0 : dsize);
+#endif
     for (std::int64_t r = r0; r < r1; ++r) {
       const T* x = ap + r * dsize;
-      T lane[8];
-      for (int k = 0; k < 8; ++k) lane[k] = -std::numeric_limits<T>::infinity();
-      std::int64_t d = 0;
-      for (; d + 8 <= dsize; d += 8) {
-        for (int k = 0; k < 8; ++k) lane[k] = x[d + k] > lane[k] ? x[d + k] : lane[k];
-      }
-      T mx = lane[0];
-      for (int k = 1; k < 8; ++k) mx = lane[k] > mx ? lane[k] : mx;
-      for (; d < dsize; ++d) mx = x[d] > mx ? x[d] : mx;
-      T* o = (mode == 2) ? nullptr : op + r * dsize;
-      T lse;
+      T* out = mode == RowOp::LogSumExp ? op + r : op + r * dsize;
+#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
+      T mx;
+      RowVec<T>::maxv(x, &mx, dsize);
       if (!std::isfinite(mx)) {
-        const T shift = (mode == 2 && std::isinf(mx)) ? T(0) : mx;  // logsumexp: an infinite maximum must not make inf - inf
-        T sum = 0;
-        for (std::int64_t i = 0; i < dsize; ++i) sum += std::exp(x[i] - shift);
-        lse = shift + std::log(sum);
-      } else {
-        T sum = 0;
-        for (std::int64_t i = 0; i < dsize; ++i) { tmp[(std::size_t)i] = std::exp(x[i] - mx); sum += tmp[(std::size_t)i]; }
-        lse = mx + std::log(sum);
+        mx = -std::numeric_limits<T>::infinity();
+        for (std::int64_t i = 0; i < dsize; ++i) mx = std::max(mx, x[i]);
       }
-      if (mode == 2) { op[r] = lse; continue; }
-      if (mode == 1) {
-        for (std::int64_t i = 0; i < dsize; ++i) o[i] = x[i] - lse;
-      } else if (std::isfinite(mx)) {
-        // exp(x - lse) = exp(x - mx) / sum: the exponentials are already in tmp
-        const T inv = T(1) / std::exp(lse - mx);
-        for (std::int64_t i = 0; i < dsize; ++i) o[i] = tmp[(std::size_t)i] * inv;
+#else
+      T mx;
+      if (!extrema::reduce<true>(x,dsize,mx)) {
+        T lane[8];
+        for (int k = 0; k < 8; ++k) lane[k] = -std::numeric_limits<T>::infinity();
+        std::int64_t d = 0;
+        for (; d + 8 <= dsize; d += 8) {
+          for (int k = 0; k < 8; ++k) lane[k] = x[d + k] > lane[k] ? x[d + k] : lane[k];
+        }
+        mx = lane[0];
+        for (int k = 1; k < 8; ++k) mx = lane[k] > mx ? lane[k] : mx;
+        for (; d < dsize; ++d) mx = x[d] > mx ? x[d] : mx;
+      }
+#endif
+      // For logsumexp, avoid inf - inf. Softmax retains its NaN rule
+      // for rows with +inf or with no finite logits.
+      const T shift = mode == RowOp::LogSumExp && std::isinf(mx) ? T(0) : mx;
+#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
+      T* tmp = mode == RowOp::Softmax ? out : scratch.data();
+      RowVec<T>::shift(x, -shift, tmp, dsize);
+      RowVec<T>::expv(tmp, dsize);
+      const T sum = RowVec<T>::sumv(tmp, dsize);
+#else
+      // Only logsumexp has no output row to reuse. Bound scratch even for
+      // very long rows. Finish reading the shifted values before normalization.
+      constexpr std::int64_t tile=512;
+      T scratch[tile];
+      double lanes[8]{};
+      for (std::int64_t base=0;base<dsize;base+=tile) {
+        const auto count=std::min(tile,dsize-base);
+        T* tmp=mode==RowOp::LogSumExp ? scratch : out+base;
+        for (std::int64_t j=0;j<count;++j) tmp[j]=x[base+j]-shift;
+        math_span::apply<math_span::Op::exp>(tmp,tmp,count);
+        std::int64_t j=0;
+        for (;j+8<=count;j+=8)
+          for (int k=0;k<8;++k) lanes[k]+=tmp[j+k];
+        for (;j<count;++j) lanes[0]+=tmp[j];
+      }
+      for (int step=4;step;step/=2)
+        for (int j=0;j<step;++j) lanes[j]+=lanes[j+step];
+      const T sum=static_cast<T>(lanes[0]);
+#endif
+      if (mode == RowOp::LogSumExp) {
+        *out = shift + std::log(sum);
+      } else if (mode == RowOp::LogSoftmax) {
+        const T log_sum = std::log(sum);
+        for (std::int64_t i = 0; i < dsize; ++i) out[i] = (x[i] - shift) - log_sum;
       } else {
-        for (std::int64_t i = 0; i < dsize; ++i) o[i] = std::exp(x[i] - lse);
+        const T inv = T(1) / sum;
+        for (std::int64_t i = 0; i < dsize; ++i) out[i] *= inv;
       }
     }
   };
   const std::int64_t grain = std::max<std::int64_t>(1, (1LL << 15) / dsize);
   if (outer * dsize < (1LL << 15)) body(0, outer);
-  else pluss::msharp::parallel_for(0, outer, grain, [&](std::int64_t r0, std::int64_t r1) { body(r0, r1); });
+  else pluss::msharp::parallel_for(0, outer, grain, body);
   return true;
 }
-#endif
 
 template <class T, class AccT>
 static Series softmax_impl_contig(const Series& a, std::int64_t dim, bool is_log,
@@ -150,15 +174,9 @@ static Series softmax_impl_contig(const Series& a, std::int64_t dim, bool is_log
 
   const T* ap = reinterpret_cast<const T*>(aa.raw_data());
   T* op = reinterpret_cast<T*>(out.raw_data());
-#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
   if constexpr (std::is_same_v<T, AccT> && (std::is_same_v<T, float> || std::is_same_v<T, double>)) {
-    if (inner == 1 && rows_fast_<T>(ap, op, outer, dsize, is_log ? 1 : 0)) return out;
+    if (inner == 1 && rows_fast_<T>(ap, op, outer, dsize, is_log ? RowOp::LogSoftmax : RowOp::Softmax)) return out;
   }
-#else
-  if constexpr (std::is_same_v<T, AccT> && (std::is_same_v<T, float> || std::is_same_v<T, double>)) {
-    if (inner == 1 && rows_fast_<T>(ap, op, outer, dsize, is_log ? 1 : 0)) return out;
-  }
-#endif
 
   for (std::int64_t o=0; o<outer; ++o) {
     for (std::int64_t in=0; in<inner; ++in) {
@@ -172,11 +190,11 @@ static Series softmax_impl_contig(const Series& a, std::int64_t dim, bool is_log
         const std::int64_t idx = (o * dsize * inner + d * inner + in);
         sum += std::exp(to_acc(ap[idx]) - mx);
       }
-      const AccT lse = mx + std::log(sum);
+      const AccT log_sum = is_log ? std::log(sum) : 0;
       for (std::int64_t d=0; d<dsize; ++d) {
         const std::int64_t idx = (o * dsize * inner + d * inner + in);
         const AccT x = to_acc(ap[idx]);
-        const AccT v = is_log ? (x - lse) : std::exp(x - lse);
+        const AccT v = is_log ? (x - mx) - log_sum : std::exp(x - mx) / sum;
         op[idx] = from_acc(v);
       }
     }
@@ -188,6 +206,72 @@ static float to_acc_f32(float x){ return x; }
 static float from_acc_f32(float x){ return x; }
 static double to_acc_f64(double x){ return x; }
 static double from_acc_f64(double x){ return x; }
+
+// Long rows use bounded tiles. Recompute exponentials for softmax rather
+// than storing a full FP32 row or narrowing the numerator before division.
+template<class T>
+static void long_rows(const Series& a,Series& out,std::int64_t rows,std::int64_t width,bool logarithmic) {
+  const auto* x=reinterpret_cast<const T*>(a.raw_data());
+  auto* y=reinterpret_cast<T*>(out.raw_data());
+  const auto convert=narrow::codec<T>();
+  pluss::msharp::parallel_for(0,rows,1,[&](std::int64_t first,std::int64_t last) {
+    constexpr int tile=512;
+    alignas(64) float buf[tile];
+    for (auto row=first;row<last;++row) {
+      auto visit=[&](auto consume) {
+        for (std::int64_t j=0;j<width;j+=tile) {
+          const int n=int(std::min<std::int64_t>(tile,width-j));
+          convert.decode(x+row*width+j,buf,n);
+          consume(n,row*width+j);
+        }
+      };
+      float mx=-std::numeric_limits<float>::infinity();
+      visit([&](int n,auto) {
+        for (int j=0;j<n;++j) mx=std::max(mx,buf[j]);
+      });
+      double lanes[8]{};
+      visit([&](int n,auto) {
+        for (int j=0;j<n;++j) buf[j]-=mx;
+        math_span::apply<math_span::Op::exp>(buf,buf,n);
+        for (int j=0;j<n;++j) lanes[j%8]+=buf[j];
+      });
+      double sum=0;
+      for (double v:lanes) sum+=v;
+      float factor=logarithmic ? float(std::log(sum)) : float(1/sum);
+      visit([&](int n,auto offset) {
+        for (int j=0;j<n;++j) buf[j]-=mx;
+        if (logarithmic) {
+          for (int j=0;j<n;++j) buf[j]-=factor;
+        } else {
+          math_span::apply<math_span::Op::exp>(buf,buf,n);
+          for (int j=0;j<n;++j) buf[j]*=factor;
+        }
+        convert.encode(buf,y+offset,n);
+      });
+    }
+  });
+}
+
+// Bound scratch per worker. Pack several short rows into one job, keeping
+// the row reduction and normalization in FP32 until the final store.
+template<class T>
+static void narrow_rows(const Series& a,Series& out,std::int64_t rows,int width,bool logarithmic) {
+  const auto* x=reinterpret_cast<const T*>(a.raw_data());
+  auto* y=reinterpret_cast<T*>(out.raw_data());
+  const auto convert=narrow::codec<T>();
+  const int batch=std::max(1,2048/width);
+  pluss::msharp::parallel_for(0,rows,std::max(1,32768/width),[&](std::int64_t first,std::int64_t last) {
+    std::vector<float> scratch(2*batch*width);
+    auto* input=scratch.data();
+    auto* result=input+batch*width;
+    for (auto r=first;r<last;r+=batch) {
+      const int count=int(std::min<std::int64_t>(last-r,batch));
+      convert.decode(x+r*width,input,count*width);
+      rows_fast_(input,result,count,width,logarithmic ? RowOp::LogSoftmax : RowOp::Softmax);
+      convert.encode(result,y+r*width,count*width);
+    }
+  });
+}
 
 template <class LoadF, class StoreF>
 static Series softmax_impl(const Series& a, std::int64_t dim, bool is_log, LoadF&& load, StoreF&& store) {
@@ -206,6 +290,20 @@ static Series softmax_impl(const Series& a, std::int64_t dim, bool is_log, LoadF
   const std::int64_t dsize = aa.sizes()[dim];
   std::int64_t inner = 1;
   for (std::int64_t i=dim+1;i<nd;++i) inner *= aa.sizes()[i];
+
+  if (inner==1 && dsize>=2 && outer>0 &&
+      std::fegetround()==FE_TONEAREST && dispatch::arithmetic().selected.route!=dispatch::Route::Baseline) {
+    if (aa.scalar_type()==ScalarType::Float16) {
+      if (dsize>8192) long_rows<Float16>(aa,out,outer,dsize,is_log);
+      else narrow_rows<Float16>(aa,out,outer,int(dsize),is_log);
+      return out;
+    }
+    if (aa.scalar_type()==ScalarType::BFloat16) {
+      if (dsize>8192) long_rows<BFloat16>(aa,out,outer,dsize,is_log);
+      else narrow_rows<BFloat16>(aa,out,outer,int(dsize),is_log);
+      return out;
+    }
+  }
 
   const auto* ap = reinterpret_cast<const std::byte*>(aa.raw_data());
   auto* op = reinterpret_cast<std::byte*>(out.raw_data());
@@ -226,12 +324,12 @@ static Series softmax_impl(const Series& a, std::int64_t dim, bool is_log, LoadF
         const std::int64_t idx = (o * dsize * inner + d * inner + in);
         sum += std::exp(load(ap + idx*item) - mx);
       }
-      const float lse = mx + std::log(sum);
+      const float log_sum = is_log ? std::log(sum) : 0;
       // 3) write outputs
       for (std::int64_t d=0; d<dsize; ++d) {
         const std::int64_t idx = (o * dsize * inner + d * inner + in);
         const float x = load(ap + idx*item);
-        const float v = is_log ? (x - lse) : std::exp(x - lse);
+        const float v = is_log ? (x - mx) - log_sum : std::exp(x - mx) / sum;
         store(op + idx*item, v);
       }
     }
@@ -330,21 +428,12 @@ Series logsumexp(const Series& a, std::int64_t dim, bool keepdim) {
     }
   };
 
-#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
   if (inner == 1) {
     if (aa.scalar_type() == ScalarType::Float32 &&
-        rows_fast_<float>(reinterpret_cast<const float*>(aa.raw_data()), reinterpret_cast<float*>(out.raw_data()), outer, dsize, 2)) return out;
+        rows_fast_<float>(reinterpret_cast<const float*>(aa.raw_data()), reinterpret_cast<float*>(out.raw_data()), outer, dsize, RowOp::LogSumExp)) return out;
     if (aa.scalar_type() == ScalarType::Float64 &&
-        rows_fast_<double>(reinterpret_cast<const double*>(aa.raw_data()), reinterpret_cast<double*>(out.raw_data()), outer, dsize, 2)) return out;
+        rows_fast_<double>(reinterpret_cast<const double*>(aa.raw_data()), reinterpret_cast<double*>(out.raw_data()), outer, dsize, RowOp::LogSumExp)) return out;
   }
-#else
-  if (inner == 1) {
-    if (aa.scalar_type() == ScalarType::Float32 &&
-        rows_fast_<float>(reinterpret_cast<const float*>(aa.raw_data()), reinterpret_cast<float*>(out.raw_data()), outer, dsize, 2)) return out;
-    if (aa.scalar_type() == ScalarType::Float64 &&
-        rows_fast_<double>(reinterpret_cast<const double*>(aa.raw_data()), reinterpret_cast<double*>(out.raw_data()), outer, dsize, 2)) return out;
-  }
-#endif
   // Float64 is accumulated in double; the narrower types in float.
   if (aa.scalar_type() == ScalarType::Float64) {
     logsumexp_lanes_<double>(reinterpret_cast<const double*>(aa.raw_data()), reinterpret_cast<double*>(out.raw_data()),

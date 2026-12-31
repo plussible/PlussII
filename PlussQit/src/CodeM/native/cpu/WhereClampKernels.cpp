@@ -144,13 +144,18 @@ void relu_inplace(const Series& a) {
 
 namespace {
 // Element step of an operand against a contiguous output: 1 when it is laid out like the output, 0 when it is one value
-// broadcast everywhere, -1 when neither (the general iterator handles it).
+// broadcast everywhere, 2 for a repeated row, -1 when neither (the general iterator handles it).
 int where_step_(const Series& x, const Series& out) {
   if (x.numel() == out.numel() && x.is_contiguous()) return 1;
   const auto st = x.strides();
   bool all_zero = true;
   for (const auto v : st) all_zero = all_zero && v == 0;
-  return all_zero ? 0 : -1;
+  if (all_zero) return 0;
+  // A single row repeated along every outer dimension.
+  if (st.size() >= 2 && st.back() == 1 && x.numel() == out.numel() &&
+      x.sizes().back() == out.sizes().back() &&
+      std::all_of(st.begin(),st.end()-1,[](auto stride){return stride==0;})) return 2;
+  return -1;
 }
 
 template <class T>
@@ -178,6 +183,20 @@ void where_run_(const Series& c, const Series& a, const Series& b, Series& out, 
   const T* bp = reinterpret_cast<const T*>(b.raw_data());
   T* op = reinterpret_cast<T*>(out.raw_data());
   const std::int64_t n = out.numel();
+  if (sm == 2 || sa == 2 || sb == 2) {
+    const auto width = out.sizes().back();
+    pluss::msharp::parallel_for(0,n,1LL<<16,[&](auto first, auto last) {
+      while (first < last) {
+        const auto col = first % width;
+        const auto count = std::min(last-first,width-col);
+        auto offset = [&](int step){ return step == 2 ? col : first*step; };
+        where_loop_<T>(m+offset(sm),ap+offset(sa),bp+offset(sb),op+first,count,
+                       sm!=0,sa!=0,sb!=0);
+        first += count;
+      }
+    });
+    return;
+  }
   constexpr std::int64_t kParallel = 1LL << 20;
   if (n < kParallel) {
     where_loop_<T>(m, ap, bp, op, n, sm, sa, sb);

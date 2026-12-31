@@ -1,3 +1,7 @@
+#include "CodeM/core/Float8.h"
+#include <array>
+#include <cfenv>
+#include <cerrno>
 #include "CodeM/core/Errors.h"
 #include "CodeM/core/Complex.h"
 #include "CodeM/core/SeriesSlim.h"
@@ -15,6 +19,24 @@ static void unary_apply_convert(const Series& a, Series& out, ToF&& to_f, FromF&
   SeriesIterator it = SeriesIterator::unary(a, out);
   auto* op = reinterpret_cast<OutT*>(out.raw_data());
   const auto* ap = reinterpret_cast<const InT*>(a.raw_data());
+  if constexpr (sizeof(InT) == 1) {
+    if (out.numel() >= 256 && std::fegetround() == FE_TONEAREST) {
+      // Each stateless operation has a unique lambda type and a separate table.
+      static const auto table = [&] {
+        const int saved_errno = errno;
+        std::fenv_t env;
+        std::feholdexcept(&env);
+        std::array<OutT, 256> values{};
+        for (unsigned i = 0; i < values.size(); ++i)
+          values[i] = from_f(fn(to_f(InT{static_cast<std::uint8_t>(i)})));
+        std::fesetenv(&env);
+        errno = saved_errno;
+        return values;
+      }();
+      it.for_each_index([&](auto, auto ao, auto, auto oo) { op[oo] = table[ap[ao].x]; });
+      return;
+    }
+  }
   it.for_each_index([&](std::int64_t, std::int64_t ao, std::int64_t, std::int64_t oo){
     const float xf = to_f(ap[ao]);
     op[oo] = from_f(fn(xf));
@@ -31,11 +53,7 @@ static void unary_apply(const Series& a, Series& out, Fn&& fn) {
   });
 }
 
-#define DISPATCH_FLOAT_ONLY(name, EXPR_D, EXPR_F)   void name(const Series& a, Series& out) {     switch (a.scalar_type()) {       case ScalarType::Float64: unary_apply<double>(a, out, [](double x){ return (EXPR_D); }); return;       case ScalarType::Float32: unary_apply<float>(a, out, [](float x){ return (float)(EXPR_F); }); return;       case ScalarType::Float16: unary_apply_convert<Float16, Float16>(a, out,         [](Float16 x){ return float16_to_float(x); },         [](float y){ return float16_from_float(y); },         [](float x){ return (float)(EXPR_F); }); return;       case ScalarType::BFloat16: unary_apply_convert<BFloat16, BFloat16>(a, out,         [](BFloat16 x){ return bfloat16_to_float(x); },         [](float y){ return bfloat16_from_float(y); },         [](float x){ return (float)(EXPR_F); }); return;       default: break;     }     throw_error(#name ": dtype not implemented (float-only)");   }
-
-#define DISPATCH_FLOAT_COMPLEX(name, EXPR_D, EXPR_F, EXPR_C64, EXPR_C128) \
-  void name(const Series& a, Series& out) { \
-    switch (a.scalar_type()) { \
+#define FLOAT_CASES(EXPR_D, EXPR_F) \
       case ScalarType::Float64: unary_apply<double>(a, out, [](double x){ return (EXPR_D); }); return; \
       case ScalarType::Float32: unary_apply<float>(a, out, [](float x){ return (float)(EXPR_F); }); return; \
       case ScalarType::Float16: unary_apply_convert<Float16, Float16>(a, out, \
@@ -46,6 +64,26 @@ static void unary_apply(const Series& a, Series& out, Fn&& fn) {
         [](BFloat16 x){ return bfloat16_to_float(x); }, \
         [](float y){ return bfloat16_from_float(y); }, \
         [](float x){ return (float)(EXPR_F); }); return; \
+      case ScalarType::Float8E4M3FN: \
+        unary_apply_convert<Float8E4M3FN, Float8E4M3FN>(a, out, float8e4m3fn_to_float, \
+            float8e4m3fn_from_float, [](float x){ return (float)(EXPR_F); }); return; \
+      case ScalarType::Float8E5M2: \
+        unary_apply_convert<Float8E5M2, Float8E5M2>(a, out, float8e5m2_to_float, \
+            float8e5m2_from_float, [](float x){ return (float)(EXPR_F); }); return;
+
+#define DISPATCH_FLOAT_ONLY(name, EXPR_D, EXPR_F) \
+  void name(const Series& a, Series& out) { \
+    switch (a.scalar_type()) { \
+      FLOAT_CASES(EXPR_D, EXPR_F) \
+      default: break; \
+    } \
+    throw_error(#name ": dtype not implemented"); \
+  }
+
+#define DISPATCH_FLOAT_COMPLEX(name, EXPR_D, EXPR_F, EXPR_C64, EXPR_C128) \
+  void name(const Series& a, Series& out) { \
+    switch (a.scalar_type()) { \
+      FLOAT_CASES(EXPR_D, EXPR_F) \
       case ScalarType::Complex64: unary_apply<Complex64>(a, out, [](Complex64 x){ return (EXPR_C64); }); return; \
       case ScalarType::Complex128: unary_apply<Complex128>(a, out, [](Complex128 x){ return (EXPR_C128); }); return; \
       default: break; \

@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <functional>
 #include <numeric>
+#include <limits>
 #include <vector>
 
 namespace pluss::codem::native::cpu {
@@ -85,6 +86,16 @@ std::int64_t product_(std::span<const std::int64_t> sizes) {
   return std::accumulate(sizes.begin(), sizes.end(), std::int64_t{1}, std::multiplies<std::int64_t>{});
 }
 
+// A zero leading dimension signals that the view needs packing.
+blas::Layout matrix_layout(const Series& x) {
+  const auto stride = x.strides();
+  const auto shape = x.sizes();
+  constexpr auto limit = std::numeric_limits<int>::max();
+  if (stride[1] == 1 && stride[0] >= shape[1] && stride[0] <= limit) return {stride[0]};
+  if (stride[0] == 1 && stride[1] >= shape[0] && stride[1] <= limit) return {stride[1], true};
+  return {0};
+}
+
 Series matmul_2d_core_(const Series& a, const Series& b) {
   PLUSS_CHECK(a.dim() == 2 && b.dim() == 2, "matmul: internal 2D path expected 2D tensors");
   if (a.scalar_type() != b.scalar_type()) throw_error("matmul: dtype mismatch");
@@ -93,15 +104,25 @@ Series matmul_2d_core_(const Series& a, const Series& b) {
     return matmul_2d_core_(a.to(ScalarType::Float32), b.to(ScalarType::Float32)).to(a.scalar_type());
   }
 
-  if (!a.is_contiguous() || !b.is_contiguous()) {
-    return matmul_2d_core_(a.contiguous(), b.contiguous());
-  }
-
   const auto M = a.sizes()[0];
   const auto K = a.sizes()[1];
   const auto K2 = b.sizes()[0];
   const auto N = b.sizes()[1];
   if (K != K2) throw_error("matmul: shape mismatch");
+
+  blas::Layout left{K}, right{N};
+  if (!a.is_contiguous() || !b.is_contiguous()) {
+    const auto type = a.scalar_type();
+    const bool supported = type == ScalarType::Float32 || type == ScalarType::Float64 ||
+                           type == ScalarType::Complex64 || type == ScalarType::Complex128;
+    if (!supported || !blas::available() || !M || !K || !N ||
+        std::max({M, N, K}) > std::numeric_limits<int>::max())
+      return matmul_2d_core_(a.contiguous(), b.contiguous());
+    if (!a.is_contiguous()) left = matrix_layout(a);
+    if (!b.is_contiguous()) right = matrix_layout(b);
+    if (!left.leading || !right.leading)
+      return matmul_2d_core_(left.leading ? a : a.contiguous(), right.leading ? b : b.contiguous());
+  }
 
   Series out = pluss::codem::factory::empty({M, N}, a.scalar_type());
 
@@ -109,7 +130,7 @@ Series matmul_2d_core_(const Series& a, const Series& b) {
     const auto* A = reinterpret_cast<const double*>(a.raw_data());
     const auto* B = reinterpret_cast<const double*>(b.raw_data());
     auto* C = reinterpret_cast<double*>(out.raw_data());
-    if (!blas::gemm_f64(A, B, C, M, N, K)) {
+    if (!blas::gemm_f64(A, B, C, M, N, K, left, right)) {
       naive_matmul_f64(A, B, C, M, N, K);
     }
     return out;
@@ -119,7 +140,7 @@ Series matmul_2d_core_(const Series& a, const Series& b) {
     const auto* A = reinterpret_cast<const float*>(a.raw_data());
     const auto* B = reinterpret_cast<const float*>(b.raw_data());
     auto* C = reinterpret_cast<float*>(out.raw_data());
-    if (!blas::gemm_f32(A, B, C, M, N, K)) {
+    if (!blas::gemm_f32(A, B, C, M, N, K, left, right)) {
       naive_matmul_f32(A, B, C, M, N, K);
     }
     return out;
@@ -148,7 +169,7 @@ Series matmul_2d_core_(const Series& a, const Series& b) {
     const auto* A = reinterpret_cast<const Complex64*>(a.raw_data());
     const auto* B = reinterpret_cast<const Complex64*>(b.raw_data());
     auto* C = reinterpret_cast<Complex64*>(out.raw_data());
-    if (!blas::gemm_c64(A, B, C, M, N, K)) {
+    if (!blas::gemm_c64(A, B, C, M, N, K, left, right)) {
       naive_matmul_complex(A, B, C, M, N, K);
     }
     return out;
@@ -158,7 +179,7 @@ Series matmul_2d_core_(const Series& a, const Series& b) {
     const auto* A = reinterpret_cast<const Complex128*>(a.raw_data());
     const auto* B = reinterpret_cast<const Complex128*>(b.raw_data());
     auto* C = reinterpret_cast<Complex128*>(out.raw_data());
-    if (!blas::gemm_c128(A, B, C, M, N, K)) {
+    if (!blas::gemm_c128(A, B, C, M, N, K, left, right)) {
       naive_matmul_complex(A, B, C, M, N, K);
     }
     return out;

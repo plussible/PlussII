@@ -6,7 +6,7 @@
 //
 // parfor loops over indices or over data (a Series, a Note, a vector), and gives back what the body returns. What the
 // body prints comes out in the order a plain loop would print it. The work runs on one pool of threads (threads() of
-// them, all cores by default). Inside it, Series operations run on the thread they are called from, so the pieces do
+// them, the process CPU budget by default). Inside it, Series operations run on the thread they are called from, so the pieces do
 // not compete for the cores. Each iteration can take its own random seed, derived from one base seed and its index, so
 // a parallel simulation gives the same answer on every run and with any number of threads.
 
@@ -119,7 +119,7 @@ class TaskPool {
 
  private:
   TaskPool() {
-    const auto cores = static_cast<std::int64_t>(std::max(1u, std::thread::hardware_concurrency()));
+    const auto cores = static_cast<std::int64_t>(pluss::msharp::cpu_budget().workers());
     start_threads_(cores);
   }
 
@@ -141,6 +141,7 @@ class TaskPool {
             job = std::move(queue_.front());
             queue_.pop_front();
           }
+          pluss::msharp::TaskActive active;
           job();
         }
       });
@@ -467,7 +468,7 @@ inline constexpr bool takes_element =
 
 }  // namespace detail
 
-// How many threads run parallel work (parfor, spawn). All cores by default.
+// How many threads run parallel work (parfor, spawn). The process CPU budget by default.
 inline std::int64_t threads() { return detail::TaskPool::instance().size(); }
 
 // Sets how many threads run parallel work. Work already submitted finishes on the new threads.

@@ -1,10 +1,13 @@
 #pragma once
+#include "MSharp/CpuBudget.h"
+#include <exception>
 #include <atomic>
 #include <cstdint>
 #include <algorithm>
 #include <condition_variable>
 #include <functional>
 #include <mutex>
+#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -37,14 +40,32 @@ inline void check_stop() {
   if (stop_requested_flag().load(std::memory_order_relaxed)) throw_stop_requested();
 }
 
+// Count active PlussTils jobs, excluding idle pool threads.
+std::atomic<unsigned>& active_tasks() noexcept;
+struct TaskActive {
+  TaskActive() noexcept { active_tasks().fetch_add(1, std::memory_order_relaxed); }
+  ~TaskActive() { active_tasks().fetch_sub(1, std::memory_order_relaxed); }
+  TaskActive(const TaskActive&) = delete;
+};
+struct WorkerScope {
+  bool previous = parallel_worker_flag();
+  WorkerScope() noexcept { parallel_worker_flag() = true; }
+  ~WorkerScope() { parallel_worker_flag() = previous; }
+  WorkerScope(const WorkerScope&) = delete;
+};
+
 class ParallelRuntime final {
  public:
   ParallelRuntime() {
-    const unsigned hw = std::max(1u, std::thread::hardware_concurrency());
+    const unsigned hw = cpu_budget().workers();
     const unsigned nworkers = (hw > 1) ? (hw - 1) : 0;
     workers_.reserve(nworkers);
     for (unsigned i = 0; i < nworkers; ++i) {
-      workers_.emplace_back([this] { worker_loop_(); });
+      try {
+        workers_.emplace_back([this] { worker_loop_(); });
+      } catch (const std::system_error&) {
+        break; // A smaller pool remains usable under process thread limits.
+      }
     }
   }
 
@@ -65,38 +86,31 @@ class ParallelRuntime final {
   void run(std::int64_t begin, std::int64_t end, std::int64_t grain,
            const std::function<void(std::int64_t, std::int64_t)>& fn) {
     const std::int64_t n = end - begin;
-    const std::int64_t num_blocks = (n + grain - 1) / grain;
+    const std::int64_t num_blocks = 1 + (n - 1) / grain;
     if (num_blocks <= 1 || workers_.empty()) {
       fn(begin, end);
       return;
     }
 
-    // Serializes every top-level call into this runtime: only one run()
-    // call may be "in flight" (from setup through worker completion) at a
-    // time, across all calling threads. Without this, begin_/end_/grain_/
-    // num_blocks_/fn_ below are plain (non-atomic) shared state -- written
-    // under mu_ only during setup, but read by run_blocks_() afterward
-    // *without* holding mu_, by both this call's own thread (below) and
-    // every persistent worker thread. A second run() call's setup can
-    // overwrite that state while the first call's workers are still
-    // reading it, corrupting in-flight block ranges (observed as
-    // out-of-bounds reads inside gather/scatter kernels when two threads
-    // called parallel_for around the same time -- see NodeJ Tree/Ensemble
-    // training, which fans out concurrent std::async workers that each
-    // gather rows). A recursive_mutex, not a plain one: if a callback
-    // invoked via run_blocks_() on *this* thread itself calls
-    // parallel_for() again, that nested call must not self-deadlock.
-    // Calls from worker threads never reach here at all -- parallel_for()
-    // short-circuits to a direct, non-parallel call whenever
-    // parallel_worker_flag() is true.
-    std::lock_guard<std::recursive_mutex> call_lock(call_mu_);
+    // Only one owner publishes work. A competing caller can make progress
+    // locally, even when the owner is waiting for that caller to finish.
     LoopActive loop_active;
-
-    // Only as many workers as there are other blocks to take are woken: waking every worker of a many-core machine for a
-    // call of a few blocks costs more than the call.
-    const std::int64_t helpers = std::min<std::int64_t>(static_cast<std::int64_t>(workers_.size()), num_blocks - 1);
+    WorkerScope mark;
+    std::unique_lock<std::mutex> owner(call_mu_, std::try_to_lock);
+    const auto available = static_cast<std::int64_t>(workers_.size()) -
+                           active_tasks().load(std::memory_order_relaxed);
+    if (!owner || available <= 0) {
+      check_stop();
+      fn(begin, end);
+      check_stop();
+      return;
+    }
+    const auto helpers = std::min(available, num_blocks - 1);
     {
       std::lock_guard<std::mutex> lock(mu_);
+      fn_ = fn; // copy before publishing any work
+      failure_ = nullptr;
+      failed_.store(false, std::memory_order_relaxed);
       begin_ = begin;
       end_ = end;
       grain_ = grain;
@@ -105,38 +119,23 @@ class ParallelRuntime final {
       wanted_ = helpers;
       claimed_ = 0;
       remaining_.store(helpers + 1, std::memory_order_release);
-      fn_ = fn;
       ++generation_;
     }
 
     for (std::int64_t i = 0; i < helpers; ++i) cv_start_.notify_one();
 
-    // The calling thread runs blocks too, as a worker: a parallel_for inside one of its blocks must run there, not
-    // start a second run over the state the workers are still reading.
-    {
-      const bool was_worker = parallel_worker_flag();
-      parallel_worker_flag() = true;
-      run_blocks_();
-      parallel_worker_flag() = was_worker;
-    }
-    {
-      // Every block is taken by now. A worker that has not joined yet will not: its place is cancelled, so this call does
-      // not wait for it, and one that wakes late finds the places gone.
-      std::lock_guard<std::mutex> lock(mu_);
-      if (claimed_ < wanted_) {
-        remaining_.fetch_sub(wanted_ - claimed_, std::memory_order_acq_rel);
-        wanted_ = claimed_;
-      }
-    }
-    if (remaining_.fetch_sub(1, std::memory_order_acq_rel) == 1) {
-      std::lock_guard<std::mutex> lock(mu_);
-      cv_done_.notify_one();
-    }
-
+    run_blocks_();
+    // Retire the caller and unclaimed places under the same lock that
+    // guards joining. Late workers cannot touch this generation's state.
     std::unique_lock<std::mutex> lock(mu_);
-    cv_done_.wait(lock, [&] { return remaining_.load(std::memory_order_acquire) == 0; });
+    const auto retiring = 1 + wanted_ - claimed_;
+    wanted_ = claimed_;
+    if (remaining_.fetch_sub(retiring, std::memory_order_acq_rel) != retiring)
+      cv_done_.wait(lock, [&] { return remaining_.load(std::memory_order_acquire) == 0; });
     fn_ = nullptr;
+    auto error = std::move(failure_);
     lock.unlock();
+    if (error) std::rethrow_exception(error);
     check_stop();  // the blocks not taken were skipped because a stop was asked for
   }
 
@@ -144,10 +143,16 @@ class ParallelRuntime final {
   void run_blocks_() {
     while (true) {
       const std::int64_t b = next_block_.fetch_add(1, std::memory_order_relaxed);
-      if (b >= num_blocks_ || stop_requested_flag().load(std::memory_order_relaxed)) break;
+      if (b >= num_blocks_ || failed_.load(std::memory_order_relaxed) || stop_requested_flag().load(std::memory_order_relaxed)) break;
       const std::int64_t b0 = begin_ + b * grain_;
       const std::int64_t b1 = std::min(end_, b0 + grain_);
-      fn_(b0, b1);
+      try {
+        fn_(b0, b1);
+      } catch (...) {
+        // The caller joins all participants before reading or rethrowing.
+        if (!failed_.exchange(true, std::memory_order_relaxed)) failure_ = std::current_exception();
+        break;
+      }
     }
   }
 
@@ -174,7 +179,9 @@ class ParallelRuntime final {
     parallel_worker_flag() = false;
   }
 
-  std::recursive_mutex call_mu_;
+  std::mutex call_mu_;
+  std::atomic<bool> failed_{false};
+  std::exception_ptr failure_;
   std::mutex mu_;
   std::condition_variable cv_start_;
   std::condition_variable cv_done_;
@@ -205,13 +212,17 @@ inline void parallel_for(std::int64_t begin, std::int64_t end, std::int64_t grai
   if (end <= begin) return;
   if (grain <= 0) grain = 1;
   const std::int64_t n = end - begin;
+  check_stop();
   if (n <= grain || parallel_worker_flag()) {
     fn(begin, end);
+    check_stop();
     return;
   }
   auto& rt = runtime_();
   if (!rt.has_workers()) {
+    WorkerScope mark;
     fn(begin, end);
+    check_stop();
     return;
   }
   rt.run(begin, end, grain, fn);

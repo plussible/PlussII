@@ -99,7 +99,7 @@ jobs:
         run: |
           # a failed program is also written as an annotation, with the end of what the tests printed
           status=0
-          tool/pluss test --release ${{ matrix.options }} plusstils_parallel_tests lymph_metrics_test plusstils_core_doc_tests pluss_ask_native_tests pluss_let_frontend_tests plussqit_codem_vector_math_tests plussqit_codem_linalg_solver_tests plussqit_coden_tests > tests.log 2>&1 || status=$?
+          tool/pluss test --release ${{ matrix.options }} plusstils_parallel_tests lymph_metrics_test plusstils_core_doc_tests pluss_ask_native_tests pluss_let_frontend_tests plussqit_codem_vector_math_tests plussqit_codem_linalg_solver_tests plussqit_coden_tests plussqit_cpu_dispatch_tests plussqit_msharp_tests plussqit_reduction_accuracy plussqit_math_accuracy plussqit_activation_accuracy plussqit_dtype_accuracy > tests.log 2>&1 || status=$?
           cat tests.log
           # a composer that stopped on a pattern it could not run is written as a warning, with its reason
           python - <<'PY'
