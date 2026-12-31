@@ -122,6 +122,41 @@ static inline T extremum_run_(const T* p, std::int64_t n) {
   return saw_nan ? std::numeric_limits<T>::quiet_NaN() : acc;
 }
 
+// Float8 and half encodings are monotone within each sign. Flip the sign
+// bit for positives and complement negatives to compare as unsigned keys.
+// NaNs propagate, and a zero tie takes the sign of the first zero.
+template<class T, bool IsMax>
+static T typed_extremum_(const T* p,std::int64_t n) {
+  if constexpr (std::is_floating_point_v<T>) {
+    return extremum_run_<T,IsMax>(p,n);
+  } else if constexpr (std::is_integral_v<T>) {
+    T best=p[0];
+    for (std::int64_t i=1;i<n;++i)
+      best=IsMax ? std::max(best,p[i]) : std::min(best,p[i]);
+    return best;
+  } else {
+    using U=decltype(T{}.x);
+    constexpr unsigned sign=1u<<(8*sizeof(U)-1);
+    constexpr unsigned mask=2*sign-1;
+    constexpr unsigned limit=std::is_same_v<T,Float16> ? 0x7c00 :
+                             std::is_same_v<T,BFloat16> ? 0x7f80 :
+                             std::is_same_v<T,Float8E4M3FN> ? 0x7e : 0x7c;
+    unsigned best=IsMax ? 0 : mask;
+    unsigned largest=0;
+    for (std::int64_t i=0;i<n;++i) {
+      const unsigned bits=p[i].x;
+      largest=std::max(largest,bits & (sign-1));
+      const unsigned key=bits ^ (bits>=sign ? mask : sign);
+      best=IsMax ? std::max(best,key) : std::min(best,key);
+    }
+    if (largest>limit) return T{static_cast<U>(sign-1)};
+    const unsigned bits=best ^ (best>=sign ? sign : mask);
+    if ((bits & (sign-1))==0)
+      for (std::int64_t i=0;i<n;++i) if ((p[i].x & (sign-1))==0) return p[i];
+    return T{static_cast<U>(bits)};
+  }
+}
+
 template <class T, bool IsMax>
 static bool extremum_last_axis_(const Series& a, std::int64_t dim, Series& out) {
   std::vector<std::int64_t> out_sz;
@@ -132,21 +167,21 @@ static bool extremum_last_axis_(const Series& a, std::int64_t dim, Series& out) 
   T* op = reinterpret_cast<T*>(out.raw_data());
   constexpr std::int64_t kBlock = 1LL << 17;
   if (outer == 1) {
-    if (reduce < 2 * kBlock) { op[0] = extremum_run_<T, IsMax>(ap, reduce); return true; }
+    if (reduce < 2 * kBlock) { op[0] = typed_extremum_<T, IsMax>(ap, reduce); return true; }
     const std::int64_t blocks = (reduce + kBlock - 1) / kBlock;
     std::vector<T> partial(static_cast<std::size_t>(blocks));
     pluss::msharp::parallel_for(0, blocks, 1, [&](std::int64_t b0, std::int64_t b1) {
       for (std::int64_t b = b0; b < b1; ++b) {
         const std::int64_t start = b * kBlock;
-        partial[static_cast<std::size_t>(b)] = extremum_run_<T, IsMax>(ap + start, std::min<std::int64_t>(kBlock, reduce - start));
+        partial[static_cast<std::size_t>(b)] = typed_extremum_<T, IsMax>(ap + start, std::min<std::int64_t>(kBlock, reduce - start));
       }
     });
-    op[0] = extremum_run_<T, IsMax>(partial.data(), blocks);
+    op[0] = typed_extremum_<T, IsMax>(partial.data(), blocks);
     return true;
   }
   const std::int64_t grain = std::max<std::int64_t>(1, kBlock / reduce);
   pluss::msharp::parallel_for(0, outer, grain, [&](std::int64_t o0, std::int64_t o1) {
-    for (std::int64_t o = o0; o < o1; ++o) op[o] = extremum_run_<T, IsMax>(ap + o * reduce, reduce);
+    for (std::int64_t o = o0; o < o1; ++o) op[o] = typed_extremum_<T, IsMax>(ap + o * reduce, reduce);
   });
   return true;
 }
@@ -443,6 +478,7 @@ void amax_dim(const Series& a, std::int64_t dim, Series& out) {
   PLUSS_CHECK(a.is_contiguous(), "amax_dim: requires contiguous");
   switch (a.scalar_type()) {
     case ScalarType::Bool:
+      if (extremum_last_axis_<std::uint8_t, true>(a, dim, out)) return;
       reduce_dim_impl<std::uint8_t,std::uint8_t,std::uint8_t>(a,dim,out,[](std::uint8_t x){return x;},[](std::uint8_t acc, std::int64_t){return acc;},[](){return (std::uint8_t)0;},[](std::uint8_t acc,std::uint8_t x){return (std::uint8_t)std::max(acc,x);});
       return;
     case ScalarType::Float64:
@@ -454,19 +490,24 @@ void amax_dim(const Series& a, std::int64_t dim, Series& out) {
       reduce_dim_impl<float,float,float>(a,dim,out,[](float x){return x;},[](float acc, std::int64_t){return acc;},[](){return -std::numeric_limits<float>::infinity();},nan_propagating_max<float>);
       return;
     case ScalarType::Int64:
+      if (extremum_last_axis_<std::int64_t, true>(a, dim, out)) return;
       reduce_dim_impl<std::int64_t,std::int64_t,std::int64_t>(a,dim,out,[](std::int64_t x){return x;},[](std::int64_t acc, std::int64_t){return acc;},[](){return std::numeric_limits<std::int64_t>::min();},[](std::int64_t acc,std::int64_t x){return std::max(acc,x);});
       return;
     case ScalarType::UInt64:
+      if (extremum_last_axis_<std::uint64_t, true>(a, dim, out)) return;
       reduce_dim_impl<std::uint64_t,std::uint64_t,std::uint64_t>(a,dim,out,[](std::uint64_t x){return x;},[](std::uint64_t acc, std::int64_t){return acc;},[](){return (std::uint64_t)0;},[](std::uint64_t acc,std::uint64_t x){return std::max(acc,x);});
       return;
 
     case ScalarType::Float16:
+      if (extremum_last_axis_<Float16, true>(a, dim, out)) return;
       reduce_dim_impl<float,Float16,Float16>(a,dim,out,load_f16,[](float acc, std::int64_t){return store_f16(acc);},[](){return -std::numeric_limits<float>::infinity();},nan_propagating_max<float>);
       return;
     case ScalarType::BFloat16:
+      if (extremum_last_axis_<BFloat16, true>(a, dim, out)) return;
       reduce_dim_impl<float,BFloat16,BFloat16>(a,dim,out,load_bf16,[](float acc, std::int64_t){return store_bf16(acc);},[](){return -std::numeric_limits<float>::infinity();},nan_propagating_max<float>);
       return;
     case ScalarType::Float8E4M3FN:
+      if (extremum_last_axis_<Float8E4M3FN, true>(a, dim, out)) return;
       reduce_dim_impl<float,Float8E4M3FN,Float8E4M3FN>(
           a, dim, out, load_f8e4m3fn,
           [](float acc, std::int64_t){ return store_f8e4m3fn(acc); },
@@ -474,6 +515,7 @@ void amax_dim(const Series& a, std::int64_t dim, Series& out) {
           nan_propagating_max<float>);
       return;
     case ScalarType::Float8E5M2:
+      if (extremum_last_axis_<Float8E5M2, true>(a, dim, out)) return;
       reduce_dim_impl<float,Float8E5M2,Float8E5M2>(
           a, dim, out, load_f8e5m2,
           [](float acc, std::int64_t){ return store_f8e5m2(acc); },
@@ -481,21 +523,27 @@ void amax_dim(const Series& a, std::int64_t dim, Series& out) {
           nan_propagating_max<float>);
       return;
     case ScalarType::Int32:
+      if (extremum_last_axis_<std::int32_t, true>(a, dim, out)) return;
       reduce_dim_impl<std::int32_t,std::int32_t,std::int32_t>(a,dim,out,[](std::int32_t x){return x;},[](std::int32_t acc, std::int64_t){return acc;},[](){return std::numeric_limits<std::int32_t>::min();},[](std::int32_t acc,std::int32_t x){return std::max(acc,x);});
       return;
     case ScalarType::Int16:
+      if (extremum_last_axis_<std::int16_t, true>(a, dim, out)) return;
       reduce_dim_impl<std::int16_t,std::int16_t,std::int16_t>(a,dim,out,[](std::int16_t x){return x;},[](std::int16_t acc, std::int64_t){return acc;},[](){return std::numeric_limits<std::int16_t>::min();},[](std::int16_t acc,std::int16_t x){return (std::int16_t)std::max(acc,x);});
       return;
     case ScalarType::Int8:
+      if (extremum_last_axis_<std::int8_t, true>(a, dim, out)) return;
       reduce_dim_impl<std::int8_t,std::int8_t,std::int8_t>(a,dim,out,[](std::int8_t x){return x;},[](std::int8_t acc, std::int64_t){return acc;},[](){return std::numeric_limits<std::int8_t>::min();},[](std::int8_t acc,std::int8_t x){return (std::int8_t)std::max(acc,x);});
       return;
     case ScalarType::UInt32:
+      if (extremum_last_axis_<std::uint32_t, true>(a, dim, out)) return;
       reduce_dim_impl<std::uint32_t,std::uint32_t,std::uint32_t>(a,dim,out,[](std::uint32_t x){return x;},[](std::uint32_t acc, std::int64_t){return acc;},[](){return (std::uint32_t)0;},[](std::uint32_t acc,std::uint32_t x){return (std::uint32_t)std::max(acc,x);});
       return;
     case ScalarType::UInt16:
+      if (extremum_last_axis_<std::uint16_t, true>(a, dim, out)) return;
       reduce_dim_impl<std::uint16_t,std::uint16_t,std::uint16_t>(a,dim,out,[](std::uint16_t x){return x;},[](std::uint16_t acc, std::int64_t){return acc;},[](){return (std::uint16_t)0;},[](std::uint16_t acc,std::uint16_t x){return (std::uint16_t)std::max(acc,x);});
       return;
     case ScalarType::UInt8:
+      if (extremum_last_axis_<std::uint8_t, true>(a, dim, out)) return;
       reduce_dim_impl<std::uint8_t,std::uint8_t,std::uint8_t>(a,dim,out,[](std::uint8_t x){return x;},[](std::uint8_t acc, std::int64_t){return acc;},[](){return (std::uint8_t)0;},[](std::uint8_t acc,std::uint8_t x){return (std::uint8_t)std::max(acc,x);});
       return;
 default: break;
@@ -507,6 +555,7 @@ void amin_dim(const Series& a, std::int64_t dim, Series& out) {
   PLUSS_CHECK(a.is_contiguous(), "amin_dim: requires contiguous");
   switch (a.scalar_type()) {
     case ScalarType::Bool:
+      if (extremum_last_axis_<std::uint8_t, false>(a, dim, out)) return;
       reduce_dim_impl<std::uint8_t,std::uint8_t,std::uint8_t>(a,dim,out,[](std::uint8_t x){return x;},[](std::uint8_t acc, std::int64_t){return acc;},[](){return (std::uint8_t)1;},[](std::uint8_t acc,std::uint8_t x){return (std::uint8_t)std::min(acc,x);});
       return;
     case ScalarType::Float64:
@@ -518,19 +567,24 @@ void amin_dim(const Series& a, std::int64_t dim, Series& out) {
       reduce_dim_impl<float,float,float>(a,dim,out,[](float x){return x;},[](float acc, std::int64_t){return acc;},[](){return std::numeric_limits<float>::infinity();},nan_propagating_min<float>);
       return;
     case ScalarType::Int64:
+      if (extremum_last_axis_<std::int64_t, false>(a, dim, out)) return;
       reduce_dim_impl<std::int64_t,std::int64_t,std::int64_t>(a,dim,out,[](std::int64_t x){return x;},[](std::int64_t acc, std::int64_t){return acc;},[](){return std::numeric_limits<std::int64_t>::max();},[](std::int64_t acc,std::int64_t x){return std::min(acc,x);});
       return;
     case ScalarType::UInt64:
+      if (extremum_last_axis_<std::uint64_t, false>(a, dim, out)) return;
       reduce_dim_impl<std::uint64_t,std::uint64_t,std::uint64_t>(a,dim,out,[](std::uint64_t x){return x;},[](std::uint64_t acc, std::int64_t){return acc;},[](){return std::numeric_limits<std::uint64_t>::max();},[](std::uint64_t acc,std::uint64_t x){return std::min(acc,x);});
       return;
 
     case ScalarType::Float16:
+      if (extremum_last_axis_<Float16, false>(a, dim, out)) return;
       reduce_dim_impl<float,Float16,Float16>(a,dim,out,load_f16,[](float acc, std::int64_t){return store_f16(acc);},[](){return std::numeric_limits<float>::infinity();},nan_propagating_min<float>);
       return;
     case ScalarType::BFloat16:
+      if (extremum_last_axis_<BFloat16, false>(a, dim, out)) return;
       reduce_dim_impl<float,BFloat16,BFloat16>(a,dim,out,load_bf16,[](float acc, std::int64_t){return store_bf16(acc);},[](){return std::numeric_limits<float>::infinity();},nan_propagating_min<float>);
       return;
     case ScalarType::Float8E4M3FN:
+      if (extremum_last_axis_<Float8E4M3FN, false>(a, dim, out)) return;
       reduce_dim_impl<float,Float8E4M3FN,Float8E4M3FN>(
           a, dim, out, load_f8e4m3fn,
           [](float acc, std::int64_t){ return store_f8e4m3fn(acc); },
@@ -538,6 +592,7 @@ void amin_dim(const Series& a, std::int64_t dim, Series& out) {
           nan_propagating_min<float>);
       return;
     case ScalarType::Float8E5M2:
+      if (extremum_last_axis_<Float8E5M2, false>(a, dim, out)) return;
       reduce_dim_impl<float,Float8E5M2,Float8E5M2>(
           a, dim, out, load_f8e5m2,
           [](float acc, std::int64_t){ return store_f8e5m2(acc); },
@@ -545,21 +600,27 @@ void amin_dim(const Series& a, std::int64_t dim, Series& out) {
           nan_propagating_min<float>);
       return;
     case ScalarType::Int32:
+      if (extremum_last_axis_<std::int32_t, false>(a, dim, out)) return;
       reduce_dim_impl<std::int32_t,std::int32_t,std::int32_t>(a,dim,out,[](std::int32_t x){return x;},[](std::int32_t acc, std::int64_t){return acc;},[](){return std::numeric_limits<std::int32_t>::max();},[](std::int32_t acc,std::int32_t x){return std::min(acc,x);});
       return;
     case ScalarType::Int16:
+      if (extremum_last_axis_<std::int16_t, false>(a, dim, out)) return;
       reduce_dim_impl<std::int16_t,std::int16_t,std::int16_t>(a,dim,out,[](std::int16_t x){return x;},[](std::int16_t acc, std::int64_t){return acc;},[](){return std::numeric_limits<std::int16_t>::max();},[](std::int16_t acc,std::int16_t x){return (std::int16_t)std::min(acc,x);});
       return;
     case ScalarType::Int8:
+      if (extremum_last_axis_<std::int8_t, false>(a, dim, out)) return;
       reduce_dim_impl<std::int8_t,std::int8_t,std::int8_t>(a,dim,out,[](std::int8_t x){return x;},[](std::int8_t acc, std::int64_t){return acc;},[](){return std::numeric_limits<std::int8_t>::max();},[](std::int8_t acc,std::int8_t x){return (std::int8_t)std::min(acc,x);});
       return;
     case ScalarType::UInt32:
+      if (extremum_last_axis_<std::uint32_t, false>(a, dim, out)) return;
       reduce_dim_impl<std::uint32_t,std::uint32_t,std::uint32_t>(a,dim,out,[](std::uint32_t x){return x;},[](std::uint32_t acc, std::int64_t){return acc;},[](){return std::numeric_limits<std::uint32_t>::max();},[](std::uint32_t acc,std::uint32_t x){return (std::uint32_t)std::min(acc,x);});
       return;
     case ScalarType::UInt16:
+      if (extremum_last_axis_<std::uint16_t, false>(a, dim, out)) return;
       reduce_dim_impl<std::uint16_t,std::uint16_t,std::uint16_t>(a,dim,out,[](std::uint16_t x){return x;},[](std::uint16_t acc, std::int64_t){return acc;},[](){return std::numeric_limits<std::uint16_t>::max();},[](std::uint16_t acc,std::uint16_t x){return (std::uint16_t)std::min(acc,x);});
       return;
     case ScalarType::UInt8:
+      if (extremum_last_axis_<std::uint8_t, false>(a, dim, out)) return;
       reduce_dim_impl<std::uint8_t,std::uint8_t,std::uint8_t>(a,dim,out,[](std::uint8_t x){return x;},[](std::uint8_t acc, std::int64_t){return acc;},[](){return (std::uint8_t)255;},[](std::uint8_t acc,std::uint8_t x){return (std::uint8_t)std::min(acc,x);});
       return;
 default: break;

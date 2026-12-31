@@ -1,3 +1,4 @@
+#include "NarrowMath.h"
 #include "VectorMath.h"
 #include "MSharp/Parallel.h"
 #if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && PLUSS_HAS_ACCELERATE
@@ -95,6 +96,13 @@ static bool fast_sigmoid_contig(const Series& a, Series& out) {
 
 void sigmoid(const Series& a, Series& out) {
   if (fast_sigmoid_contig(a,out)) return;
+  auto tile=[](const float* x,float* y,int n) {
+    for (int i=0;i<n;++i) y[i]=-std::abs(x[i]);
+    math_span::apply<math_span::Op::exp>(y,y,n);
+    for (int i=0;i<n;++i) y[i]=(x[i]<0 ? y[i] : 1.f)/(1.f+y[i]);
+  };
+  if (a.scalar_type()==ScalarType::Float16 && narrow::transform<Float16>(a,out,tile)) return;
+  if (a.scalar_type()==ScalarType::BFloat16 && narrow::transform<BFloat16>(a,out,tile)) return;
   check_real(a, "sigmoid");
   switch (a.scalar_type()) {
     case ScalarType::Float64: unary_apply<double>(a, out, [](double x){ const double z=std::exp(-std::abs(x)); return (x<0 ? z : 1.)/(1.+z); }); return;

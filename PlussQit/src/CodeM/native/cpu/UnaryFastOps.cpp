@@ -1,3 +1,4 @@
+#include "CpuDispatch.h"
 #include "CodeM/native/cpu/UnaryFastOps.h"
 
 #include "CodeM/core/Errors.h"
@@ -59,6 +60,25 @@ static void relu_loop(const Series& a, Series& out) {
   });
 }
 
+// Positive numbers keep their encoding. Preserve negative NaNs, including
+// E4M3FN's single NaN magnitude. Convert negative zero to positive zero.
+template<class T, unsigned infinity>
+static bool relu_bits(const Series& a,Series& out) {
+  if (!a.is_contiguous() || !out.is_contiguous() || a.numel()!=out.numel() ||
+      a.scalar_type()!=out.scalar_type() ||
+      dispatch::arithmetic().selected.route==dispatch::Route::Baseline) return false;
+  const auto* x=reinterpret_cast<const T*>(a.raw_data());
+  auto* y=reinterpret_cast<T*>(out.raw_data());
+  constexpr unsigned sign=1u<<(8*sizeof(T)-1);
+  for_each_chunk_(a.numel(),[&](auto first,auto last) {
+    for (auto i=first;i<last;++i) {
+      const unsigned bits=x[i].x;
+      y[i].x=bits>=sign && bits<=sign+infinity ? 0 : bits;
+    }
+  });
+  return true;
+}
+
 void relu(const Series& a, Series& out) {
   switch (a.scalar_type()) {
     case ScalarType::Int8: relu_loop<std::int8_t>(a,out); return;
@@ -68,6 +88,7 @@ void relu(const Series& a, Series& out) {
     case ScalarType::Float64: relu_loop<double>(a, out); return;
     case ScalarType::Float32: relu_loop<float>(a, out); return;
     case ScalarType::Float16: {
+      if (relu_bits<Float16,0x7c00>(a,out)) return;
       SeriesIterator it = SeriesIterator::unary(a, out);
       auto* op = reinterpret_cast<Float16*>(out.raw_data());
       const auto* ap = reinterpret_cast<const Float16*>(a.raw_data());
@@ -78,6 +99,7 @@ void relu(const Series& a, Series& out) {
       return;
     }
     case ScalarType::BFloat16: {
+      if (relu_bits<BFloat16,0x7f80>(a,out)) return;
       SeriesIterator it = SeriesIterator::unary(a, out);
       auto* op = reinterpret_cast<BFloat16*>(out.raw_data());
       const auto* ap = reinterpret_cast<const BFloat16*>(a.raw_data());
@@ -89,6 +111,8 @@ void relu(const Series& a, Series& out) {
     }
     case ScalarType::Float8E4M3FN:
     case ScalarType::Float8E5M2: {
+      if (a.scalar_type()==ScalarType::Float8E4M3FN ? relu_bits<Float8E4M3FN,0x7e>(a,out)
+                                                   : relu_bits<Float8E5M2,0x7c>(a,out)) return;
       SeriesIterator it = SeriesIterator::unary(a, out);
       if (a.scalar_type() == ScalarType::Float8E4M3FN) {
         auto* op = reinterpret_cast<Float8E4M3FN*>(out.raw_data());

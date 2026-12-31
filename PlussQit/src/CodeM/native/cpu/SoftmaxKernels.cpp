@@ -1,3 +1,4 @@
+#include "NarrowMath.h"
 #include "VectorMath.h"
 #include "CodeM/native/cpu/SoftmaxKernels.h"
 #include "CodeM/core/Errors.h"
@@ -202,6 +203,27 @@ static float from_acc_f32(float x){ return x; }
 static double to_acc_f64(double x){ return x; }
 static double from_acc_f64(double x){ return x; }
 
+// Bound scratch per worker. Pack several short rows into one job, keeping
+// the row reduction and normalization in FP32 until the final store.
+template<class T>
+static void narrow_rows(const Series& a,Series& out,std::int64_t rows,int width,bool logarithmic) {
+  const auto* x=reinterpret_cast<const T*>(a.raw_data());
+  auto* y=reinterpret_cast<T*>(out.raw_data());
+  const auto convert=narrow::codec<T>();
+  const int batch=std::max(1,2048/width);
+  pluss::msharp::parallel_for(0,rows,std::max(1,32768/width),[&](std::int64_t first,std::int64_t last) {
+    std::vector<float> scratch(2*batch*width);
+    auto* input=scratch.data();
+    auto* result=input+batch*width;
+    for (auto r=first;r<last;r+=batch) {
+      const int count=int(std::min<std::int64_t>(last-r,batch));
+      convert.decode(x+r*width,input,count*width);
+      rows_fast_(input,result,count,width,logarithmic ? RowOp::LogSoftmax : RowOp::Softmax);
+      convert.encode(result,y+r*width,count*width);
+    }
+  });
+}
+
 template <class LoadF, class StoreF>
 static Series softmax_impl(const Series& a, std::int64_t dim, bool is_log, LoadF&& load, StoreF&& store) {
   auto aa = a.contiguous();
@@ -219,6 +241,18 @@ static Series softmax_impl(const Series& a, std::int64_t dim, bool is_log, LoadF
   const std::int64_t dsize = aa.sizes()[dim];
   std::int64_t inner = 1;
   for (std::int64_t i=dim+1;i<nd;++i) inner *= aa.sizes()[i];
+
+  if (inner==1 && dsize>=2 && dsize<=8192 && outer>0 &&
+      std::fegetround()==FE_TONEAREST && dispatch::arithmetic().selected.route!=dispatch::Route::Baseline) {
+    if (aa.scalar_type()==ScalarType::Float16) {
+      narrow_rows<Float16>(aa,out,outer,int(dsize),is_log);
+      return out;
+    }
+    if (aa.scalar_type()==ScalarType::BFloat16) {
+      narrow_rows<BFloat16>(aa,out,outer,int(dsize),is_log);
+      return out;
+    }
+  }
 
   const auto* ap = reinterpret_cast<const std::byte*>(aa.raw_data());
   auto* op = reinterpret_cast<std::byte*>(out.raw_data());

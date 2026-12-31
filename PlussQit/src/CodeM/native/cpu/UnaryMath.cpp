@@ -1,3 +1,4 @@
+#include "NarrowMath.h"
 #include <array>
 #include "VectorMath.h"
 #include "CodeM/core/Errors.h"
@@ -140,6 +141,74 @@ static bool apply_math(const Series& a, Series& out) {
   return true;
 }
 
+// Decompose finite complex tiles into the same real spans as the public
+// real operators. Keep scalar libm at branch cuts, poles and extreme scales.
+template<class C, math_span::Op op, class Scalar>
+static void complex_math(const Series& a, Series& out, Scalar fallback) {
+  using T=typename C::value_type;
+  using math_span::Op;
+  if (!fast_contiguous_unary_ok_(a,out) || a.numel()<16 ||
+      std::fegetround()!=FE_TONEAREST ||
+      dispatch::arithmetic().selected.route==dispatch::Route::Baseline) {
+    unary_apply<C>(a,out,fallback);
+    return;
+  }
+  const auto* x=reinterpret_cast<const C*>(a.raw_data());
+  auto* y=reinterpret_cast<C*>(out.raw_data());
+  pluss::msharp::parallel_for(0,a.numel(),8192,[&](std::int64_t first,std::int64_t last) {
+    constexpr int tile=256;
+    alignas(64) T angle[tile], arg[tile], sine[tile], cosine[tile], e[tile], t[tile];
+    bool regular[tile];
+    for (auto base=first;base<last;base+=tile) {
+      const int n=int(std::min<std::int64_t>(tile,last-base));
+      for (int j=0;j<n;++j) {
+        const C z=x[base+j];
+        constexpr bool trig=op==Op::sin || op==Op::cos;
+        T u=trig ? z.imag() : z.real();
+        T v=trig ? z.real() : z.imag();
+        bool ok=std::abs(u)<=20 && std::abs(v)<=20;
+        if constexpr (op==Op::log) {
+          // Avoid cancellation near the unit circle and retain atan2's
+          // convention for the signed imaginary zero on the negative axis.
+          const T norm=ok ? u*u+v*v : 0;
+          ok=norm>=std::numeric_limits<T>::min() && (norm<.5 || norm>2);
+          arg[j]=ok ? norm : T(1);
+        } else {
+          angle[j]=ok ? v : 0;
+          arg[j]=ok ? u : 0;
+        }
+        regular[j]=ok;
+      }
+      if constexpr (op==Op::log) {
+        math_span::apply<Op::log>(arg,e,n);
+      } else {
+        math_span::apply<Op::sin>(angle,sine,n);
+        math_span::apply<Op::cos>(angle,cosine,n);
+        math_span::apply<Op::exp>(arg,e,n);
+        if constexpr (op!=Op::exp) math_span::apply<Op::tanh>(arg,t,n);
+      }
+      for (int j=0;j<n;++j) {
+        const C z=x[base+j];
+        if (!regular[j]) { y[base+j]=fallback(z); continue; }
+        if constexpr (op==Op::log) {
+          y[base+j]=C(T(.5)*e[j],std::atan2(z.imag(),z.real()));
+        } else if constexpr (op==Op::exp) {
+          y[base+j]=C(e[j]*cosine[j],e[j]*sine[j]);
+        } else {
+          // sinh(u) = tanh(u) cosh(u) avoids subtracting nearly equal exponentials.
+          T ch=T(.5)*(e[j]+T(1)/e[j]), sh=t[j]*ch;
+          if constexpr (op==Op::sin) y[base+j]=C(sine[j]*ch,cosine[j]*sh);
+          if constexpr (op==Op::cos) y[base+j]=C(cosine[j]*ch,-sine[j]*sh);
+          if constexpr (op==Op::tanh) {
+            T den=sh*sh+cosine[j]*cosine[j];
+            y[base+j]=den<T(.01) ? fallback(z) : C(sh*ch/den,sine[j]*cosine[j]/den);
+          }
+        }
+      }
+    }
+  });
+}
+
 #define DEFINE_UNARY(name, VVD, VVF, EXPR_D, EXPR_F) \
   void name(const Series& a, Series& out) { \
     switch (a.scalar_type()) { \
@@ -154,6 +223,7 @@ static bool apply_math(const Series& a, Series& out) {
         unary_apply<float>(a, out, [](float x) { return static_cast<float>(EXPR_F); }); \
         return; \
       case ScalarType::Float16: \
+        if (narrow::unary<Float16,math_span::Op::name>(a,out)) return; \
         unary_apply_convert<Float16, Float16>( \
             a, out, \
             [](Float16 x) { return float16_to_float(x); }, \
@@ -161,6 +231,7 @@ static bool apply_math(const Series& a, Series& out) {
             [](float x) { return static_cast<float>(EXPR_F); }); \
         return; \
       case ScalarType::BFloat16: \
+        if (narrow::unary<BFloat16,math_span::Op::name>(a,out)) return; \
         unary_apply_convert<BFloat16, BFloat16>( \
             a, out, \
             [](BFloat16 x) { return bfloat16_to_float(x); }, \
@@ -182,10 +253,10 @@ static bool apply_math(const Series& a, Series& out) {
             [](float x) { return static_cast<float>(EXPR_F); }); \
         return; \
       case ScalarType::Complex64: \
-        unary_apply<Complex64>(a, out, [](Complex64 x) { return static_cast<Complex64>(EXPR_D); }); \
+        complex_math<Complex64, math_span::Op::name>(a, out, [](Complex64 x) { return static_cast<Complex64>(EXPR_D); }); \
         return; \
       case ScalarType::Complex128: \
-        unary_apply<Complex128>(a, out, [](Complex128 x) { return static_cast<Complex128>(EXPR_D); }); \
+        complex_math<Complex128, math_span::Op::name>(a, out, [](Complex128 x) { return static_cast<Complex128>(EXPR_D); }); \
         return; \
       default: \
         break; \

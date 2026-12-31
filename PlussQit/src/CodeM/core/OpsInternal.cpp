@@ -3373,8 +3373,7 @@ Series amax(const Series& a) {
     }
     if (!out.defined()) {
       Series cur = a.contiguous();
-      if (cur.platform()==Platform::CPU && cur.dim()>1 &&
-          (cur.scalar_type()==ScalarType::Float32 || cur.scalar_type()==ScalarType::Float64))
+      if (cur.platform()==Platform::CPU && cur.dim()>1)
         cur = cur.reshape({cur.numel()});
       for (std::int64_t d = (std::int64_t)cur.dim()-1; d>=0; --d) cur = amax(cur, d, false);
       out = cur;
@@ -3498,8 +3497,7 @@ Series amin(const Series& a) {
     }
     if (!out.defined()) {
       Series cur = a.contiguous();
-      if (cur.platform()==Platform::CPU && cur.dim()>1 &&
-          (cur.scalar_type()==ScalarType::Float32 || cur.scalar_type()==ScalarType::Float64))
+      if (cur.platform()==Platform::CPU && cur.dim()>1)
         cur = cur.reshape({cur.numel()});
       for (std::int64_t d = (std::int64_t)cur.dim()-1; d>=0; --d) cur = amin(cur, d, false);
       out = cur;
@@ -3914,7 +3912,8 @@ Series relu(const Series& a) {
     }
   }
   if (a.platform() == Platform::CPU &&
-      (a.scalar_type() == ScalarType::Float32 || a.scalar_type() == ScalarType::Float64 ||
+      (a.scalar_type()==ScalarType::Float16 || a.scalar_type()==ScalarType::BFloat16 ||
+       a.scalar_type() == ScalarType::Float32 || a.scalar_type() == ScalarType::Float64 ||
        a.scalar_type()==ScalarType::Float8E4M3FN || a.scalar_type()==ScalarType::Float8E5M2)) {
     Series out = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), a.platform());
     native::cpu::relu(a, out);  // one pass, no copy of the input first
@@ -3940,7 +3939,8 @@ Series sigmoid(const Series& a) {
   if (a.scalar_type() == ScalarType::Bool || dtype_of(a.scalar_type()).is_integral()) return sigmoid(a.to(ScalarType::Float32));
   Series out = pluss::series::undefined();
   if (a.platform()==Platform::CPU &&
-      (a.scalar_type()==ScalarType::Float32 || a.scalar_type()==ScalarType::Float64)) {
+      (a.scalar_type()==ScalarType::Float16 || a.scalar_type()==ScalarType::BFloat16 ||
+       a.scalar_type()==ScalarType::Float32 || a.scalar_type()==ScalarType::Float64)) {
     out=pluss::codem::factory::empty(a.sizes(),a.scalar_type(),a.platform());
     if (a.numel()) native::cpu::sigmoid(a,out);
   } else {
@@ -4335,7 +4335,10 @@ Series& threshold_(Series& a, double threshold_val, double value) {
   return a;
 }
 
-static bool softmax_rows_native_(const Series& a, std::int64_t d) {
+static bool softmax_rows_native_(const Series& a, std::int64_t d, bool allow_narrow=false) {
+  if (allow_narrow && a.platform()==Platform::CPU &&
+      (a.scalar_type()==ScalarType::Float16 || a.scalar_type()==ScalarType::BFloat16))
+    return a.dim()>=1 && d==a.dim()-1 && a.size(d)>=2;
   return a.platform() == Platform::CPU && (a.scalar_type() == ScalarType::Float32 || a.scalar_type() == ScalarType::Float64) &&
          a.dim() >= 1 && d == a.dim() - 1 && a.size(d) >= 2;
 }
@@ -4369,7 +4372,7 @@ Series softmax(const Series& a, std::int64_t dim) {
     // forward value; none of those intermediates feed the analytic reverse
     // rule below, so building their tape nodes would be pure waste.
     series_tape::DisableGrad no_grad;
-    if (softmax_rows_native_(a, d)) {
+    if (softmax_rows_native_(a, d, true)) {
       out = native::cpu::softmax(a, d);  // one fused pass per row
     } else {
     const Series aa = a.contiguous();
@@ -4395,7 +4398,7 @@ Series log_softmax(const Series& a, std::int64_t dim) {
   Series out = pluss::series::undefined();
   {
     series_tape::DisableGrad no_grad;  // see softmax() -- forward intermediates are throwaway
-    if (softmax_rows_native_(a, d)) {
+    if (softmax_rows_native_(a, d, true)) {
       out = native::cpu::log_softmax(a, d);
     } else {
     const Series aa = a.contiguous();

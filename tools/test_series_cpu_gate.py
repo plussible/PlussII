@@ -1,6 +1,7 @@
 """Negative checks for the release gate. These never run a compiler or publish artifacts."""
 from copy import deepcopy
 import unittest
+import series_cpu_regression as regression
 
 from check_series_cpu import validate
 from series_cpu_regression import compare, dtype_times
@@ -21,6 +22,20 @@ sum:       6
 
 
 class Gates(unittest.TestCase):
+    def test_coverage(self):
+        text = "input,operation,output,median_us\n"
+        for d in regression.DTYPES:
+            for op in regression.OPS:
+                output = "rejected" if (d, op) in regression.DEFERRED else d
+                text += f"{d},{op},{output},1\n"
+        cells = regression.coverage(text)
+        self.assertEqual(len(cells), 272)
+        self.assertEqual(cells["complex64", "amax"][1], "unsupported")
+        self.assertEqual(cells["float16", "sqrt"][1], "FP32 tile")
+        self.assertEqual(regression.family("int32", "sqrt", "float32"), "promoted FP32")
+        with self.assertRaises(ValueError):
+            regression.coverage(text.replace("float64,sqrt,float64", "float64,sqrt,rejected"))
+
     def test_provider_loss(self):
         validate(AUTO, "auto", "Windows", "AMD64")
         for original, replacement in (("enabled", "portable solvers"), ("OpenBLAS", "None"),

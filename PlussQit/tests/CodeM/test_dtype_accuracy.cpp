@@ -118,9 +118,108 @@ void arithmetic_accuracy() {
     check(x.add(y).to(D::Float64).host<double>()==std::vector<double>{3,7,4,8,5,d == D::Float8E5M2 ? 8. : 9.},"broadcast addition");
   }
 }
+template<class R>
+void dense_complex_math() {
+  using C=std::complex<R>;
+  using L=std::numeric_limits<R>;
+  std::vector<C> z{{-4,-R(0)},{-4,R(0)},{-R(0),-R(0)},{0,0},{L::max(),L::max()},
+                   {L::denorm_min(),L::min()},{L::infinity(),1},{L::quiet_NaN(),2}};
+  for (int i=0;i<32771;++i) z.emplace_back(R(i%257-128)/7,R(i%131-65)/13);
+  auto a=pluss::make_series(z);
+  auto y=a.sqrt().template host<C>();
+  auto verify=[&](const pluss::Series& out,auto ref,const char* name) {
+    auto values=out.host<C>();
+    for (std::size_t i=8;i<z.size();++i) {
+      C expected=ref(z[i]);
+      check(values[i]==expected || std::abs(values[i]-expected)<=12*L::epsilon()*(1+std::abs(expected)),name);
+    }
+  };
+  verify(a.exp(),[](C v){return std::exp(v);},"dense complex exp");
+  verify(a.log(),[](C v){return std::log(v);},"dense complex log");
+  verify(a.sin(),[](C v){return std::sin(v);},"dense complex sin");
+  verify(a.cos(),[](C v){return std::cos(v);},"dense complex cos");
+  verify(a.tanh(),[](C v){return std::tanh(v);},"dense complex tanh");
+  auto close=[](R a,R b) {
+    if (std::isnan(b)) return std::isnan(a);
+    if (std::signbit(a)!=std::signbit(b)) return false;
+    if (a==b) return true;
+    return std::isfinite(a) && std::isfinite(b) && std::abs(a-b)<=4*L::epsilon()*std::abs(b);
+  };
+  for (std::size_t i=0;i<z.size();++i) {
+    C ref=std::sqrt(z[i]);
+    // Some standard libraries implement complex sqrt in polar form.
+    // A tiny residual on the real axis is relative to the entire root.
+    if (std::isfinite(std::abs(ref)) && std::abs(y[i]-ref)<=4*L::epsilon()*std::abs(ref) &&
+        std::signbit(y[i].imag())==std::signbit(z[i].imag())) continue;
+    if (!close(y[i].real(),ref.real()) || !close(y[i].imag(),ref.imag())) {
+      std::cerr<<"input "<<z[i]<<" actual "<<y[i]<<" reference "<<ref<<std::endl;
+      throw std::runtime_error("dense complex sqrt");
+    }
+  }
+}
+
+template<class T>
+void narrow_accuracy(D dtype, float (*decode)(T), T (*encode)(float)) {
+  std::vector<float> values(65539);
+  for (unsigned i=0;i<values.size();++i) values[i]=decode(T{static_cast<std::uint16_t>(i)});
+  auto a=pluss::make_series(values).to(dtype);
+  auto verify=[&](const pluss::Series& result,auto reference,const char* name) {
+    check(result.scalar_type()==dtype,name);
+    auto y=result.to(D::Float32).host<float>();
+    for (std::size_t i=0;i<values.size();++i) {
+      const float ref=decode(encode(float(reference(double(values[i])))));
+      if (std::isnan(ref) && std::isnan(y[i])) continue;
+      const int diff=std::abs(int(encode(y[i]).x)-int(encode(ref).x));
+      check(std::isfinite(ref)==std::isfinite(y[i]) && diff<=1,name);
+    }
+  };
+  verify(a.sqrt(),[](double v){return std::sqrt(v);},"narrow sqrt");
+  verify(a.exp(),[](double v){return std::exp(v);},"narrow exp");
+  verify(a.log(),[](double v){return std::log(v);},"narrow log");
+  verify(a.sin(),[](double v){return std::sin(v);},"narrow sin");
+  verify(a.cos(),[](double v){return std::cos(v);},"narrow cos");
+  verify(a.tanh(),[](double v){return std::tanh(v);},"narrow tanh");
+  verify(a.relu(),[](double v){return v<=0 ? 0. : v;},"narrow relu");
+  verify(a.sigmoid(),[](double v){double z=std::exp(-std::abs(v));return (v<0?z:1.)/(1+z);},"narrow sigmoid");
+  check(std::isnan(a.amax().to(D::Float32).item<float>()) &&
+        std::isnan(a.amin().to(D::Float32).item<float>()),"narrow NaN extrema");
+  for (int width:{2,257,8192,8193}) {
+    std::vector<float> row(5*width);
+    for (int i=0;i<5*width;++i) row[i]=float(i%17-8);
+    auto r=pluss::make_series(row).reshape({5,width}).to(dtype);
+    auto p=r.softmax(1).to(D::Float32).host<float>();
+    auto l=r.log_softmax(1).to(D::Float32).host<float>();
+    for (int k=0;k<5*width;k+=width) {
+      double sum=0;
+      for (int j=0;j<width;++j) sum+=std::exp(double(row[k+j]));
+      for (int j=0;j<width;++j) {
+        double logp=row[k+j]-std::log(sum);
+        check(std::abs(int(encode(p[k+j]).x)-int(encode(float(std::exp(logp))).x))<=1,"narrow softmax");
+        check(std::abs(int(encode(l[k+j]).x)-int(encode(float(logp)).x))<=1,"narrow log softmax");
+      }
+    }
+  }
+}
+
+void dense_extrema() {
+  for (auto d:{D::UInt8,D::UInt16,D::UInt32,D::UInt64,D::Int8,D::Int16,D::Int32,D::Int64,
+               D::Float8E4M3FN,D::Float8E5M2,D::Float16,D::BFloat16}) {
+    std::vector<float> v(262147,2);
+    v[131074]=4;
+    v.back()=1;
+    auto a=pluss::make_series(v).to(d);
+    check(a.amax().to(D::Float32).item<float>()==4 && a.amin().to(D::Float32).item<float>()==1,"dense extrema");
+  }
+}
+
 } // namespace
 
 int main() {
+  dense_extrema();
+  dense_complex_math<float>();
+  dense_complex_math<double>();
+  narrow_accuracy(D::Float16,float16_to_float,float16_from_float);
+  narrow_accuracy(D::BFloat16,bfloat16_to_float,bfloat16_from_float);
   arithmetic_accuracy();
   auto x=pluss::make_series(std::vector<double>{1,2,1,2}).reshape({2,2});
   for (auto d:{D::UInt8,D::UInt16,D::UInt32,D::UInt64,D::Int8,D::Int16,D::Int32,D::Int64}) {

@@ -44,6 +44,56 @@ def dtype_times(text):
     return times
 
 
+# Static kernel families for the dense 256 x 257 audit. These describe
+# eligibility. Timing alone cannot establish instruction-level dispatch.
+def family(dtype, op, output):
+    if output == "rejected":
+        return "unsupported"
+    if op in ("amin", "amax"):
+        return "dense extrema"
+    if op == "sum":
+        return "block reduction"
+    if op == "mean":
+        return "block reduction" if dtype == output else "promoted reduction"
+    if op in ("add", "mul"):
+        if dtype == "bool" and op == "add":
+            return "promoted count"
+        if dtype.startswith("float8"):
+            return "lookup"
+        if dtype.startswith("complex") and op == "mul":
+            return "typed product"
+        return "typed span"
+    if op == "relu":
+        if dtype.startswith("uint") or dtype == "bool":
+            return "identity copy"
+        return "dense clamp"
+    if dtype.startswith("complex"):
+        return {"sigmoid": "composite", "log": "tile + atan2"}.get(op, "complex tile")
+    if dtype != output:
+        return "promoted FP32"
+    if dtype.startswith("float8"):
+        return "lookup"
+    if dtype in ("float16", "bfloat16"):
+        return "FP32 tile"
+    return "real span"
+
+
+def coverage(text):
+    dtype_times(text)
+    rows = list(csv.DictReader(text.splitlines()))
+    return {(r["input"], r["operation"]): (r["output"], family(r["input"], r["operation"], r["output"]))
+            for r in rows}
+
+
+def write_coverage(path, cells):
+    with path.open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["operation", *sorted(DTYPES)])
+        for op in sorted(OPS):
+            writer.writerow([op, *(f"{route} ({out})" for out, route in
+                                   (cells[dtype, op] for dtype in sorted(DTYPES)))])
+
+
 def suite_times(text):
     lines = [json.loads(line) for line in text.splitlines()]
     require(any(r.get("non_matrix_complete") for r in lines), "incomplete non-matrix suite")
@@ -71,6 +121,7 @@ def capture(args):
     metadata = {"system": platform.system(), "arch": platform.machine(), "host": args.host,
                 "compiler_flags": args.flags, "quick": args.quick}
     results = {}
+    cells = None
     for workers in (1, 2):
         env["PLUSS_NUM_THREADS"] = str(workers)
         suite = []
@@ -91,7 +142,13 @@ def capture(args):
             data, config = suite_times(measure("series_cpu_baseline", "--non-matrix",
                                                *(["--quick"] if args.quick else [])))
             require(metadata.setdefault("build", config) == config, "build changed during benchmark")
-            data.update(dtype_times(measure("series_dtype_audit")))
+            typed = measure("series_dtype_audit")
+            data.update(dtype_times(typed))
+            current = coverage(typed)
+            if cells is None:
+                cells = current
+                write_coverage(out / "coverage.csv", cells)
+            require(current == cells, "dtype eligibility changed across runs")
             require(not suite or suite[0].keys() == data.keys(), "case inventory changed")
             suite.append(data)
         results.update({f"{workers}/{k}": [s[k] for s in suite] for k in suite[0]})
