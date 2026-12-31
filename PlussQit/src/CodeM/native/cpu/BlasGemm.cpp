@@ -1,6 +1,9 @@
 #include "CodeM/native/cpu/BlasGemm.h"
 
 #include <algorithm>
+#if defined(_WIN32) && defined(_M_X64) && defined(_MSC_VER)
+#include <intrin.h>
+#endif
 #include <cstdlib>
 #include <mutex>
 #include <ostream>
@@ -61,6 +64,31 @@ constexpr bool in_int_range_(std::int64_t v) noexcept {
 extern "C" void openblas_set_num_threads(int);
 extern "C" int openblas_get_num_threads(void);
 namespace {
+#if defined(_WIN32) && defined(_M_X64) && defined(_MSC_VER) && defined(OPENBLAS_VERSION)
+// The deps-7 Windows archive crashes inside 256-square DGEMM on these
+// virtual EPYC models. Retire this exception when qualifying a new pack.
+void select_windows_core() {
+  if (std::strcmp(OPENBLAS_VERSION, " OpenBLAS 0.3.34") != 0 &&
+      std::strcmp(OPENBLAS_VERSION, "OpenBLAS 0.3.34") != 0 &&
+      std::strcmp(OPENBLAS_VERSION, "0.3.34") != 0) return;
+  if (std::getenv("OPENBLAS_CORETYPE")) return;
+  int regs[4];
+  __cpuid(regs, static_cast<int>(0x80000000u));
+  if (static_cast<unsigned>(regs[0]) < 0x80000004u) return;
+  char brand[49]{};
+  for (int i = 0; i < 3; ++i) {
+    __cpuid(regs, static_cast<int>(0x80000002u + i));
+    std::memcpy(brand + 16*i, regs, 16);
+  }
+  if (!std::strstr(brand, "AMD EPYC 9V45 ") && !std::strstr(brand, "AMD EPYC 9V74 ")) return;
+  // Initialize the static provider once, without passing this selection on
+  // to child processes or other libraries loaded later.
+  if (_putenv_s("OPENBLAS_CORETYPE", "Sandybridge") == 0) {
+    (void)openblas_get_num_threads();
+    _putenv_s("OPENBLAS_CORETYPE", "");
+  }
+}
+#endif
 // OpenBLAS starts one thread per core. On a machine with 100 or more cores, the factorisations (LU, inverse, solve) run
 // several times slower with all of them than with a few dozen, because every small panel step wakes every thread, and
 // switching the count back and forth per call costs more than it saves. So the default is kMaxThreads for the whole run.
@@ -68,6 +96,9 @@ namespace {
 constexpr int kMaxThreads = 32;
 struct ThreadCap_ {
   ThreadCap_() {
+#if defined(_WIN32) && defined(_M_X64) && defined(_MSC_VER) && defined(OPENBLAS_VERSION)
+    select_windows_core();
+#endif
     if (std::getenv("OPENBLAS_NUM_THREADS") || std::getenv("GOTO_NUM_THREADS") || std::getenv("OMP_NUM_THREADS")) return;
     const int cap = static_cast<int>(std::min<unsigned>(kMaxThreads, pluss::msharp::cpu_budget().workers()));
     if (openblas_get_num_threads() > cap) openblas_set_num_threads(cap);
