@@ -105,8 +105,8 @@ def suite_times(text):
             times[key] = positive(r["median_us"])
     require(len(times) == 140, "incomplete FP32/64 benchmark")
     samples = [positive(row["peak_rss_bytes"]) for row in lines if "peak_rss_bytes" in row]
-    if samples:
-        times["peak_rss_bytes"] = samples[0]
+    require(len(samples) == 1, "expected exactly one peak memory measurement")
+    times["peak_rss_bytes"] = samples[0]
     return times, lines[0]
 
 

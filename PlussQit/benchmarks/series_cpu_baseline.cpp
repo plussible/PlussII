@@ -12,7 +12,13 @@
 #include <thread>
 #include <type_traits>
 #include <vector>
-#if !defined(_WIN32)
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <psapi.h>
+#else
 #include <sys/resource.h>
 #endif
 
@@ -180,7 +186,13 @@ int main(int argc, char** argv) {
   suite<double>(quick, non_matrix);
   if (values.is_open()) values.close();
   if (non_matrix) std::cout << "{\"non_matrix_complete\":true}\n";
-#if !defined(_WIN32)
+#if defined(_WIN32)
+  PROCESS_MEMORY_COUNTERS usage{};
+  usage.cb=sizeof(usage);
+  if (!K32GetProcessMemoryInfo(GetCurrentProcess(),&usage,sizeof(usage)))
+    throw std::runtime_error("could not measure peak working set");
+  std::cout << "{\"peak_rss_bytes\":" << usage.PeakWorkingSetSize << "}\n";
+#else
   rusage usage{};
   if (getrusage(RUSAGE_SELF,&usage)==0)
     std::cout << "{\"peak_rss_bytes\":" << static_cast<long long>(usage.ru_maxrss)

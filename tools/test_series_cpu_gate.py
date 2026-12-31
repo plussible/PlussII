@@ -1,6 +1,7 @@
 """Negative checks for the release gate. These never run a compiler or publish artifacts."""
 from copy import deepcopy
 import unittest
+import json
 import series_cpu_regression as regression
 
 from check_series_cpu import validate
@@ -22,6 +23,17 @@ sum:       6
 
 
 class Gates(unittest.TestCase):
+    def test_peak_memory(self):
+        records = [dict(bits=32, op="sum", m=1, n=n, k=0, median_us=1) for n in range(1,141)]
+        records.append(dict(non_matrix_complete=True))
+        def parse(*samples):
+            rows = records + [dict(peak_rss_bytes=v) for v in samples]
+            return regression.suite_times("\n".join(map(json.dumps, rows)))[0]
+        self.assertEqual(parse(123456)["peak_rss_bytes"], 123456)
+        for samples in ([], [0], [1, 2]):
+            with self.assertRaises(ValueError):
+                parse(*samples)
+
     def test_coverage(self):
         text = "input,operation,output,median_us\n"
         for d in regression.DTYPES:
