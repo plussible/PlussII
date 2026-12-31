@@ -1,4 +1,4 @@
-#include "TypedAdd.h"
+#include "TypedArithmetic.h"
 #include "CodeM/core/Float8.h"
 #include "CodeM/native/cpu/ScalarSpan.h"
 #include "CodeM/core/Errors.h"
@@ -210,99 +210,57 @@ static void unary_half_apply(const Series& a, Series& out, Op&& op, FromF32&& fr
     } \
   }
 
-DISPATCH_BINARY_INTS(sub, -)
 DISPATCH_BINARY_INTS(div, /)
 
 #undef DISPATCH_BINARY_INTS
 
-template<class T,bool mask=false>
-static void typed_dense_(const Series& a,const Series& b,Series& out) {
-  const auto* x=reinterpret_cast<const T*>(a.raw_data());
-  const auto* y=reinterpret_cast<const T*>(b.raw_data());
-  auto* z=reinterpret_cast<T*>(out.raw_data());
-  auto fn=typed::select<T,mask>();
-  for_each_chunk_(out.numel(),[&](auto begin,auto end) {
-    if (end>begin) fn(x+begin,y+begin,z+begin,end-begin);
-  });
+template<typed::Op op, class T>
+static void typed_apply_(const Series& a, const Series& b, Series& out) {
+  const auto fn = typed::select<T,op>();
+  if (fast_contiguous_binary_ok_(a,b,out))
+    return run_span<T>(a,b,out,fn,dispatch::arithmetic().selected.route);
+  binary_apply<T>(a,b,out,typed::scalar<T,op>,fn);
 }
 
-void add(const Series& a, const Series& b, const Series& out_) {
-  auto& out = const_cast<Series&>(out_);
-  if (a.scalar_type()!=ScalarType::Float32 && a.scalar_type()!=ScalarType::Float64 &&
-      fast_contiguous_binary_ok_(a,b,out)) {
-    switch (a.scalar_type()) {
-      case ScalarType::Float8E4M3FN: return typed_dense_<Float8E4M3FN>(a,b,out);
-      case ScalarType::Float8E5M2: return typed_dense_<Float8E5M2>(a,b,out);
-      case ScalarType::Float16: return typed_dense_<Float16>(a,b,out);
-      case ScalarType::BFloat16: return typed_dense_<BFloat16>(a,b,out);
-      case ScalarType::Complex64: return typed_dense_<Complex64>(a,b,out);
-      case ScalarType::Complex128: return typed_dense_<Complex128>(a,b,out);
-      case ScalarType::Int8: return typed_dense_<std::int8_t>(a,b,out);
-      case ScalarType::UInt8: return typed_dense_<std::uint8_t>(a,b,out);
-      case ScalarType::Int16: return typed_dense_<std::int16_t>(a,b,out);
-      case ScalarType::UInt16: return typed_dense_<std::uint16_t>(a,b,out);
-      case ScalarType::Int32: return typed_dense_<std::int32_t>(a,b,out);
-      case ScalarType::UInt32: return typed_dense_<std::uint32_t>(a,b,out);
-      case ScalarType::Int64: return typed_dense_<std::int64_t>(a,b,out);
-      case ScalarType::UInt64: return typed_dense_<std::uint64_t>(a,b,out);
-      default: break;
-    }
-  }
-  switch (a.scalar_type()) {
-    case ScalarType::Float64: arithmetic_apply<double>(a,b,out,&dispatch::SpanOps<double>::add,[](double x,double y){ return x + y; }); return;
-    case ScalarType::Float32: arithmetic_apply<float>(a,b,out,&dispatch::SpanOps<float>::add,[](float x,float y){ return x + y; }); return;
-    case ScalarType::Float8E4M3FN: binary_half_apply<Float8E4M3FN>(a,b,out,[](float x,float y){ return x + y; }, float8e4m3fn_from_float, float8e4m3fn_to_float); return;
-    case ScalarType::Float8E5M2: binary_half_apply<Float8E5M2>(a,b,out,[](float x,float y){ return x + y; }, float8e5m2_from_float, float8e5m2_to_float); return;
-    case ScalarType::Float16: binary_half_apply<Float16>(a,b,out,[](float x,float y){ return x + y; }, float16_from_float, float16_to_float); return;
-    case ScalarType::BFloat16: binary_half_apply<BFloat16>(a,b,out,[](float x,float y){ return x + y; }, bfloat16_from_float, bfloat16_to_float); return;
-    case ScalarType::Complex64: binary_apply<Complex64>(a,b,out,[](Complex64 x, Complex64 y){ return x + y; }); return;
-    case ScalarType::Complex128: binary_apply<Complex128>(a,b,out,[](Complex128 x, Complex128 y){ return x + y; }); return;
-    case ScalarType::Int8: binary_apply<std::int8_t>(a,b,out,[](auto x,auto y){ return (std::int8_t)(x + y); }); return;
-    case ScalarType::UInt8: binary_apply<std::uint8_t>(a,b,out,[](auto x,auto y){ return (std::uint8_t)(x + y); }); return;
-    case ScalarType::Int16: binary_apply<std::int16_t>(a,b,out,[](auto x,auto y){ return (std::int16_t)(x + y); }); return;
-    case ScalarType::UInt16: binary_apply<std::uint16_t>(a,b,out,[](auto x,auto y){ return (std::uint16_t)(x + y); }); return;
-    case ScalarType::Int32: binary_apply<std::int32_t>(a,b,out,[](auto x,auto y){ return (std::int32_t)(x + y); }); return;
-    case ScalarType::UInt32: binary_apply<std::uint32_t>(a,b,out,[](auto x,auto y){ return (std::uint32_t)(x + y); }); return;
-    case ScalarType::Int64: binary_apply<std::int64_t>(a,b,out,[](auto x,auto y){ return (std::int64_t)(x + y); }); return;
-    case ScalarType::UInt64: binary_apply<std::uint64_t>(a,b,out,[](auto x,auto y){ return (std::uint64_t)(x + y); }); return;
-    default: throw_error("add: dtype not implemented");
-  }
-}
-
-void mul(const Series& a, const Series& b, const Series& out_) {
-  auto& out = const_cast<Series&>(out_);
+template<typed::Op op>
+static void pointwise_(const Series& a, const Series& b, Series& out) {
   switch (a.scalar_type()) {
     case ScalarType::Bool:
-      if (fast_contiguous_binary_ok_(a,b,out)) return typed_dense_<std::uint8_t,true>(a,b,out);
-      binary_apply<std::uint8_t>(a, b, out, [](std::uint8_t x, std::uint8_t y) {
-        return static_cast<std::uint8_t>((x != 0) && (y != 0));
-      });
-      return;
-    case ScalarType::Float64: arithmetic_apply<double>(a,b,out,&dispatch::SpanOps<double>::mul,[](double x,double y){ return x * y; }); return;
-    case ScalarType::Float32: arithmetic_apply<float>(a,b,out,&dispatch::SpanOps<float>::mul,[](float x,float y){ return x * y; }); return;
-    case ScalarType::Float8E4M3FN: binary_half_apply<Float8E4M3FN>(a,b,out,[](float x,float y){ return x * y; }, float8e4m3fn_from_float, float8e4m3fn_to_float); return;
-    case ScalarType::Float8E5M2: binary_half_apply<Float8E5M2>(a,b,out,[](float x,float y){ return x * y; }, float8e5m2_from_float, float8e5m2_to_float); return;
-    case ScalarType::Float16: binary_half_apply<Float16>(a,b,out,[](float x,float y){ return x * y; }, float16_from_float, float16_to_float); return;
-    case ScalarType::BFloat16: binary_half_apply<BFloat16>(a,b,out,[](float x,float y){ return x * y; }, bfloat16_from_float, bfloat16_to_float); return;
-    case ScalarType::Complex64: binary_apply<Complex64>(a,b,out,[](Complex64 x, Complex64 y){ return x * y; }); return;
-    case ScalarType::Complex128: binary_apply<Complex128>(a,b,out,[](Complex128 x, Complex128 y){ return x * y; }); return;
-    case ScalarType::Int8: binary_apply<std::int8_t>(a,b,out,[](auto x,auto y){ return (std::int8_t)(x * y); }); return;
-    case ScalarType::UInt8: binary_apply<std::uint8_t>(a,b,out,[](auto x,auto y){ return (std::uint8_t)(x * y); }); return;
-    case ScalarType::Int16: binary_apply<std::int16_t>(a,b,out,[](auto x,auto y){ return (std::int16_t)(x * y); }); return;
-    case ScalarType::UInt16: binary_apply<std::uint16_t>(a,b,out,[](auto x,auto y){ return (std::uint16_t)(x * y); }); return;
-    case ScalarType::Int32: binary_apply<std::int32_t>(a,b,out,[](auto x,auto y){ return (std::int32_t)(x * y); }); return;
-    case ScalarType::UInt32: binary_apply<std::uint32_t>(a,b,out,[](auto x,auto y){ return (std::uint32_t)(x * y); }); return;
-    case ScalarType::Int64: binary_apply<std::int64_t>(a,b,out,[](auto x,auto y){ return (std::int64_t)(x * y); }); return;
-    case ScalarType::UInt64: binary_apply<std::uint64_t>(a,b,out,[](auto x,auto y){ return (std::uint64_t)(x * y); }); return;
-    default: {
-      std::ostringstream oss;
-      oss << "mul: dtype not implemented (lhs=" << dtype_of(a.scalar_type()).name
-          << ", rhs=" << dtype_of(b.scalar_type()).name
-          << ", out=" << dtype_of(out.scalar_type()).name
-          << ").";
-      throw_error(oss.str());
-    }
+      if constexpr (op == typed::Op::Mul)
+        return typed_apply_<typed::Op::Mask,std::uint8_t>(a,b,out);
+      throw_error("arithmetic: Bool requires promotion");
+    case ScalarType::Float32:
+      return arithmetic_apply<float>(a,b,out,op == typed::Op::Add ? &dispatch::SpanOps<float>::add :
+          op == typed::Op::Sub ? &dispatch::SpanOps<float>::sub : &dispatch::SpanOps<float>::mul,typed::apply<op,float>);
+    case ScalarType::Float64:
+      return arithmetic_apply<double>(a,b,out,op == typed::Op::Add ? &dispatch::SpanOps<double>::add :
+          op == typed::Op::Sub ? &dispatch::SpanOps<double>::sub : &dispatch::SpanOps<double>::mul,typed::apply<op,double>);
+    case ScalarType::Float8E4M3FN: return typed_apply_<op,Float8E4M3FN>(a,b,out);
+    case ScalarType::Float8E5M2: return typed_apply_<op,Float8E5M2>(a,b,out);
+    case ScalarType::Float16: return typed_apply_<op,Float16>(a,b,out);
+    case ScalarType::BFloat16: return typed_apply_<op,BFloat16>(a,b,out);
+    case ScalarType::Complex64: return typed_apply_<op,Complex64>(a,b,out);
+    case ScalarType::Complex128: return typed_apply_<op,Complex128>(a,b,out);
+    case ScalarType::Int8: return typed_apply_<op,std::int8_t>(a,b,out);
+    case ScalarType::UInt8: return typed_apply_<op,std::uint8_t>(a,b,out);
+    case ScalarType::Int16: return typed_apply_<op,std::int16_t>(a,b,out);
+    case ScalarType::UInt16: return typed_apply_<op,std::uint16_t>(a,b,out);
+    case ScalarType::Int32: return typed_apply_<op,std::int32_t>(a,b,out);
+    case ScalarType::UInt32: return typed_apply_<op,std::uint32_t>(a,b,out);
+    case ScalarType::Int64: return typed_apply_<op,std::int64_t>(a,b,out);
+    case ScalarType::UInt64: return typed_apply_<op,std::uint64_t>(a,b,out);
+    default: throw_error("arithmetic: unsupported dtype");
   }
+}
+
+void add(const Series& a, const Series& b, const Series& out) {
+  pointwise_<typed::Op::Add>(a,b,const_cast<Series&>(out));
+}
+void sub(const Series& a, const Series& b, const Series& out) {
+  pointwise_<typed::Op::Sub>(a,b,const_cast<Series&>(out));
+}
+void mul(const Series& a, const Series& b, const Series& out) {
+  pointwise_<typed::Op::Mul>(a,b,const_cast<Series&>(out));
 }
 
 // Integer-exact scalar op: unlike the double-based scalar convenience path in

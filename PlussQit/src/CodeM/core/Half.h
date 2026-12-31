@@ -13,6 +13,7 @@ struct BFloat16 final { std::uint16_t x{}; };
 inline BFloat16 float_to_bfloat16(float f) noexcept {
   std::uint32_t u;
   std::memcpy(&u, &f, sizeof(u));
+  if ((u & 0x7FFFFFFFu) > 0x7F800000u) return BFloat16{static_cast<std::uint16_t>((u >> 16) | 0x40u)};
   // RNE: add 0x7FFF + LSB of upper16
   const std::uint32_t lsb = (u >> 16) & 1u;
   u += 0x7FFFu + lsb;
@@ -69,13 +70,13 @@ inline Float16 float_to_float16(float f) noexcept {
     std::uint32_t mm = (m >> shift);
     const std::uint32_t rb = (m & round_bit) != 0;
     if (rb && (sticky || (mm & 1u))) mm += 1u;
-    return Float16{static_cast<std::uint16_t>(sign | (mm & 0x03FFu))};
+    return Float16{static_cast<std::uint16_t>(sign | mm)};
   }
 
   // normal
   std::uint32_t mm = mant;
   // RNE: take top 10 bits of mantissa (23 -> 10)
-  const std::uint32_t round_mask = 0x00001FFFu; // lower 13 bits
+  const std::uint32_t round_mask = 0x00000FFFu; // sticky bits below the halfway bit
   const std::uint32_t rb = (mm >> 12) & 1u;
   const std::uint32_t rest = mm & round_mask;
   std::uint32_t half_mant = mm >> 13;

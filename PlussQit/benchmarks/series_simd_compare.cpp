@@ -1,4 +1,4 @@
-#include "CodeM/native/cpu/TypedAdd.h"
+#include "CodeM/native/cpu/TypedArithmetic.h"
 #include "CodeM/core/ScalarType.h"
 // Optional benchmark. Highway is isolated from the SDK and its public headers.
 #include "CodeM/native/cpu/CpuDispatch.h"
@@ -243,7 +243,7 @@ void typed_trial(const char* name,d::SpanOps<float> f,d::SpanOps<double> g) {
     a[i]=encode(mask ? i%2 : i%19);
     b[i]=encode(mask ? (i/2)%2 : (i*5)%11);
   }
-  auto fn=native::cpu::typed::select<T,mask>();
+  auto fn=native::cpu::typed::select<T,mask ? native::cpu::typed::Op::Mask : native::cpu::typed::Op::Add>();
   auto h=HWY_DYNAMIC_DISPATCH(integers);
   auto ours=[&]{fn(a.data(),b.data(),x.data(),n);return decode(x[0]);};
   auto reference=[&]{
