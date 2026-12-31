@@ -63,14 +63,14 @@ constexpr bool in_int_range_(std::int64_t v) noexcept {
 #if PLUSSQIT_HAS_CBLAS_BACKEND && (PLUSSQIT_CPU_BLAS_PROVIDER == PLUSSQIT_CPU_BLAS_PROVIDER_OPENBLAS)
 extern "C" void openblas_set_num_threads(int);
 extern "C" int openblas_get_num_threads(void);
+extern "C" char* openblas_get_corename(void);
 namespace {
 #if defined(_WIN32) && defined(_M_X64) && defined(_MSC_VER) && defined(OPENBLAS_VERSION)
 // The deps-7 Windows archive crashes inside 256-square DGEMM on these
 // virtual EPYC models. Retire this exception when qualifying a new pack.
 void select_windows_core() {
-  if (std::strcmp(OPENBLAS_VERSION, " OpenBLAS 0.3.34") != 0 &&
-      std::strcmp(OPENBLAS_VERSION, "OpenBLAS 0.3.34") != 0 &&
-      std::strcmp(OPENBLAS_VERSION, "0.3.34") != 0) return;
+  const char* version = std::strstr(OPENBLAS_VERSION, "0.3.34");
+  if (!version || (version[6] && version[6] != ' ')) return;
   if (std::getenv("OPENBLAS_CORETYPE")) return;
   int regs[4];
   __cpuid(regs, static_cast<int>(0x80000000u));
@@ -84,7 +84,7 @@ void select_windows_core() {
   // Initialize the static provider once, without passing this selection on
   // to child processes or other libraries loaded later.
   if (_putenv_s("OPENBLAS_CORETYPE", "Sandybridge") == 0) {
-    (void)openblas_get_num_threads();
+    (void)openblas_get_corename();
     _putenv_s("OPENBLAS_CORETYPE", "");
   }
 }
@@ -181,7 +181,6 @@ const char* provider_name() noexcept {
 
 #if PLUSSQIT_HAS_CBLAS_BACKEND && (PLUSSQIT_CPU_BLAS_PROVIDER == PLUSSQIT_CPU_BLAS_PROVIDER_OPENBLAS)
 extern "C" char* openblas_get_config(void);
-extern "C" char* openblas_get_corename(void);
 #endif
 
 void print_runtime(std::ostream& out) {
