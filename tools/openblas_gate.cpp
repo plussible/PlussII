@@ -13,6 +13,11 @@ extern "C" void dgesv_(const int*, const int*, double*, const int*, int*, double
 
 static LONG WINAPI report(EXCEPTION_POINTERS* e) {
   const EXCEPTION_RECORD* r = e->ExceptionRecord;
+  switch (r->ExceptionCode) {  // only the faults that end a program; C++ exceptions and debugger events pass
+    case EXCEPTION_ACCESS_VIOLATION: case EXCEPTION_ILLEGAL_INSTRUCTION: case EXCEPTION_PRIV_INSTRUCTION:
+    case EXCEPTION_STACK_OVERFLOW: case EXCEPTION_INT_DIVIDE_BY_ZERO: case EXCEPTION_IN_PAGE_ERROR: case EXCEPTION_DATATYPE_MISALIGNMENT: break;
+    default: return EXCEPTION_CONTINUE_SEARCH;
+  }
   const auto* rip = reinterpret_cast<const unsigned char*>(e->ContextRecord->Rip);
   const auto* base = reinterpret_cast<const unsigned char*>(GetModuleHandleW(nullptr));
   std::printf("EXCEPTION code=0x%08lX rip_rva=0x%llX imagebase=%p rsp_mod16=%llu\n", static_cast<unsigned long>(r->ExceptionCode),
@@ -26,8 +31,13 @@ static LONG WINAPI report(EXCEPTION_POINTERS* e) {
   std::printf("\n");
   std::fflush(stdout);
   TerminateProcess(GetCurrentProcess(), 3);
-  return EXCEPTION_EXECUTE_HANDLER;
+  return EXCEPTION_CONTINUE_SEARCH;
 }
+
+// .CRT$XCT runs before .CRT$XCU, where the library's start-up code (its CPU detection) is registered
+static void early_install() { AddVectoredExceptionHandler(1, report); }
+#pragma section(".CRT$XCT", read)
+__declspec(allocate(".CRT$XCT")) static void (*early_hook)() = early_install;
 
 static void cpu_line() {
   int regs[4];
@@ -71,7 +81,7 @@ template <class T> static bool product(const char* name, int n) {
 
 int main() {
   std::setvbuf(stdout, nullptr, _IONBF, 0);
-  SetUnhandledExceptionFilter(report);
+  std::puts("main reached");
   cpu_line();
   std::printf("config: %s\ncore: %s\n", openblas_get_config(), openblas_get_corename());
   bool ok = true;

@@ -39,8 +39,14 @@ jobs:
         run: |
           clang++ -O2 -std=c++17 -mxsave -fms-runtime-lib=dll tools/openblas_gate.cpp -I"plussii-${PACK}-Windows-AMD64/include/openblas" "plussii-${PACK}-Windows-AMD64/lib/openblas.lib" -Wl,/NODEFAULTLIB:libcmt -o gate.exe
 
+      - name: Which CPU
+        shell: pwsh
+        run: |
+          (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version | Format-List
+
       - name: Run it with every kernel, at one and two threads
-        shell: bash
+        shell: bash {0}
         run: |
           for core in default HASWELL ZEN SANDYBRIDGE NEHALEM; do
             for threads in 1 2; do
@@ -52,10 +58,10 @@ jobs:
               echo "RESULT kernel=$core threads=$threads status=$status"
               echo "::endgroup::"
               echo "RESULT kernel=$core threads=$threads status=$status core=$(grep -m1 '^core:' out.txt | cut -c7-) cpu=$(grep -m1 '^cpu:' out.txt | cut -c6-60)" >> summary.txt
-              grep -q "^EXCEPTION" out.txt && cp out.txt "failed_${core}_${threads}.txt"
+              if grep -q "^EXCEPTION" out.txt; then cp out.txt "failed_${core}_${threads}.txt"; fi
             done
           done
-          echo "---- summary"; cat summary.txt
+          echo "---- summary"; cat summary.txt; true
 
       - name: Name the function that stopped
         if: always()
