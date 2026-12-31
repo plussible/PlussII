@@ -177,8 +177,12 @@ inline dispatch::Binary<T> select() {
   if (route==dispatch::Route::Avx512 || route==dispatch::Route::Avx2) {
     if constexpr (std::is_same_v<T,Float16>)
       if (dispatch::capabilities().f16c) return half_span<op>;
+    // The Windows compiler's 256-bit loop outperformed explicit BW
+    // loads and stores in the matched x64 qualification.
+#if !defined(_WIN32)
     if constexpr (std::is_integral_v<T> && sizeof(T)<=2 && (op!=Op::Mul || sizeof(T)==2))
       if (route==dispatch::Route::Avx512 && dispatch::capabilities().avx512bw) return narrow_integer<T,op>;
+#endif
     if (route==dispatch::Route::Avx512) return avx512<T,op>;
     return avx2<T,op>;
   }

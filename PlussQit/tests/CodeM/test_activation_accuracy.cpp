@@ -25,6 +25,11 @@ void run() {
   grid[671]=L::quiet_NaN();
   grid[815]=L::infinity();
   grid[1423]=-L::infinity();
+  grid[24]=-T(0);
+  const auto relu=pluss::make_series(grid).relu().template host<T>();
+  for (unsigned i=0;i<grid.size();++i)
+    check(std::isnan(grid[i]) ? std::isnan(relu[i]) :
+          relu[i]==std::max(T(0),grid[i]) && !std::signbit(relu[i]),"ReLU vector lane");
   const auto actual=pluss::make_series(grid).sigmoid().template host<T>();
   for (unsigned i=0;i<grid.size();++i) {
     const long double u=std::exp(-std::abs((long double)grid[i]));

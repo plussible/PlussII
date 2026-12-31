@@ -147,16 +147,11 @@ PLUSS_MATH_INLINE void floats(const float* input,float* output,std::int64_t n) {
       y=e*0.693145751953125f+(r+(t*(-.5f+r*p)+e*1.4286068203094172e-6f));
     } else {
       valid=mag<=std::bit_cast<int>(2.35f);
-      if constexpr (op==Op::cos) {
-        // Reject the cancellation interval with one integer distance test.
-        const I delta=mag-std::bit_cast<int>(1.57079637f);
-        const I sign=delta>>31;
-        const I distance=(delta^sign)-sign;
-        valid=distance<=1024 ? I{} : valid;
-      }
+      // Around pi/2 the high subtraction is exact. The low part
+      // resolves the nearest FP32 inputs without a second range mask.
       const F a=std::bit_cast<F>(mag & valid);
       const auto flip=mag>std::bit_cast<int>(0.7853981633974483f);
-      const F r=flip ? ((1.570796251296997f-a)+7.549789415861596e-8f) : a;
+      const F r=flip ? ((0x1.921fb6p0f-a)-0x1.777a5cp-25f) : a;
       const F t=-r*r;
       const F sine=r+r*t*((1.f/6+t*(1.f/120))+t*t*(1.f/5040+t*(1.f/362880)));
       const F cosine=1.f+t*((.5f+t*(1.f/24))+t*t*(1.f/720+t*(1.f/40320+t*(1.f/3628800))));
@@ -215,6 +210,22 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
       D p=D{}+reciprocal_factorial(23);
       horner<21,2>(p,t);
       y=x*(1.+t*p);
+    } else if constexpr (op==Op::tanh && sizeof(T)==4) {
+      // Rational interpolation of tanh(sqrt(t))/sqrt(t) at the 13
+      // Chebyshev roots on [0,81]. Evaluate both degree-six polynomials
+      // independently in binary64. For |x| >= 9.1 FP32 rounds to +/-1.
+      valid=mag<=0x7ff0000000000000LL;
+      const I saturated=mag>=std::bit_cast<std::int64_t>(9.1);
+      const D a=std::bit_cast<D>(mag & ~saturated);
+      const D t=a*a, t2=t*t, t4=t2*t2;
+      const D p=(0.9999999999725719+t*0.14519850498599612)
+          +t2*(0.005009676907066477+t*5.965732654024488e-5)
+          +t4*((2.581262986423059e-7+t*3.3711839487249787e-10)+t2*5.871874199716683e-14);
+      const D q=(1.+t*0.47853183819165634)
+          +t2*(0.03118695644404987+t*0.0006193182659055805)
+          +t4*((4.475967680470091e-6+t*1.1107269867011779e-8)+t2*6.4543121187460515e-12);
+      const D positive=saturated ? 1. : (a*p)/q;
+      y=std::bit_cast<D>(std::bit_cast<I>(positive) | (raw & (-0x7fffffffffffffffLL-1)));
     } else {
       constexpr bool hyper=op==Op::tanh;
       if constexpr (hyper) valid=mag<=std::bit_cast<std::int64_t>(20.);
@@ -228,11 +239,8 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
       const I exponent=std::bit_cast<I>(encoded)-0x4338000000000000LL;
       const D scale=std::bit_cast<D>((exponent+1023LL)<<52);
       const D r=(a-k*ln2_hi)-k*ln2_lo;
-      // FP32 tanh still accumulates in double. The order-eight
-      // exponential remainder is below 3e-10 on this reduced interval.
-      constexpr int degree=sizeof(T)==4 ? 8 : 14;
-      D p=D{}+reciprocal_factorial(degree);
-      horner<degree-1,1>(p,r);
+      D p=D{}+reciprocal_factorial(14);
+      horner<13,1>(p,r);
       const D residual=r*(1.+r*p);
       if constexpr (hyper) {
         const D em1=(scale-1.)+scale*residual;

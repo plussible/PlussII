@@ -123,4 +123,17 @@ void log_mantissas() {
   if (worst>1) throw std::runtime_error("FP32 log mantissas");
 }
 
-int main() {run<float>();run<double>();positive_roots();log_mantissas();}
+void activation_grid() {
+  constexpr int n=1<<20;
+  std::vector<float> x(n),y(n);
+  for (int i=0;i<n;++i) x[i]=std::bit_cast<float>(0x3fc90fdbu+i-n/2);
+  apply<Op::cos>(x.data(),y.data(),n);
+  for (int i=0;i<n;++i)
+    if (distance(y[i],float(std::cos(double(x[i]))))>1) throw std::runtime_error("cosine cancellation");
+  for (int i=0;i<n;++i) x[i]=20.f*i/n-10.f;
+  apply<Op::tanh>(x.data(),y.data(),n);
+  for (int i=0;i<n;++i)
+    if (distance(y[i],float(std::tanh(double(x[i]))))>1) throw std::runtime_error("tanh grid");
+}
+
+int main() {run<float>();run<double>();positive_roots();log_mantissas();activation_grid();}

@@ -40,6 +40,24 @@ static bool fast_contiguous_unary_ok_(const Series& a, const Series& out) {
 #if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
 template<class T>
 __attribute__((target("avx2")))
+static void real_relu(const T* src,T* dst,std::int64_t n) {
+  constexpr std::int64_t lanes=32/sizeof(T);
+  std::int64_t i=0;
+  for (;i+lanes<=n;i+=lanes) {
+    // Keep unordered lanes and positive values, clear both signs of zero.
+    if constexpr (sizeof(T)==4) {
+      const auto x=_mm256_loadu_ps(src+i);
+      _mm256_storeu_ps(dst+i,_mm256_and_ps(x,_mm256_cmp_ps(x,_mm256_setzero_ps(),_CMP_NLE_UQ)));
+    } else {
+      const auto x=_mm256_loadu_pd(src+i);
+      _mm256_storeu_pd(dst+i,_mm256_and_pd(x,_mm256_cmp_pd(x,_mm256_setzero_pd(),_CMP_NLE_UQ)));
+    }
+  }
+  for (;i<n;++i) dst[i]=src[i]<=0 ? T(0) : src[i];
+}
+
+template<class T>
+__attribute__((target("avx2")))
 static void signed_relu(const T* src,T* dst,std::int64_t n) {
   constexpr std::int64_t lanes=32/sizeof(T);
   std::int64_t i=0;
@@ -64,10 +82,13 @@ static void relu_loop(const Series& a, Series& out) {
     auto* op = reinterpret_cast<T*>(out.raw_data());
     const auto* ap = reinterpret_cast<const T*>(a.raw_data());
 #if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
-    if constexpr (std::is_integral_v<T>) {
+    {
       const auto route=dispatch::arithmetic().selected.route;
       if (route==dispatch::Route::Avx2 || route==dispatch::Route::Avx512) {
-        for_each_chunk_(n,[&](auto first,auto end) { signed_relu(ap+first,op+first,end-first); });
+        for_each_chunk_(n,[&](auto first,auto end) {
+          if constexpr (std::is_integral_v<T>) signed_relu(ap+first,op+first,end-first);
+          else real_relu(ap+first,op+first,end-first);
+        });
         return;
       }
     }
