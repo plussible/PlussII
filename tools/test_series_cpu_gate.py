@@ -1,0 +1,61 @@
+"""Negative checks for the release gate. These never run a compiler or publish artifacts."""
+from copy import deepcopy
+import unittest
+
+from check_series_cpu import validate
+from series_cpu_regression import compare, dtype_times
+
+AUTO = """  [ok]   the test program ran
+sum:       6
+  Usable SIMD       avx2 f16c
+  Built arithmetic  baseline avx2 avx512
+  Dispatch request  auto
+  FP32 add          avx2 [ok]
+  FP64 add          avx2 [ok]
+  FP16 add          f16c [ok]
+  FP32 exp          avx2 [ok]
+  MSharp CPU budget 1 (hardware 2, PLUSS_NUM_THREADS 1)
+  BLAS provider     OpenBLAS 0.3.34 core=Zen threads=1
+  LAPACK            enabled
+"""
+
+
+class Gates(unittest.TestCase):
+    def test_provider_loss(self):
+        validate(AUTO, "auto", "Windows", "AMD64")
+        for original, replacement in (("enabled", "portable solvers"), ("OpenBLAS", "None"),
+                                      ("threads=1", "threads=4"), ("avx2 [ok]", "baseline [ok]"),
+                                      ("f16c [ok]", "portable conversion [ok]"),
+                                      ("baseline avx2 avx512", "baseline avx2"),
+                                      ("[ok]", "[FAIL]"), ("sum:       6", "sum:       7")):
+            with self.subTest(change=original), self.assertRaises(RuntimeError):
+                validate(AUTO.replace(original, replacement), "auto", "Linux", "x86_64")
+
+    def test_coverage(self):
+        with self.assertRaises(ValueError):
+            dtype_times("input,operation,output,median_us\nbool,mul,bool,0.6\n")
+
+    def test_regression(self):
+        ref = {"environment": {"host": "dedicated", "quick": False},
+               "samples": {"add": [10, 10, 10], "sum": [10, 10, 10]}}
+        now = deepcopy(ref)
+        now["samples"]["sum"] = [10, 10, 100]
+        self.assertEqual(compare(ref, now), [])
+        now["samples"]["sum"] = [12, 12, 12]
+        self.assertEqual(compare(ref, now), ["sum 1.200x"])
+        for change in ("missing", "invalid", "short", "host"):
+            other = deepcopy(ref)
+            if change == "missing":
+                del other["samples"]["add"]
+            elif change == "invalid":
+                other["samples"]["add"][0] = float("nan")
+            elif change == "short":
+                other["samples"]["add"].pop()
+            else:
+                other["environment"]["host"] = "other"
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                compare(ref, other)
+
+
+if __name__ == "__main__":
+    unittest.main()
