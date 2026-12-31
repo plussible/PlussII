@@ -44,6 +44,18 @@ void test(const char* name) {
   x.push_back(1);
   std::vector<T> actual(x.size());
   apply<op>(x.data(),actual.data(),x.size());
+  if constexpr (op==Op::sqrt) {
+    // Exercise the public dense kernel too, including MSharp chunk boundaries.
+    auto y=pluss::make_series(x).sqrt().template host<T>();
+    if (y.size()!=x.size()) throw std::runtime_error("Series::sqrt size");
+    UInt<T> public_worst=0;
+    for (std::size_t i=0;i<x.size();++i) {
+      T expected=T(std::sqrt(static_cast<long double>(x[i])));
+      public_worst=std::max(public_worst,distance(y[i],expected));
+    }
+    std::cout<<"Series::sqrt bits="<<sizeof(T)*8<<" worst_ulp="<<public_worst<<std::endl;
+    if (public_worst>1) throw std::runtime_error("Series::sqrt accuracy");
+  }
   UInt<T> worst=0;
   T sample=0;
   for (std::size_t i=0;i<x.size();++i) {

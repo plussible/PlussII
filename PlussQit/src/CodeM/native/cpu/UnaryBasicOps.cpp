@@ -72,7 +72,7 @@ static bool unary_integral_identity_(const Series& a, Series& out) {
 
 template<class T>
 static void sqrt_real(const Series& a, Series& out) {
-#if !defined(__APPLE__)
+  // Use hardware sqrt on Apple Silicon too. vvsqrtf exceeded the 1 ULP limit.
   if (fast_contiguous_unary_ok_(a,out) && a.numel()>=8) {
     const auto* src=reinterpret_cast<const T*>(a.raw_data());
     auto* dst=reinterpret_cast<T*>(out.raw_data());
@@ -81,7 +81,6 @@ static void sqrt_real(const Series& a, Series& out) {
     });
     return;
   }
-#endif
   unary_loop<T>(a,out,[](T x){ return std::sqrt(x); });
 }
 
