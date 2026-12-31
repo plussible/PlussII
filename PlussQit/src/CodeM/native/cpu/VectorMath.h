@@ -166,7 +166,9 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
     D y{};
     const I raw=std::bit_cast<I>(x);
     const I mag=raw & 0x7fffffffffffffffLL;
-    I valid;
+    // Deduce the comparison mask. GCC can discard the dependent vector_size
+    // attribute of a local typedef during reference template deduction.
+    auto valid=mag<=std::bit_cast<long long>(700.);
     if constexpr (op==Op::log) {
       // m in [0.75,1.5), |z| <= 0.2. Sum the odd atanh series through z^23.
       valid=(raw>=0x0010000000000000LL)&(raw<0x7ff0000000000000LL);
@@ -194,7 +196,7 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
       y=x*(1.+t*p);
     } else {
       constexpr bool hyper=op==Op::tanh;
-      valid=mag<=std::bit_cast<long long>(hyper ? 20. : 700.);
+      if constexpr (hyper) valid=mag<=std::bit_cast<long long>(20.);
       D a=std::bit_cast<D>((hyper ? mag : raw) & valid);
       if constexpr (hyper) a*=2.;
       // Rounding bias also puts the integer exponent in the low mantissa.
