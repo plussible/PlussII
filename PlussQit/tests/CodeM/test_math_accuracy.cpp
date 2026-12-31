@@ -22,6 +22,17 @@ UInt<T> distance(T got,T ref) {
   return ~UInt<T>(0);
 }
 
+// The long double sine and cosine of an x86 Apple system reduce the argument with a 66-bit value of pi, so they are wrong
+// for large arguments (the sine of the largest FP32 value comes out as 0.98 instead of -0.52). Beyond a few thousand the
+// reference is the double-precision library result, which reduces exactly; below that the long double result is used.
+template<Op op,class T>
+T reference(T x) {
+  if constexpr (op==Op::sin || op==Op::cos) {
+    if (std::abs(x)>T(4096)) return T(scalar<op>(static_cast<double>(x)));
+  }
+  return T(scalar<op>(static_cast<long double>(x)));
+}
+
 template<Op op,class T>
 void test(const char* name) {
   using L=std::numeric_limits<T>;
@@ -59,8 +70,7 @@ void test(const char* name) {
   UInt<T> worst=0;
   T sample=0;
   for (std::size_t i=0;i<x.size();++i) {
-    T expected=T(scalar<op>(static_cast<long double>(x[i])));
-    auto err=distance(actual[i],expected);
+    auto err=distance(actual[i],reference<op,T>(x[i]));
     if (err>worst) {worst=err;sample=x[i];}
   }
   std::cout<<name<<" bits="<<sizeof(T)*8<<" worst_ulp="<<worst<<" x="<<sample<<std::endl;
