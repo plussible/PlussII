@@ -24,13 +24,13 @@ UInt<T> distance(T got,T ref) {
 
 // The long double sine and cosine of an x86 Apple system reduce the argument with a 66-bit value of pi, so they are wrong
 // near every multiple of pi and for large arguments (the sine of the largest FP32 value comes out as 0.98 instead of -0.52).
-// There the reference beyond the kernel's own polynomial range (|x| > 2, where the kernel hands over to the library) is the
-// double-precision library result, which reduces exactly. On every other system the long double result is the reference.
+// There the reference for |x| above pi/4 (where the long double function must reduce the argument) is the double-precision
+// library result, which reduces exactly. On every other system the long double result is the reference.
 template<Op op,class T>
 T reference(T x) {
 #if defined(__APPLE__) && defined(__x86_64__)
   if constexpr (op==Op::sin || op==Op::cos) {
-    if (std::abs(x)>T(2)) return T(scalar<op>(static_cast<double>(x)));
+    if (std::abs(x)>T(.75)) return T(scalar<op>(static_cast<double>(x)));
   }
 #endif
   return T(scalar<op>(static_cast<long double>(x)));
