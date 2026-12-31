@@ -156,7 +156,7 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
   if constexpr (sizeof(T)==4 && op!=Op::tanh) return floats<op,width>(input,output,n);
   constexpr int lanes=width/8;
   using D = typename simd::Block<double,width>::Value;
-  typedef long long I __attribute__((vector_size(width)));
+  using I=decltype(D{} < D{});
   typedef T V __attribute__((vector_size(lanes*sizeof(T))));
   std::int64_t i=0;
   for (;i+lanes<=n;i+=lanes) {
@@ -166,9 +166,7 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
     D y{};
     const I raw=std::bit_cast<I>(x);
     const I mag=raw & 0x7fffffffffffffffLL;
-    // Deduce the comparison mask. GCC can discard the dependent vector_size
-    // attribute of a local typedef during reference template deduction.
-    auto valid=mag<=std::bit_cast<long long>(700.);
+    I valid=mag<=std::bit_cast<std::int64_t>(700.);
     if constexpr (op==Op::log) {
       // m in [0.75,1.5), |z| <= 0.2. Sum the odd atanh series through z^23.
       valid=(raw>=0x0010000000000000LL)&(raw<0x7ff0000000000000LL);
@@ -184,7 +182,7 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
     } else if constexpr (op==Op::sin || op==Op::cos) {
       // Reflect cosine about pi/2 using a split constant. In the
       // cancellation region the first subtraction is exact (Sterbenz).
-      valid=mag<=std::bit_cast<long long>(2.);
+      valid=mag<=std::bit_cast<std::int64_t>(2.);
       x=valid ? x : 0.;
       if constexpr (op==Op::cos) {
         const D a=std::bit_cast<D>(mag & valid);
@@ -196,7 +194,7 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
       y=x*(1.+t*p);
     } else {
       constexpr bool hyper=op==Op::tanh;
-      if constexpr (hyper) valid=mag<=std::bit_cast<long long>(20.);
+      if constexpr (hyper) valid=mag<=std::bit_cast<std::int64_t>(20.);
       D a=std::bit_cast<D>((hyper ? mag : raw) & valid);
       if constexpr (hyper) a*=2.;
       // Rounding bias also puts the integer exponent in the low mantissa.
