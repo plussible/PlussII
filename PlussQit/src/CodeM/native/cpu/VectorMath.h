@@ -83,12 +83,15 @@ void repair(const V& src,const I& valid,const V& y,T* out) {
     out[j]=valid[j] ? y[j] : scalar<op>(src[j]);
 }
 
-template<int j,class F>
-PLUSS_MATH_INLINE void log_pairs(F& p,const F& r,const F& t) {
-  if constexpr (j>=3) {
-    p=(1.f/j-r*(1.f/(j+1)))+t*p;
-    log_pairs<j-2>(p,r,t);
-  }
+// One unsigned interval test per lane. Combining two vector comparisons
+// can force GCC to materialize and reassemble individual mask bits.
+template<class I>
+PLUSS_MATH_INLINE void normal_positive(const I& bits,I& valid) {
+  using U=std::conditional_t<sizeof(bits[0])==4,std::uint32_t,std::uint64_t>;
+  typedef U UV __attribute__((vector_size(sizeof(I))));
+  constexpr U lo=sizeof(U)==4 ? U(0x00800000) : U(0x0010000000000000ULL);
+  constexpr U hi=sizeof(U)==4 ? U(0x7f800000) : U(0x7ff0000000000000ULL);
+  valid=std::bit_cast<I>((std::bit_cast<UV>(bits)-lo)<(hi-lo));
 }
 
 // Native-width FP32 polynomials. Only exceptional lanes require libm.
@@ -120,19 +123,31 @@ PLUSS_MATH_INLINE void floats(const float* input,float* output,std::int64_t n) {
       const F c=1.f/720+r*(1.f/5040)+t*(1.f/40320);
       y=scale*(1.f+(r+t*(a+t*(b+t*c))));
     } else if constexpr (op==Op::log) {
-      valid=(bits>=0x00800000)&(bits<0x7f800000);
+      normal_positive(bits,valid);
       const I normalized=valid ? bits : 0x3f800000;
       const I power=(normalized-0x3f3504f3)>>23;
       const F r=std::bit_cast<F>(normalized-(power<<23))-1.f;
       const F e=__builtin_convertvector(power,F);
       // log(1+r), |r| <= sqrt(2)-1. Pair terms to shorten the dependency chain.
       const F t=r*r;
-      F p=1.f/19-r*(1.f/20);
-      log_pairs<17>(p,r,t);
+      // Chebyshev interpolation of (log1p(r)-r+r²/2)/r³ on
+      // [sqrt(0.5)-1,sqrt(2)-1]. Pair adjacent powers before combining.
+      const F p0=0.333333332812f-r*0.249999902750f;
+      const F p1=0.200000100397f-r*0.166680015231f;
+      const F p2=0.142865245478f-r*0.124507433209f;
+      const F p3=0.110377833591f-r*0.106461916382f;
+      const F p4=0.105308647389f-r*0.062015001190f;
+      const F p=(p0+t*p1)+(t*t)*(p2+t*(p3+t*p4));
       y=e*0.693145751953125f+(r+(t*(-.5f+r*p)+e*1.4286068203094172e-6f));
     } else {
       valid=mag<=std::bit_cast<int>(2.35f);
-      if constexpr (op==Op::cos) valid &= (mag<std::bit_cast<int>(1.5707f))|(mag>std::bit_cast<int>(1.5709f));
+      if constexpr (op==Op::cos) {
+        // Reject the cancellation interval with one integer distance test.
+        const I delta=mag-std::bit_cast<int>(1.57079637f);
+        const I sign=delta>>31;
+        const I distance=(delta^sign)-sign;
+        valid=distance<=1024 ? I{} : valid;
+      }
       const F a=std::bit_cast<F>(mag & valid);
       const auto flip=mag>std::bit_cast<int>(0.7853981633974483f);
       const F r=flip ? ((1.570796251296997f-a)+7.549789415861596e-8f) : a;
@@ -169,7 +184,7 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
     I valid=mag<=std::bit_cast<std::int64_t>(700.);
     if constexpr (op==Op::log) {
       // m in [0.75,1.5), |z| <= 0.2. Sum the odd atanh series through z^23.
-      valid=(raw>=0x0010000000000000LL)&(raw<0x7ff0000000000000LL);
+      normal_positive(raw,valid);
       x=valid ? x : 1.;
       const I bits=std::bit_cast<I>(x);
       const I e=(bits-0x3fe8000000000000LL)>>52;
@@ -177,7 +192,9 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
       const D z=(m-1.)/(m+1.), t=z*z;
       D p=D{}+1./23.;
       horner<21,2,true>(p,t);
-      const D power=__builtin_convertvector(e,D);
+      // e is in [-1022,1024]. Encode it in the low bits of a biased
+      // double to avoid scalar int64 conversions on AVX2 and AVX512F.
+      const D power=std::bit_cast<D>(e+0x4338000000000000LL)-0x1.8p52;
       y=power*ln2_hi+(2.*z+(power*ln2_lo+2.*z*t*p));
     } else if constexpr (op==Op::sin || op==Op::cos) {
       // Reflect cosine about pi/2 using a split constant. In the
@@ -204,8 +221,11 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
       const I exponent=std::bit_cast<I>(encoded)-0x4338000000000000LL;
       const D scale=std::bit_cast<D>((exponent+1023LL)<<52);
       const D r=(a-k*ln2_hi)-k*ln2_lo;
-      D p=D{}+reciprocal_factorial(14);
-      horner<13,1>(p,r);
+      // FP32 tanh still accumulates in double. The order-eight
+      // exponential remainder is below 3e-10 on this reduced interval.
+      constexpr int degree=sizeof(T)==4 ? 8 : 14;
+      D p=D{}+reciprocal_factorial(degree);
+      horner<degree-1,1>(p,r);
       const D residual=r*(1.+r*p);
       if constexpr (hyper) {
         const D em1=(scale-1.)+scale*residual;

@@ -7933,13 +7933,24 @@ template<class T>
 static LayerStatistics layer_statistics_(const T* x,std::int64_t m,double eps) {
   const double origin=x[0];
   double sums[8]{}, squares[8]{};
-  for (std::int64_t i=0;i<m;++i) sums[i%8]+=double(x[i])-origin;
+  // Expose independent lanes without a variable-index stack update
+  // per element. Preserve the same eight accumulation chains.
+  std::int64_t at=0;
+  for (;at+8<=m;at+=8)
+    for (int j=0;j<8;++j) sums[j]+=double(x[at+j])-origin;
+  for (;at<m;++at) sums[at%8]+=double(x[at])-origin;
   double offset=0;
   for (double v:sums) offset+=v;
   offset/=m;
-  for (std::int64_t i=0;i<m;++i) {
-    const double delta=(double(x[i])-origin)-offset;
-    squares[i%8]+=delta*delta;
+  for (at=0;at+8<=m;at+=8) {
+    for (int j=0;j<8;++j) {
+      const double delta=(double(x[at+j])-origin)-offset;
+      squares[j]+=delta*delta;
+    }
+  }
+  for (;at<m;++at) {
+    const double delta=(double(x[at])-origin)-offset;
+    squares[at%8]+=delta*delta;
   }
   double ss=0;
   for (double v:squares) ss+=v;
@@ -7971,6 +7982,11 @@ static void layer_norm_fused_forward_(const T* x, const T* w, const T* b, T* y, 
       const T* xr = x + r * m;
       T* yr = y + r * m;
       const auto stats=layer_statistics_(xr,m,eps);
+      if (!w && !b && stats.scale==1.) {
+        for (std::int64_t i=0;i<m;++i)
+          yr[i]=static_cast<T>(((double(xr[i])-stats.origin)-stats.offset)*stats.inverse);
+        continue;
+      }
       for (std::int64_t i = 0; i < m; ++i) {
         double v = stats.normalize(xr[i]);
         if (w != nullptr) v *= w[i];

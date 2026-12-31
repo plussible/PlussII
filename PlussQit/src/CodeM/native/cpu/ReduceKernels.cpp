@@ -1,3 +1,5 @@
+#include "ExtremaSpan.h"
+#include "NarrowMath.h"
 #include "ComplexExtrema.h"
 #include "AxisBlocks.h"
 #include "CodeM/core/Float8.h"
@@ -92,6 +94,16 @@ static inline T nan_propagating_min(T acc, T x) {
 // blocks that the cores take, and many runs are shared among the cores, each run read in one pass.
 template <class T, bool IsMax>
 static inline T extremum_run_(const T* p, std::int64_t n) {
+  if (n>=64) {
+    const auto route=dispatch::arithmetic().selected.route;
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+    if (route==dispatch::Route::Avx2 || route==dispatch::Route::Avx512)
+      return extrema::avx2<IsMax>(p,n);
+#elif defined(__aarch64__)
+    if (route==dispatch::Route::Neon || route==dispatch::Route::Accelerate)
+      return extrema::neon<IsMax>(p,n);
+#endif
+  }
   T acc = IsMax ? -std::numeric_limits<T>::infinity() : std::numeric_limits<T>::infinity();
   bool saw_nan = false;
   std::int64_t i=0;
@@ -210,18 +222,9 @@ static void complex_extrema_dim(const Series& a,std::int64_t dim,Series& out) {
 
 // Fixed leaves and a pairwise merge independent of the worker count.
 // The hot loops have independent double lanes even for FP32 input.
-template<class Acc=double, class F>
-static Acc block_sum(std::int64_t n, F value) {
+template<class Acc,class Run>
+static Acc merge_leaves(std::int64_t n,Run run) {
   constexpr std::int64_t leaf = 32768;
-  auto run = [&](std::int64_t first, std::int64_t end) {
-    Acc lane[8]{};
-    for (; first+8 <= end; first+=8)
-      for (int j=0;j<8;++j) lane[j] += value(first+j);
-    for (; first<end; ++first) lane[0] += value(first);
-    for (int step=4;step;step/=2)
-      for (int j=0;j<step;++j) lane[j] += lane[j+step];
-    return lane[0];
-  };
   if (n <= leaf) return run(0,n);
   const auto count = 1+(n-1)/leaf;
   std::vector<Acc> parts(count);
@@ -231,6 +234,46 @@ static Acc block_sum(std::int64_t n, F value) {
   for (std::int64_t step=1;step<count;step*=2)
     for (std::int64_t i=0;i+step<count;i+=2*step) parts[i]+=parts[i+step];
   return parts[0];
+}
+
+template<class Acc=double, class F>
+static Acc block_sum(std::int64_t n, F value) {
+  auto run = [&](std::int64_t first, std::int64_t end) {
+    Acc lane[8]{};
+    for (; first+8 <= end; first+=8)
+      for (int j=0;j<8;++j) lane[j] += value(first+j);
+    for (; first<end; ++first) lane[0] += value(first);
+    for (int step=4;step;step/=2)
+      for (int j=0;j<step;++j) lane[j] += lane[j+step];
+    return lane[0];
+  };
+  return merge_leaves<Acc>(n,run);
+}
+
+// Decode directly into a bounded tile with F16C, NEON or the portable
+// codec. Preserve block_sum's eight binary64 chains and final merge order.
+template<class T>
+static double narrow_total(const T* p,std::int64_t n,std::int64_t stride=1) {
+  if (stride!=1 || n<64) return block_sum(n,[&](auto i) {
+    if constexpr (std::is_same_v<T,Float16>) return double(float16_to_float(p[i*stride]));
+    else return double(bfloat16_to_float(p[i*stride]));
+  });
+  const auto decode=narrow::codec<T>().decode;
+  return merge_leaves<double>(n,[&](auto first,std::int64_t end) {
+    alignas(64) float tile[256];
+    double lane[8]{};
+    for (std::int64_t at=first;at<end;at+=256) {
+      const int len=int(std::min<std::int64_t>(256,end-at));
+      decode(p+at,tile,len);
+      int i=0;
+      for (;i+8<=len;i+=8)
+        for (int j=0;j<8;++j) lane[j]+=double(tile[i+j]);
+      for (;i<len;++i) lane[0]+=double(tile[i]);
+    }
+    for (int step=4;step;step/=2)
+      for (int j=0;j<step;++j) lane[j]+=lane[j+step];
+    return lane[0];
+  });
 }
 
 // Compensate short runs and recover when a finite sum overflowed on the way
@@ -789,10 +832,8 @@ void sum_all(const Series& a, Series& out) {
     case ScalarType::BFloat16: {
       const bool half=a.scalar_type()==ScalarType::Float16;
       const auto* p=a.raw_data();
-      const float total=float(block_sum(a.numel(),[&](auto j) {
-        return double(half ? float16_to_float(reinterpret_cast<const Float16*>(p)[j])
-                           : bfloat16_to_float(reinterpret_cast<const BFloat16*>(p)[j]));
-      }));
+      const float total=float(half ? narrow_total(reinterpret_cast<const Float16*>(p),a.numel())
+                                   : narrow_total(reinterpret_cast<const BFloat16*>(p),a.numel()));
       if (half) *reinterpret_cast<Float16*>(out.raw_data())=float16_from_float(total);
       else *reinterpret_cast<BFloat16*>(out.raw_data())=bfloat16_from_float(total);
       return;
@@ -845,10 +886,7 @@ static void mean_components(const Series& a, Series& out, std::int64_t count, st
         };
         dst[i]=T(component(0),component(1));
       } else {
-        const double total=block_sum(count,[&](auto j) {
-          if constexpr (std::is_same_v<T,Float16>) return double(float16_to_float(src[start+j*stride]));
-          else return double(bfloat16_to_float(src[start+j*stride]));
-        });
+        const double total=count ? narrow_total(src+start,count,stride) : 0.;
         const float result=count ? float(total/count) : std::numeric_limits<float>::quiet_NaN();
         if constexpr (std::is_same_v<T,Float16>) dst[i]=float16_from_float(result);
         else dst[i]=bfloat16_from_float(result);
