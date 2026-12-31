@@ -3,6 +3,7 @@
 #include "CodeM/core/Complex.h"
 #include "CodeM/native/cpu/CpuDispatch.h"
 #include <array>
+#include <algorithm>
 #include <cfenv>
 #include <type_traits>
 
@@ -20,13 +21,19 @@ template<Op op, class T>
 inline T apply(T a, T b) {
   if constexpr (op == Op::Add) return a + b;
   if constexpr (op == Op::Sub) return a - b;
-  if constexpr (op == Op::Mask) return (a != 0) & (b != 0);
+  if constexpr (op == Op::Mask) {
+    // A minimum handles canonical 0/1 masks and arbitrary nonzero bytes.
+    return std::min(std::min(a,b),T(1));
+  }
   return a * b;
 }
 
 template<class T, Op op>
 inline T scalar(T a, T b) {
-  if constexpr (std::is_integral_v<T>) {
+  if constexpr (op==Op::Mask) {
+    static_assert(std::is_same_v<T,std::uint8_t>);
+    return apply<op>(a,b);
+  } else if constexpr (std::is_integral_v<T>) {
     // Keep narrow products out of signed integer promotion, including UInt16.
     using U = std::conditional_t<(sizeof(T) < 4), std::uint32_t, std::make_unsigned_t<T>>;
     return static_cast<T>(apply<op>(U(a), U(b)));

@@ -96,6 +96,10 @@ void check_rounding(int max_code, Encode encode, Decode decode) {
 }
 
 void arithmetic_accuracy() {
+  std::vector<std::uint8_t> lhs(65539),rhs(lhs.size()),dst(lhs.size());
+  for (unsigned i=0;i<lhs.size();++i) {lhs[i]=std::uint8_t(i);rhs[i]=std::uint8_t(i>>8);}
+  typed::select<std::uint8_t,typed::Op::Mask>()(lhs.data(),rhs.data(),dst.data(),lhs.size());
+  for (unsigned i=0;i<lhs.size();++i) check(dst[i]==(lhs[i] && rhs[i]),"mask canonicalization");
   check_rounding<Float16>(0x7bff,float16_from_float,float16_to_float);
   check_rounding<Float8E4M3FN>(0x7e,float8e4m3fn_from_float,float8e4m3fn_to_float);
   check_rounding<Float8E5M2>(0x7b,float8e5m2_from_float,float8e5m2_to_float);

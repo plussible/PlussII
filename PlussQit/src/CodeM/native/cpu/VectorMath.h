@@ -50,6 +50,26 @@ PLUSS_MATH_INLINE void horner(D& p, const D& t) {
   }
 }
 
+// Test the mask once per register. Only inspect individual lanes on the
+// exceptional path. Comparison masks contain all ones for true lanes.
+template<class I>
+PLUSS_MATH_INLINE bool all_valid(const I& mask) {
+#if defined(__clang__) && __has_builtin(__builtin_reduce_and)
+  return __builtin_reduce_and(mask)!=0;
+#else
+  const I full=~I{};
+  return std::memcmp(&mask,&full,sizeof(I))==0;
+#endif
+}
+
+template<int j,class F>
+PLUSS_MATH_INLINE void log_pairs(F& p,const F& r,const F& t) {
+  if constexpr (j>=3) {
+    p=(1.f/j-r*(1.f/(j+1)))+t*p;
+    log_pairs<j-2>(p,r,t);
+  }
+}
+
 // Native-width FP32 polynomials. Only exceptional lanes require libm.
 template<Op op, int width>
 PLUSS_MATH_INLINE void floats(const float* input,float* output,std::int64_t n) {
@@ -85,7 +105,7 @@ PLUSS_MATH_INLINE void floats(const float* input,float* output,std::int64_t n) {
       // log(1+r), |r| <= sqrt(2)-1. Pair terms to shorten the dependency chain.
       const F t=r*r;
       F p=1.f/19-r*(1.f/20);
-      for (int j=17;j>=3;j-=2) p=(1.f/j-r*(1.f/(j+1)))+t*p;
+      log_pairs<17>(p,r,t);
       y=e*0.693145751953125f+(r+(t*(-.5f+r*p)+e*1.4286068203094172e-6f));
     } else {
       valid=magnitude<=2.35f;
@@ -101,8 +121,10 @@ PLUSS_MATH_INLINE void floats(const float* input,float* output,std::int64_t n) {
         y=std::bit_cast<F>(std::bit_cast<I>(abs_sin)^(bits & (-2147483647-1)));
       } else y=flip ? sine : cosine;
     }
-    for (int j=0;j<lanes;++j)
-      if (!valid[j]) y[j]=scalar<op>(src[j]);
+    if (!all_valid(valid)) [[unlikely]] {
+      for (int j=0;j<lanes;++j)
+        if (!valid[j]) y[j]=scalar<op>(src[j]);
+    }
     std::memcpy(output+i,&y,width);
   }
   for (;i<n;++i) output[i]=scalar<op>(input[i]);
@@ -136,17 +158,18 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
       const D power=__builtin_convertvector(e,D);
       y=power*ln2_hi+(2.*z+(power*ln2_lo+2.*z*t*p));
     } else if constexpr (op==Op::sin || op==Op::cos) {
-      // Stay away from nonzero roots. Large arguments use libm reduction.
-      constexpr bool odd=op==Op::sin;
-      constexpr double limit=odd ? 2. : 1.25;
-      valid=(x>=-limit)&(x<=limit);
+      // Reflect cosine about pi/2 using a split constant. In the
+      // cancellation region the first subtraction is exact (Sterbenz).
+      valid=(x>=-2.)&(x<=2.);
       x=valid ? x : 0.;
+      if constexpr (op==Op::cos) {
+        const D a=x<0. ? -x : x;
+        x=(0x1.921fb54442d18p+0-a)+0x1.1a62633145c07p-54;
+      }
       D t=-x*x;
-      constexpr int degree=odd ? 23 : 20;
-      D p=D{}+reciprocal_factorial(degree);
-      horner<degree-2,2>(p,t);
-      y=1.+t*p;
-      if constexpr (odd) y*=x;
+      D p=D{}+reciprocal_factorial(23);
+      horner<21,2>(p,t);
+      y=x*(1.+t*p);
     } else {
       constexpr bool hyper=op==Op::tanh;
       if constexpr (hyper) valid=(x>=-20.)&(x<=20.);
@@ -169,8 +192,10 @@ PLUSS_MATH_INLINE void blocks(const T* input, T* output, std::int64_t n) {
       } else y=scale*(1.+residual);
     }
     V result=__builtin_convertvector(y,V);
-    for (int j=0;j<lanes;++j)
-      if (!valid[j]) result[j]=scalar<op>(src[j]);
+    if (!all_valid(valid)) [[unlikely]] {
+      for (int j=0;j<lanes;++j)
+        if (!valid[j]) result[j]=scalar<op>(src[j]);
+    }
     std::memcpy(output+i,&result,sizeof(result));
   }
   for (;i<n;++i) output[i]=scalar<op>(input[i]);
@@ -190,6 +215,23 @@ void avx2(const T* a,T* b,std::int64_t n) {
     for (;i<n;++i) b[i]=std::sqrt(a[i]);
   } else blocks<op,T,32>(a,b,n);
 }
+// A reciprocal-square-root seed gives 14 accurate bits. Refine both the
+// root and its half reciprocal together, then use the fused residual to
+// correct the root. Use hardware sqrt outside a safe normal range.
+__attribute__((target("avx512f"),always_inline))
+inline __m512d sqrt_refined(__m512d x) {
+  const auto valid=_mm512_cmp_pd_mask(x,_mm512_set1_pd(0x1p-960),_CMP_GE_OQ) &
+                   _mm512_cmp_pd_mask(x,_mm512_set1_pd(0x1p960),_CMP_LE_OQ);
+  if (valid!=255) return _mm512_sqrt_pd(x);
+  const auto half=_mm512_set1_pd(.5);
+  const auto inv=_mm512_rsqrt14_pd(x);
+  auto y=_mm512_mul_pd(inv,x);
+  auto h=_mm512_mul_pd(inv,half);
+  const auto correction=_mm512_fnmadd_pd(y,h,half);
+  y=_mm512_fmadd_pd(y,correction,y);
+  h=_mm512_fmadd_pd(h,correction,h);
+  return _mm512_fmadd_pd(_mm512_fnmadd_pd(y,y,x),h,y);
+}
 template<Op op, class T>
 __attribute__((target("avx512f"),noinline))
 void avx512(const T* a,T* b,std::int64_t n) {
@@ -198,7 +240,7 @@ void avx512(const T* a,T* b,std::int64_t n) {
     std::int64_t i=0;
     for (;i+lanes<=n;i+=lanes) {
       if constexpr (sizeof(T)==4) _mm512_storeu_ps(b+i,_mm512_sqrt_ps(_mm512_loadu_ps(a+i)));
-      else _mm512_storeu_pd(b+i,_mm512_sqrt_pd(_mm512_loadu_pd(a+i)));
+      else _mm512_storeu_pd(b+i,sqrt_refined(_mm512_loadu_pd(a+i)));
     }
     for (;i<n;++i) b[i]=std::sqrt(a[i]);
   } else blocks<op,T,64>(a,b,n);

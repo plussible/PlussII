@@ -84,4 +84,24 @@ void run() {
     if (!(std::abs(d-expected)<32*std::numeric_limits<T>::epsilon())) throw std::runtime_error("math gradient");
 }
 }
-int main() {run<float>();run<double>();}
+// Random bit patterns mixed with negative values exercise the exceptional
+// vector branch. This separate positive-only grid exercises every fast lane.
+void positive_roots() {
+  constexpr int n=1<<20;
+  std::vector<double> x(n),y(n);
+  std::mt19937_64 rng(99);
+  for (int i=0;i<n;++i) {
+    auto bits=(rng()&0x000fffffffffffffULL) | ((64+rng()%1918)<<52);
+    x[i]=std::bit_cast<double>(bits);
+  }
+  apply<Op::sqrt>(x.data(),y.data(),n);
+  unsigned differences=0;
+  for (int i=0;i<n;++i) {
+    auto ulp=distance(y[i],std::sqrt(x[i]));
+    if (ulp>1) throw std::runtime_error("positive sqrt");
+    differences+=ulp!=0;
+  }
+  std::cout<<"positive sqrt hardware differences="<<differences<<"/"<<n<<std::endl;
+}
+
+int main() {run<float>();run<double>();positive_roots();}
