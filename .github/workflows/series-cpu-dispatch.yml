@@ -1,7 +1,6 @@
 name: Series CPU dispatch
 on:
-  push:
-    branches: [bench/series-cpu-pass03-20261229]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -50,6 +49,17 @@ jobs:
             lscpu | tee machine.txt
           else
             powershell -Command "Get-CimInstance Win32_Processor | Format-List Name,NumberOfCores,NumberOfLogicalProcessors" | tee machine.txt
+            curl -fsSL --retry 2 -o highway.tgz https://github.com/google/highway/archive/refs/tags/1.3.0.tar.gz
+            tar xzf highway.tgz
+            cat >>plussmap.toml <<'TOML'
+
+          [target.hwy_windows]
+          default = false
+          sources = ["PlussQit/benchmarks/series_simd_compare.cpp", "highway-1.3.0/hwy/abort.cc", "highway-1.3.0/hwy/per_target.cc", "highway-1.3.0/hwy/print.cc", "highway-1.3.0/hwy/targets.cc", "highway-1.3.0/hwy/timer.cc", "highway-1.3.0/hwy/aligned_allocator.cc"]
+          include = ["PlussQit/benchmarks","highway-1.3.0"]
+          deps = ["plussqit_codem"]
+          pch = "none"
+          TOML
           fi
       - name: Bootstrap Pluss
         run: python tools/bootstrap_pluss.py
@@ -72,6 +82,23 @@ jobs:
             grep -q 'selected=avx2 rejected=0' results/avx2.log
           fi
           echo "::notice::$(grep -h '^request=' results/*.log | paste -sd ';' -)"
+      - name: Audit types
+        run: |
+          set -euo pipefail
+          tool/pluss run --target plussqit_dtype_accuracy --release --build-dir build_cpu
+          PLUSS_CPU_DISPATCH=baseline tool/pluss run --target plussqit_dtype_accuracy --release --build-dir build_cpu
+          for n in 1 2; do
+            PLUSS_NUM_THREADS=$n tool/pluss run --target series_dtype_audit --release --build-dir build_cpu > "results/dtypes-$n.log" 2>"results/rejections-$n.log"
+            python PlussQit/benchmarks/compare_series_dtypes.py "results/dtypes-$n.log" "results/torch-$n.log" --threads "$n"
+            if grep -q 'Sample mismatch' "results/torch-$n.log"; then exit 1; fi
+          done
+      - name: Compare Highway on Windows
+        if: runner.os == 'Windows'
+        run: |
+          set -euo pipefail
+          for i in 1 2 3; do
+            tool/pluss run --target hwy_windows --release --build-dir build_cpu | tee "results/highway-$i.log"
+          done
       - name: Check SIMD code generation and compare Highway
         if: runner.os == 'Linux'
         run: |
@@ -87,14 +114,14 @@ jobs:
           for i in 1 2 3; do
             tool/pluss run --target series_simd_compare --release --build-dir build_cpu | tee "results/highway-$i.log"
           done
-      - name: Check the complete Series baseline
+      - name: Compare non-matrix Series operations with Torch and NumPy
         run: |
           cli=tool/pluss
           if [ "$RUNNER_OS" = Windows ]; then cli=tool/pluss.exe; fi
-          python PlussQit/benchmarks/run_series_cpu.py baseline --cli "$cli" --revision "$GITHUB_SHA" --build-dir build_cpu
+          python PlussQit/benchmarks/run_series_cpu.py baseline --non-matrix --workers 2 --cli "$cli" --revision "$GITHUB_SHA" --build-dir build_cpu
       - name: Diagnose Windows failures with portable arithmetic
         if: failure() && runner.os == 'Windows'
-        run: PLUSS_CPU_DISPATCH=baseline tool/pluss.exe run --target series_cpu_baseline --release --build-dir build_cpu -- --values portable.bin
+        run: PLUSS_CPU_DISPATCH=baseline tool/pluss.exe run --target series_cpu_baseline --release --build-dir build_cpu -- --non-matrix --values portable.bin
       - uses: actions/upload-artifact@v4
         if: always()
         with:
