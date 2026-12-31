@@ -1,3 +1,4 @@
+#include "CodeM/core/Complex.h"
 #include "NarrowMath.h"
 #include "VectorMath.h"
 #include "MSharp/Parallel.h"
@@ -94,8 +95,55 @@ static bool fast_sigmoid_contig(const Series& a, Series& out) {
   return true;
 }
 
+// Choose the exponential with nonpositive real part. This bounds the
+// magnitude by one even for large negative logits. Avoid complex division
+// outside the ill-conditioned neighborhoods of the poles.
+template<class C>
+static void sigmoid_complex(const Series& a,Series& out) {
+  using T=typename C::value_type;
+  auto scalar=[](C z) {
+    if (z.real()>=0) return C(1)/(C(1)+std::exp(-z));
+    C w=std::exp(z);
+    return w/(C(1)+w);
+  };
+  if (!a.is_contiguous() || !out.is_contiguous() || a.numel()<16 ||
+      dispatch::arithmetic().selected.route==dispatch::Route::Baseline ||
+      std::fegetround()!=FE_TONEAREST) {
+    unary_apply<C>(a,out,scalar);
+    return;
+  }
+  const auto* x=reinterpret_cast<const C*>(a.raw_data());
+  auto* y=reinterpret_cast<C*>(out.raw_data());
+  pluss::msharp::parallel_for(0,a.numel(),8192,[&](std::int64_t first,std::int64_t last) {
+    constexpr int tile=256;
+    alignas(64) T mag[tile],angle[tile],sn[tile],cs[tile];
+    for (auto base=first;base<last;base+=tile) {
+      int n=int(std::min<std::int64_t>(tile,last-base));
+      for (int j=0;j<n;++j) {
+        mag[j]=-std::abs(x[base+j].real());
+        angle[j]=x[base+j].imag();
+      }
+      math_span::apply<math_span::Op::exp>(mag,mag,n);
+      math_span::apply<math_span::Op::sin>(angle,sn,n);
+      math_span::apply<math_span::Op::cos>(angle,cs,n);
+      for (int j=0;j<n;++j) {
+        C z=x[base+j];
+        T u=mag[j]*cs[j], v=mag[j]*sn[j], r=1+u;
+        T den=r*r+v*v;
+        if (!(den>=T(.25)) || !std::isfinite(z.real()) || !std::isfinite(z.imag())) {
+          y[base+j]=scalar(z);
+          continue;
+        }
+        y[base+j]=C((z.real()>=0 ? r : u*r+v*v)/den,v/den);
+      }
+    }
+  });
+}
+
 void sigmoid(const Series& a, Series& out) {
   if (fast_sigmoid_contig(a,out)) return;
+  if (a.scalar_type()==ScalarType::Complex64) return sigmoid_complex<Complex64>(a,out);
+  if (a.scalar_type()==ScalarType::Complex128) return sigmoid_complex<Complex128>(a,out);
   auto tile=[](const float* x,float* y,int n) {
     for (int i=0;i<n;++i) y[i]=-std::abs(x[i]);
     math_span::apply<math_span::Op::exp>(y,y,n);

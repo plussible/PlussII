@@ -3939,7 +3939,8 @@ Series sigmoid(const Series& a) {
   if (a.scalar_type() == ScalarType::Bool || dtype_of(a.scalar_type()).is_integral()) return sigmoid(a.to(ScalarType::Float32));
   Series out = pluss::series::undefined();
   if (a.platform()==Platform::CPU &&
-      (a.scalar_type()==ScalarType::Float16 || a.scalar_type()==ScalarType::BFloat16 ||
+      (a.scalar_type()==ScalarType::Complex64 || a.scalar_type()==ScalarType::Complex128 ||
+       a.scalar_type()==ScalarType::Float16 || a.scalar_type()==ScalarType::BFloat16 ||
        a.scalar_type()==ScalarType::Float32 || a.scalar_type()==ScalarType::Float64)) {
     out=pluss::codem::factory::empty(a.sizes(),a.scalar_type(),a.platform());
     if (a.numel()) native::cpu::sigmoid(a,out);

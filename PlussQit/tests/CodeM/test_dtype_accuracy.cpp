@@ -134,6 +134,7 @@ void dense_complex_math() {
       check(values[i]==expected || std::abs(values[i]-expected)<=12*L::epsilon()*(1+std::abs(expected)),name);
     }
   };
+  verify(a.sigmoid(),[](C v){return C(1)/(C(1)+std::exp(-v));},"dense complex sigmoid");
   verify(a.exp(),[](C v){return std::exp(v);},"dense complex exp");
   verify(a.log(),[](C v){return std::log(v);},"dense complex log");
   verify(a.sin(),[](C v){return std::sin(v);},"dense complex sin");
@@ -183,6 +184,21 @@ void narrow_accuracy(D dtype, float (*decode)(T), T (*encode)(float)) {
   verify(a.sigmoid(),[](double v){double z=std::exp(-std::abs(v));return (v<0?z:1.)/(1+z);},"narrow sigmoid");
   check(std::isnan(a.amax().to(D::Float32).item<float>()) &&
         std::isnan(a.amin().to(D::Float32).item<float>()),"narrow NaN extrema");
+  auto ones=pluss::series::ones({3,17},dtype);
+  ones.tracks_slope_(true);
+  (ones.sqrt()+ones.sigmoid()+ones.relu()).sum().reverse();
+  for (auto g:ones.sensitivity().to(D::Float32).host<float>())
+    check(std::abs(g-1.696612f)<.01f,"narrow gradient");
+  auto view=ones.transpose(0,1);
+  for (auto v:view.sigmoid().to(D::Float32).host<float>())
+    check(std::abs(v-.731f)<.003f,"strided sigmoid");
+  auto zeros=pluss::make_series(std::vector<float>{-0.f,0.f,-0.f,0.f}).to(dtype);
+  check(std::signbit(zeros.amax().to(D::Float32).item<float>()) &&
+        std::signbit(zeros.amin().to(D::Float32).item<float>()),"zero tie");
+  float inf=std::numeric_limits<float>::infinity();
+  auto exceptional=pluss::make_series(std::vector<float>{-inf,-inf,inf,0.f}).to(dtype).reshape({2,2});
+  for (float v:exceptional.softmax(1).to(D::Float32).host<float>())
+    check(std::isnan(v),"nonfinite row");
   for (int width:{2,257,8192,8193}) {
     std::vector<float> row(5*width);
     for (int i=0;i<5*width;++i) row[i]=float(i%17-8);

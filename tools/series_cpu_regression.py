@@ -68,7 +68,7 @@ def family(dtype, op, output):
             return "identity copy"
         return "dense clamp"
     if dtype.startswith("complex"):
-        return {"sigmoid": "composite", "log": "tile + atan2"}.get(op, "complex tile")
+        return {"log": "tile + atan2"}.get(op, "complex tile")
     if dtype != output:
         return "promoted FP32"
     if dtype.startswith("float8"):

@@ -203,6 +203,51 @@ static float from_acc_f32(float x){ return x; }
 static double to_acc_f64(double x){ return x; }
 static double from_acc_f64(double x){ return x; }
 
+// Long rows use bounded tiles. Recompute exponentials for softmax rather
+// than storing a full FP32 row or narrowing the numerator before division.
+template<class T>
+static void long_rows(const Series& a,Series& out,std::int64_t rows,std::int64_t width,bool logarithmic) {
+  const auto* x=reinterpret_cast<const T*>(a.raw_data());
+  auto* y=reinterpret_cast<T*>(out.raw_data());
+  const auto convert=narrow::codec<T>();
+  pluss::msharp::parallel_for(0,rows,1,[&](std::int64_t first,std::int64_t last) {
+    constexpr int tile=512;
+    alignas(64) float buf[tile];
+    for (auto row=first;row<last;++row) {
+      auto visit=[&](auto consume) {
+        for (std::int64_t j=0;j<width;j+=tile) {
+          const int n=int(std::min<std::int64_t>(tile,width-j));
+          convert.decode(x+row*width+j,buf,n);
+          consume(n,row*width+j);
+        }
+      };
+      float mx=-std::numeric_limits<float>::infinity();
+      visit([&](int n,auto) {
+        for (int j=0;j<n;++j) mx=std::max(mx,buf[j]);
+      });
+      double lanes[8]{};
+      visit([&](int n,auto) {
+        for (int j=0;j<n;++j) buf[j]-=mx;
+        math_span::apply<math_span::Op::exp>(buf,buf,n);
+        for (int j=0;j<n;++j) lanes[j%8]+=buf[j];
+      });
+      double sum=0;
+      for (double v:lanes) sum+=v;
+      float factor=logarithmic ? float(std::log(sum)) : float(1/sum);
+      visit([&](int n,auto offset) {
+        for (int j=0;j<n;++j) buf[j]-=mx;
+        if (logarithmic) {
+          for (int j=0;j<n;++j) buf[j]-=factor;
+        } else {
+          math_span::apply<math_span::Op::exp>(buf,buf,n);
+          for (int j=0;j<n;++j) buf[j]*=factor;
+        }
+        convert.encode(buf,y+offset,n);
+      });
+    }
+  });
+}
+
 // Bound scratch per worker. Pack several short rows into one job, keeping
 // the row reduction and normalization in FP32 until the final store.
 template<class T>
@@ -242,14 +287,16 @@ static Series softmax_impl(const Series& a, std::int64_t dim, bool is_log, LoadF
   std::int64_t inner = 1;
   for (std::int64_t i=dim+1;i<nd;++i) inner *= aa.sizes()[i];
 
-  if (inner==1 && dsize>=2 && dsize<=8192 && outer>0 &&
+  if (inner==1 && dsize>=2 && outer>0 &&
       std::fegetround()==FE_TONEAREST && dispatch::arithmetic().selected.route!=dispatch::Route::Baseline) {
     if (aa.scalar_type()==ScalarType::Float16) {
-      narrow_rows<Float16>(aa,out,outer,int(dsize),is_log);
+      if (dsize>8192) long_rows<Float16>(aa,out,outer,dsize,is_log);
+      else narrow_rows<Float16>(aa,out,outer,int(dsize),is_log);
       return out;
     }
     if (aa.scalar_type()==ScalarType::BFloat16) {
-      narrow_rows<BFloat16>(aa,out,outer,int(dsize),is_log);
+      if (dsize>8192) long_rows<BFloat16>(aa,out,outer,dsize,is_log);
+      else narrow_rows<BFloat16>(aa,out,outer,int(dsize),is_log);
       return out;
     }
   }
