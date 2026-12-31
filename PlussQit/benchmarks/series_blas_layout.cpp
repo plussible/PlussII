@@ -94,6 +94,21 @@ void bench(D dtype) {
   }
 }
 
+// The same storage feeds both operands. A plain transpose must preserve
+// the two gradient contributions and the values of the input.
+void check_shared_storage() {
+  auto x = pluss::make_series({1.,2.,3.,4.,5.,6.}).to(D::Float64).reshape({2,3});
+  x.tracks_slope_(true);
+  auto y = x.transpose(0,1).matmul(x);
+  y.sum().reverse();
+  auto dx = x.sensitivity().contiguous();
+  const auto* grad = reinterpret_cast<const double*>(dx.raw_data());
+  const auto* data = reinterpret_cast<const double*>(x.raw_data());
+  for (int i=0; i<6; ++i)
+    if (data[i] != i+1 || grad[i] != (i<3 ? 12 : 30))
+      throw std::runtime_error("shared transpose input or sensitivity");
+}
+
 int main() {
   std::cout << "provider=" << blas::provider_name() << " workers=" << pluss::msharp::cpu_budget().workers() << std::endl;
   blas::print_runtime(std::cout);
@@ -104,6 +119,7 @@ int main() {
   check<std::complex<float>>(D::Complex64);
   check<Z>(D::Complex128);
   check<int>(D::Int32);
+  check_shared_storage();
   pluss::msharp::parallel_for(0, 4, 1, [](auto first, auto last) {
     for (auto i=first; i<last; ++i) check<double>(D::Float64);
   });
