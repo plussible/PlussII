@@ -14,8 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # GitHub's Windows-on-Arm machines cannot start WSL 2 (wsl.exe fails while installing the distribution), so the Arm
+          # case is not checked here.
           - { os: windows-2022, wsl-version: 2 }
-          - { os: windows-11-arm, wsl-version: 2 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     env:
