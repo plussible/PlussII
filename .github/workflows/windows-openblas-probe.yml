@@ -9,9 +9,6 @@ on:
       pack:
         description: "pack release, as in plussmap.toml"
         default: deps-10
-      machines:
-        description: "how many machines (1 to 20)"
-        default: "20"
 
 jobs:
   gate:
@@ -19,7 +16,6 @@ jobs:
       fail-fast: false
       matrix:
         replica: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
-    if: ${{ matrix.replica <= fromJSON(inputs.machines) }}
     runs-on: windows-2022
     timeout-minutes: 30
     env:
