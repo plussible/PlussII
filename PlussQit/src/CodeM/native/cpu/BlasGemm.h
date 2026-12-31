@@ -17,6 +17,7 @@ Provider provider() noexcept;
 const char* provider_name() noexcept;
 bool available() noexcept;
 void print_runtime(std::ostream& out);
+int openblas_threads() noexcept;
 
 // Leading dimensions are in elements. A transpose never conjugates.
 struct Layout {

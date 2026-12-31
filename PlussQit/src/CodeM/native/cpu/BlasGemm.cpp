@@ -153,10 +153,18 @@ extern "C" char* openblas_get_config(void);
 extern "C" char* openblas_get_corename(void);
 #endif
 
+int openblas_threads() noexcept {
+#if PLUSSQIT_HAS_CBLAS_BACKEND && (PLUSSQIT_CPU_BLAS_PROVIDER == PLUSSQIT_CPU_BLAS_PROVIDER_OPENBLAS)
+  return openblas_get_num_threads();
+#else
+  return 0;
+#endif
+}
+
 void print_runtime(std::ostream& out) {
 #if PLUSSQIT_HAS_CBLAS_BACKEND && (PLUSSQIT_CPU_BLAS_PROVIDER == PLUSSQIT_CPU_BLAS_PROVIDER_OPENBLAS)
   out << openblas_get_config() << " core=" << openblas_get_corename()
-      << " threads=" << openblas_get_num_threads() << std::endl;
+      << " threads=" << openblas_threads() << std::endl;
 #else
   out << provider_name() << std::endl;
 #endif

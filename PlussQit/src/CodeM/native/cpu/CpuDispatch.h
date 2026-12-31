@@ -57,6 +57,7 @@ struct Arithmetic {
   Selection selected;
   SpanOps<float> f32;
   SpanOps<double> f64;
+  std::string_view requested = "auto";
 };
 
 Variants arithmetic_variants() noexcept;

@@ -185,7 +185,14 @@ const Arithmetic& arithmetic() noexcept {
   static const Arithmetic table = [] {
     const char* env = std::getenv("PLUSS_CPU_DISPATCH");
     const auto choice = select(capabilities(), arithmetic_variants(), env ? env : "");
-    return Arithmetic{choice, bind_ops<float>(choice.route), bind_ops<double>(choice.route)};
+    // Cache a stable label alongside the route. getenv storage may change.
+    std::string_view requested = "auto";
+    if (env && *env) {
+      requested = "unknown";
+      for (const char* label : {"auto", "baseline", "avx2", "avx512", "neon", "accelerate"})
+        if (std::string_view(env) == label) requested = label;
+    }
+    return Arithmetic{choice, bind_ops<float>(choice.route), bind_ops<double>(choice.route), requested};
   }();
   return table;
 }

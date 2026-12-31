@@ -207,13 +207,13 @@ void avx512(const T* a,T* b,std::int64_t n) {
 #endif
 
 template<Op op, class T>
-void apply(const T* a,T* b,std::int64_t n) {
+dispatch::Route apply_with_route(const T* a,T* b,std::int64_t n) {
 #if (defined(__GNUC__) || defined(__clang__)) && (defined(__x86_64__) || defined(__aarch64__))
   if (n>=8 && std::fegetround()==FE_TONEAREST) {
     const auto route=dispatch::arithmetic().selected.route;
 #if defined(__x86_64__)
-    if (route==dispatch::Route::Avx512) return avx512<op>(a,b,n);
-    if (route==dispatch::Route::Avx2) return avx2<op>(a,b,n);
+    if (route==dispatch::Route::Avx512) { avx512<op>(a,b,n); return route; }
+    if (route==dispatch::Route::Avx2) { avx2<op>(a,b,n); return route; }
 #else
     if (route==dispatch::Route::Neon || route==dispatch::Route::Accelerate)
     {
@@ -225,12 +225,18 @@ void apply(const T* a,T* b,std::int64_t n) {
           else vst1q_f64(b+i,vsqrtq_f64(vld1q_f64(a+i)));
         }
         for (;i<n;++i) b[i]=std::sqrt(a[i]);
-        return;
-      } else return blocks<op,T,16>(a,b,n);
+      } else blocks<op,T,16>(a,b,n);
+      return dispatch::Route::Neon;
     }
 #endif
   }
 #endif
   for (std::int64_t i=0;i<n;++i) b[i]=scalar<op>(a[i]);
+  return dispatch::Route::Baseline;
+}
+
+template<Op op, class T>
+void apply(const T* a,T* b,std::int64_t n) {
+  (void)apply_with_route<op>(a,b,n);
 }
 } // namespace pluss::codem::native::cpu::math_span

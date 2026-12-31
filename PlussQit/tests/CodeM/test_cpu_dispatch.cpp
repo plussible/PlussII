@@ -1,4 +1,8 @@
 #include <pluss/pluss.h>
+#include <pluss/codem/cpu_diagnostics.h>
+#include "MSharp/CpuBudget.h"
+#include "CodeM/native/cpu/BlasGemm.h"
+#include <cfenv>
 #include "CodeM/native/cpu/CpuDispatch.h"
 
 #include <algorithm>
@@ -170,6 +174,28 @@ int main() {
     std::cout << "request=" << requested << " selected=" << d::name(actual.route)
               << " rejected=" << actual.rejected << " neon=" << f.neon
               << " avx2=" << f.avx2 << " avx512f=" << f.avx512f << std::endl;
+    const auto diagnostics = pluss::codem::cpu_diagnostics();
+    const auto& report = diagnostics.report;
+    std::cout << report;
+    check(diagnostics.passed, "CPU diagnostic numerical probe");
+    const auto has = [&](const std::string& text) { return report.find(text) != std::string::npos; };
+    check(has(std::string("FP32 add          ") + d::name(actual.route) + " [ok]"), "FP32 diagnostic");
+    check(has(std::string("FP64 add          ") + d::name(actual.route) + " [ok]"), "FP64 diagnostic");
+    check(has("MSharp CPU budget " + std::to_string(pluss::msharp::cpu_budget().workers()) + " ("), "CPU budget diagnostic");
+    check(has(std::string("BLAS provider     ") + pluss::codem::native::cpu::blas::provider_name()), "provider diagnostic");
+    check(has("[warn] PLUSS_CPU_DISPATCH") == actual.rejected, "dispatch rejection diagnostic");
+    check(has("Baseline forced") == (requested=="baseline"), "intentional baseline diagnostic");
+    if (actual.route == d::Route::Baseline) {
+      check(has("FP32 exp          baseline [ok]"), "baseline math diagnostic");
+      check(has("FP16 add          portable conversion [ok]"), "baseline half diagnostic");
+    }
+    const int old_round = std::fegetround();
+    if (old_round != -1 && std::fesetround(FE_DOWNWARD)==0) {
+      const auto directed = pluss::codem::cpu_diagnostics();
+      std::fesetround(old_round);
+      check(directed.report.find("FP32 exp          baseline [ok]")!=std::string::npos,
+            "directed rounding must report scalar math");
+    }
     spans(table.f32);
     spans(table.f64);
     series_cases<float>();

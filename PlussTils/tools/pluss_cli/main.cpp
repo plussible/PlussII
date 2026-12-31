@@ -2345,15 +2345,27 @@ int command_new(const std::vector<std::string>& args) {
 }
 
 // A small program that proves the whole chain: find the download, compile against it, link, run.
-constexpr std::string_view kProbe =
-    "#include <pluss/pluss.h>\n"
-    "#include <pluss/tils/info.h>\n"
-    "#include <iostream>\n"
-    "int main() {\n"
-    "  std::cout << pluss::tils::info::describe();\n"
-    "  auto x = pluss::make_series({1.0, 2.0, 3.0});\n"
-    "  std::cout << \"sum:       \" << x.sum().item<double>() << \"\\n\";\n"
-    "}\n";
+constexpr std::string_view kProbe = R"probe(#include <pluss/pluss.h>
+#include <pluss/tils/info.h>
+#if __has_include(<pluss/codem/cpu_diagnostics.h>)
+#include <pluss/codem/cpu_diagnostics.h>
+#endif
+#include <iostream>
+int main() {
+  std::cout << pluss::tils::info::describe();
+  auto x = pluss::make_series({1.0, 2.0, 3.0});
+  const auto sum = x.sum().item<double>();
+  std::cout << "sum:       " << sum << "\n";
+  if (sum != 6.0) return 1;
+#if __has_include(<pluss/codem/cpu_diagnostics.h>)
+  const auto cpu = pluss::codem::cpu_diagnostics();
+  std::cout << cpu.report;
+  if (!cpu.passed) return 1;
+#else
+  std::cout << "Series CPU diagnostics unavailable in this SDK.\n";
+#endif
+}
+)probe";
 
 // pluss translate: the front end of <pluss/tils/niche.h> on text from standard input, for a notebook kernel. It is
 // not in `pluss help`: --prelude prints what the translated text relies on (a kernel sends it once), and
