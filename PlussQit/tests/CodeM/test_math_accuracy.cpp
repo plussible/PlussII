@@ -206,4 +206,25 @@ void tanh_transition() {
   if (worst>1) throw std::runtime_error("FP32 tanh transition");
 }
 
-int main() {run<float>();run<double>();positive_roots();log_mantissas();tanh_transition();activation_grid();}
+// Probe both sides of each range-reduction boundary, including registers
+// with one lane outside the vector interval and a non-vector tail.
+void exp_boundaries() {
+  std::vector<double> x;
+  for (int k=-1010;k<=1010;++k) {
+    for (double offset:{0.,.5}) {
+      double z=(k+offset)*0x1.62e42fefa39efp-1;
+      x.insert(x.end(),{std::nextafter(z,-INFINITY),z,std::nextafter(z,INFINITY),
+                        k%2 ? 701. : -701.});
+    }
+  }
+  for (int i=-65536;i<=65536;++i) x.push_back(i*(.347/65536));
+  std::vector<double> y(x.size());
+  apply<Op::exp>(x.data(),y.data(),x.size());
+  std::uint64_t worst=0;
+  for (std::size_t i=0;i<x.size();++i)
+    worst=std::max(worst,distance(y[i],double(std::exp((long double)x[i]))));
+  std::cout<<"FP64 exp boundaries worst_ulp="<<worst<<std::endl;
+  if (worst>4) throw std::runtime_error("exp reduction boundaries");
+}
+
+int main() {exp_boundaries();run<float>();run<double>();positive_roots();log_mantissas();tanh_transition();activation_grid();}

@@ -144,18 +144,26 @@ PLUSS_MATH_INLINE void tanh32(const I& bits,const I& mag,F& y) {
   // Chebyshev nodes, t=x². Larger values use 1-2/(1+exp(2|x|)).
   // Clamp before evaluating either polynomial, including for infinities.
   const I small=mag<=std::bit_cast<int>(1.f);
-  const F u=std::bit_cast<F>(mag & small);
-  const F t=u*u, q=t*t;
-  const F p0=-0.333333331567f+t*0.133333106555f;
-  const F p1=-0.0539634147544f+t*0.0218295488431f;
-  const F p2=-0.00869784759281f+t*0.00320680338685f;
-  const F p3=-0.000923500846348f+t*0.000142793187996f;
-  const F inner=u+(u*t)*((p0+q*p1)+(q*q)*(p2+q*p3));
-  F e;
-  const F capped=mag>std::bit_cast<int>(10.f) ? 10.f : std::bit_cast<F>(mag);
-  const F twice=capped+capped;
-  exp_reduced(twice,e);
-  const F positive=small ? inner : 1.f-2.f/(1.f+e);
+  // Uniform registers need only one approximation. Mixed registers stay
+  // vectorized, with masked inputs to the polynomial on the inner interval.
+  F positive{};
+  if (!all_valid(~small)) {
+    const F u=std::bit_cast<F>(mag & small);
+    const F t=u*u, q=t*t;
+    const F p0=-0.333333331567f+t*0.133333106555f;
+    const F p1=-0.0539634147544f+t*0.0218295488431f;
+    const F p2=-0.00869784759281f+t*0.00320680338685f;
+    const F p3=-0.000923500846348f+t*0.000142793187996f;
+    const F inner=u+(u*t)*((p0+q*p1)+(q*q)*(p2+q*p3));
+    positive=inner;
+  }
+  if (!all_valid(small)) {
+    F e;
+    const F capped=mag>std::bit_cast<int>(10.f) ? 10.f : std::bit_cast<F>(mag);
+    const F twice=capped+capped;
+    exp_reduced(twice,e);
+    positive=small ? positive : 1.f-2.f/(1.f+e);
+  }
   y=std::bit_cast<F>(std::bit_cast<I>(positive) | (bits & (-2147483647-1)));
 }
 
@@ -227,6 +235,28 @@ PLUSS_MATH_INLINE void floats(const float* input,float* output,std::int64_t n,Pr
   }
 }
 
+#if defined(__aarch64__)
+// Chebyshev interpolation of (exp(r)-1-r)/r² on [-.347,.347] at ten
+// nodes. Evaluate adjacent terms in parallel to shorten the FMA chain.
+// Only normal-range inputs reach the exponent construction.
+PLUSS_MATH_INLINE float64x2_t neon_exp64(float64x2_t x) {
+  const auto bias=vdupq_n_f64(0x1.8p52);
+  const auto encoded=vfmaq_n_f64(bias,x,0x1.71547652b82fep+0);
+  const auto k=encoded-bias;
+  const auto r=vfmsq_n_f64(vfmsq_n_f64(x,k,ln2_hi),k,ln2_lo);
+  const auto t=r*r;
+  const auto p0=vfmaq_n_f64(vdupq_n_f64(.5000000000000001),r,.16666666666666669);
+  const auto p1=vfmaq_n_f64(vdupq_n_f64(.04166666666662374),r,.008333333333330032);
+  const auto p2=vfmaq_n_f64(vdupq_n_f64(.0013888888917406447),r,.00019841269863201828);
+  const auto p3=vfmaq_n_f64(vdupq_n_f64(2.4801520996825697e-5),r,2.7557268229963227e-6);
+  const auto p4=vfmaq_n_f64(vdupq_n_f64(2.76202305675069e-7),r,2.5100494788905042e-8);
+  const auto p=vfmaq_f64(p0,t,vfmaq_f64(p1,t,vfmaq_f64(p2,t,vfmaq_f64(p3,t,p4))));
+  // The low 11 bits of the rounding bias are zero.
+  const auto scale=vshlq_n_u64(vreinterpretq_u64_f64(encoded),52)+vdupq_n_u64(0x3ff0000000000000ULL);
+  return vreinterpretq_f64_u64(scale)*(1.+vfmaq_f64(r,t,p));
+}
+#endif
+
 template<Op op, class T, int width,class Prepare>
 PLUSS_MATH_INLINE void blocks(const T* input,T* output,std::int64_t n,Prepare prepare) {
   static_assert(op!=Op::sqrt);
@@ -236,6 +266,29 @@ PLUSS_MATH_INLINE void blocks(const T* input,T* output,std::int64_t n,Prepare pr
   using I=decltype(D{} < D{});
   typedef T V __attribute__((vector_size(lanes*sizeof(T))));
   std::int64_t i=0;
+#if defined(__aarch64__)
+  if constexpr (op==Op::exp && std::is_same_v<T,double>) {
+    // Interleave two independent registers and share their range check.
+    for (;i+4<=n;i+=4) {
+      D a=vld1q_f64(input+i), b=vld1q_f64(input+i+2);
+      prepare(a);
+      prepare(b);
+      const auto limit=vdupq_n_u64(std::bit_cast<std::uint64_t>(700.));
+      const auto good_a=vcleq_u64(vreinterpretq_u64_f64(vabsq_f64(a)),limit);
+      const auto good_b=vcleq_u64(vreinterpretq_u64_f64(vabsq_f64(b)),limit);
+      const bool ok=all_valid(good_a & good_b);
+      const D ya=neon_exp64(vbslq_f64(good_a,a,vdupq_n_f64(0.)));
+      const D yb=neon_exp64(vbslq_f64(good_b,b,vdupq_n_f64(0.)));
+      if (ok) [[likely]] {
+        vst1q_f64(output+i,ya);
+        vst1q_f64(output+i+2,yb);
+      } else {
+        repair<op>(a,good_a,ya,output+i);
+        repair<op>(b,good_b,yb,output+i+2);
+      }
+    }
+  }
+#endif
   for (;i+lanes<=n;i+=lanes) {
     V src;
     std::memcpy(&src,input+i,sizeof(src));
