@@ -181,6 +181,19 @@ inline void take_link_words(const std::vector<std::string>& words, const fs::pat
       const bool shared = real.extension() == ".dylib" || real.extension() == ".so" || real.string().find(".so.") != std::string::npos;
       const std::string place = (shared ? "lib/" : "lib/pluss-native/") + real.filename().string();
       copy_to(real, stage / place);
+      if (shared) {
+        // A shared library is found at run time by the name its users were linked with (its soname, such as libunistring.so.5). In
+        // the pack that name is a link to the real file, so the download gets the file under each name along the link.
+        fs::path step = fs::path(word);
+        for (int hops = 0; hops < 8; ++hops) {
+          const std::string name = step.filename().string();
+          if (name != real.filename().string()) copy_to(real, stage / "lib" / name);
+          if (!fs::is_symlink(step, ec)) break;
+          const fs::path next = fs::read_symlink(step, ec);
+          if (ec) break;
+          step = next.is_absolute() ? next : step.parent_path() / next;
+        }
+      }
       bundled.push_back(place);
     } else if (!word.empty() && word.front() != '-' && fs::path(word).is_absolute()) {
       throw Mistake{"cannot ship '" + word + "': a package links system libraries by name and files of the pack"};

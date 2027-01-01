@@ -170,9 +170,9 @@ jobs:
           features=()
           if [ "${{ matrix.cuda }}" = "on" ]; then features=(--with cuda); fi
           if [ "$RUNNER_OS" = macOS ] && [ "${{ matrix.mps }}" != "on" ]; then features=(--without mps); fi
-          bash tools/check_series_kernels.sh build_series_sdk series-checks "${features[@]}"
+          bash tools/check_series_kernels.sh build_series_sdk series-checks ${features[@]+"${features[@]}"}
           # Shared runners record a sample. Only like-for-like dedicated runs gate elapsed time.
-          python tools/series_cpu_regression.py --build-dir build_series_sdk --output series-checks/performance --quick --rounds 1 -- "${features[@]}"
+          python tools/series_cpu_regression.py --build-dir build_series_sdk --output series-checks/performance --quick --rounds 1 -- ${features[@]+"${features[@]}"}
 
       - name: Retain Series verification evidence
         if: always()
