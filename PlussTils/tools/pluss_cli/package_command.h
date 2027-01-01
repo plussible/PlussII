@@ -163,6 +163,22 @@ inline std::vector<std::string> last_of_each(const std::vector<std::string>& ite
   return out;
 }
 
+// A shared library is found at run time by the name its users were linked with (its soname, such as libunistring.so.5). In the pack that
+// name is a link to the real file, so the download gets the file under each name along the links from `first` to it.
+inline void copy_shared_chain(const fs::path& first, const fs::path& stage) {
+  std::error_code ec;
+  const fs::path real = fs::canonical(first, ec);
+  if (ec) return;
+  fs::path step = first;
+  for (int hops = 0; hops < 8; ++hops) {
+    copy_to(real, stage / "lib" / step.filename());
+    if (!fs::is_symlink(step, ec)) break;
+    const fs::path next = fs::read_symlink(step, ec);
+    if (ec) break;
+    step = next.is_absolute() ? next : step.parent_path() / next;
+  }
+}
+
 // Turns the link words of the build into the download's own: files of the pack are copied in, names stay names.
 inline void take_link_words(const std::vector<std::string>& words, const fs::path& pack, const fs::path& stage, Description& out) {
   std::vector<std::string> bundled, frameworks;
@@ -181,19 +197,7 @@ inline void take_link_words(const std::vector<std::string>& words, const fs::pat
       const bool shared = real.extension() == ".dylib" || real.extension() == ".so" || real.string().find(".so.") != std::string::npos;
       const std::string place = (shared ? "lib/" : "lib/pluss-native/") + real.filename().string();
       copy_to(real, stage / place);
-      if (shared) {
-        // A shared library is found at run time by the name its users were linked with (its soname, such as libunistring.so.5). In
-        // the pack that name is a link to the real file, so the download gets the file under each name along the link.
-        fs::path step = fs::path(word);
-        for (int hops = 0; hops < 8; ++hops) {
-          const std::string name = step.filename().string();
-          if (name != real.filename().string()) copy_to(real, stage / "lib" / name);
-          if (!fs::is_symlink(step, ec)) break;
-          const fs::path next = fs::read_symlink(step, ec);
-          if (ec) break;
-          step = next.is_absolute() ? next : step.parent_path() / next;
-        }
-      }
+      if (shared) copy_shared_chain(fs::path(word), stage);
       bundled.push_back(place);
     } else if (!word.empty() && word.front() != '-' && fs::path(word).is_absolute()) {
       throw Mistake{"cannot ship '" + word + "': a package links system libraries by name and files of the pack"};
@@ -286,6 +290,8 @@ inline fs::path make(const project::Project& project, const project::BuildOption
   for (const auto& library : used.libraries) {
     const std::string place = "lib/" + library.filename().string();
     copy_to(library, stage / place);
+    const std::string kind = library.filename().string();
+    if (library.extension() == ".dylib" || library.extension() == ".so" || kind.find(".so.") != std::string::npos) copy_shared_chain(library, stage);
     description.libraries.push_back(place);
   }
   take_link_words(used.link, options.pack, stage, description);
