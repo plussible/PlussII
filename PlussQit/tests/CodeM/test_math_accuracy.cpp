@@ -95,26 +95,26 @@ void affine_cases() {
     auto x=pluss::make_series(data);
     for (auto [scale,bias]:{std::pair{2.,1.},std::pair{-1.3,.7},std::pair{0.,-1.}}) {
       const auto eager=(x*scale+bias).exp();
-      const auto fused=x.affine_exp(scale,bias);
+      const auto fused=x.affexp(scale,bias);
       if (eager.scalar_type()!=fused.scalar_type() || fused.numel()!=n) throw std::runtime_error("affine metadata");
       const auto a=eager.template host<T>(),b=fused.template host<T>();
       for (int i=0;i<n;++i)
-        if (distance(a[i],b[i])>(sizeof(T)==4 ? 1 : 4)) throw std::runtime_error("affine exp mismatch");
+        if (distance(a[i],b[i])>(sizeof(T)==4 ? 1 : 4)) throw std::runtime_error("affexp mismatch");
     }
   }
   // Multiplication must round before cancellation with the bias.
   const T unit=T(1)/L::epsilon();
   auto near=pluss::make_series(std::vector<T>(65,1+L::epsilon()));
-  for (T v:near.affine_exp(unit+1,-(unit+2)).template host<T>())
+  for (T v:near.affexp(unit+1,-(unit+2)).template host<T>())
     if (v!=T(1)) throw std::runtime_error("contracted affine product");
   auto x=pluss::make_series(std::vector<T>(39,T(.5))).reshape({3,13});
   auto view=x.transpose(0,1);
-  auto y=view.affine_exp(2.,1.);
+  auto y=view.affexp(2.,1.);
   if (y.size(0)!=13 || y.size(1)!=3) throw std::runtime_error("affine transpose");
   x.tracks_slope_(true);
-  x.affine_exp(-2.,1.).sum().reverse();
+  x.affexp(-2.,1.).sum().reverse();
   for (T g:x.sensitivity().template host<T>())
-    if (g!=T(-2)) throw std::runtime_error("affine exp gradient");
+    if (g!=T(-2)) throw std::runtime_error("affexp gradient");
 }
 
 template<class T>

@@ -9124,15 +9124,15 @@ Series Series::logical_not() const { return as_bool(*this).bitwise_not(); }
 
 Series Series::exp() const { return ops_internal::exp(*this); }
 
-Series Series::affine_exp(double scale,double bias) const {
-  PLUSS_CHECK(defined(),"affine_exp: undefined input");
+Series Series::affexp(double scale,double bias) const {
+  PLUSS_CHECK(defined(),"affexp: undefined input");
   // Keep existing promotion, device and gradient rules outside the fast path.
   if (platform()!=Platform::CPU || !is_contiguous() || numel()<8 ||
       (scalar_type()!=ScalarType::Float32 && scalar_type()!=ScalarType::Float64) ||
       series_tape::tracks_slope(*this))
     return (*this*scale+bias).exp();
   auto out=factory::empty(sizes(),scalar_type(),platform());
-  native::cpu::affine_exp(*this,out,scale,bias);
+  native::cpu::affexp(*this,out,scale,bias);
   return out;
 }
 Series Series::log() const { return ops_internal::log(*this); }

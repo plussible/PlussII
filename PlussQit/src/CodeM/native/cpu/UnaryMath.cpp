@@ -130,7 +130,7 @@ static bool vector_math_(const Series& a, Series& out, Vv&& vv) {
 #define PLUSS_VV_(T, VV)
 #endif
 
-void affine_exp(const Series& a,Series& out,double scale,double bias) {
+void affexp(const Series& a,Series& out,double scale,double bias) {
   const auto run=[&]<class T>(T) {
     const auto* input=reinterpret_cast<const T*>(a.raw_data());
     auto* output=reinterpret_cast<T*>(out.raw_data());

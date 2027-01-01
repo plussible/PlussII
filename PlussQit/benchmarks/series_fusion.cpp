@@ -27,7 +27,7 @@ void run(int n) {
   for (int i=0;i<n;++i) data[i]=T((i*73)%8192-4096)/T(2048);
   const auto x=pluss::make_series(data);
   const auto eager=[&]{return (x*2.+1.).exp();};
-  const auto fused=[&]{return x.affine_exp(2.,1.);};
+  const auto fused=[&]{return x.affexp(2.,1.);};
   const auto hyper=[&]{return x.tanh();};
   const auto a=eager().template host<T>(),b=fused().template host<T>();
   for (int i=0;i<n;++i) {
