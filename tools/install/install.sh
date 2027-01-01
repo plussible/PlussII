@@ -11,7 +11,7 @@
 set -eu
 
 steady_url="https://github.com/plussible/PlussII/releases/latest/download"
-transient_url="https://plussii.com/downloads/releases/transient"
+transient_url="https://github.com/plussible/PlussII/releases/download/transient"
 
 say() { printf '%s\n' "$*"; }
 stop() { printf 'PlussII install: %s\n' "$*" >&2; exit 1; }

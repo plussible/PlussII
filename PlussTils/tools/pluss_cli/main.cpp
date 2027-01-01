@@ -3307,7 +3307,7 @@ int command_update(const std::vector<std::string>& args) {
 #endif
   if (dir.empty() && (home == nullptr || !*home)) { std::cerr << "pluss update: the home folder is not known; name a folder with --dir.\n"; return 1; }
   const std::string base = channel == "steady" ? "https://github.com/plussible/PlussII/releases/latest/download"
-                                               : "https://plussii.com/downloads/releases/transient";
+                                               : "https://github.com/plussible/PlussII/releases/download/transient";  // the files are on GitHub: the site only redirects there
   std::optional<std::string> sums;
   if (const Outcome listed = run_program({"curl", "--fail", "--location", "--silent", "--show-error", "--proto", "=https", "--retry", "3", "--retry-delay", "2", "--max-time", "30", base + "/SHA256SUMS.txt"}, true); listed.code == 0)
     sums = listed.output;

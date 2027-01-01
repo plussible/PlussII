@@ -14,7 +14,7 @@ function Install-PlussII {
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
   $steadyUrl = 'https://github.com/plussible/PlussII/releases/latest/download'
-  $transientUrl = 'https://plussii.com/downloads/releases/transient'
+  $transientUrl = 'https://github.com/plussible/PlussII/releases/download/transient'
   $system = 'Windows-AMD64'
   if ($env:PROCESSOR_ARCHITECTURE -notin 'AMD64', 'ARM64') {
     throw "PlussII install: there is no download for $env:PROCESSOR_ARCHITECTURE; see https://plussii.com/download"
