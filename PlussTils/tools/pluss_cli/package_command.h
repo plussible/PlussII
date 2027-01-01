@@ -164,7 +164,8 @@ inline std::vector<std::string> last_of_each(const std::vector<std::string>& ite
 }
 
 // A shared library is found at run time by the name its users were linked with (its soname, such as libunistring.so.5). In the pack that
-// name is a link to the real file, so the download gets the file under each name along the links from `first` to it.
+// name is a link to the real file, so the download gets the file under each name along the links from `first` to it and under the
+// names of its sibling links.
 inline void copy_shared_chain(const fs::path& first, const fs::path& stage) {
   std::error_code ec;
   const fs::path real = fs::canonical(first, ec);
@@ -176,6 +177,12 @@ inline void copy_shared_chain(const fs::path& first, const fs::path& stage) {
     const fs::path next = fs::read_symlink(step, ec);
     if (ec) break;
     step = next.is_absolute() ? next : step.parent_path() / next;
+  }
+  // The soname is often a sibling link to the same file (libunistring.so and libunistring.so.5 both point at libunistring.so.5.2.1),
+  // so every link in the library's folder that leads to it is taken too.
+  for (fs::directory_iterator it(real.parent_path(), ec), end; !ec && it != end; it.increment(ec)) {
+    std::error_code link_ec;
+    if (it->is_symlink(link_ec) && fs::canonical(it->path(), link_ec) == real && !link_ec) copy_to(real, stage / "lib" / it->path().filename());
   }
 }
 
