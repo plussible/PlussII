@@ -149,6 +149,16 @@ static bool apply_math(const Series& a, Series& out) {
   if (!fast_contiguous_unary_ok_(a,out) || a.numel()<8) return false;
   const auto* input=reinterpret_cast<const T*>(a.raw_data());
   auto* output=reinterpret_cast<T*>(out.raw_data());
+  if constexpr (operation==math_span::Op::tanh && std::is_same_v<T,float>) {
+    // One AVX-512 worker handles a cache-sized span without scheduling
+    // overhead or contention between sibling hardware threads.
+    constexpr std::int64_t serial_limit = 1LL << 17;
+    if (a.numel()<=serial_limit &&
+        dispatch::arithmetic().selected.route==dispatch::Route::Avx512) {
+      math_span::apply<operation>(input,output,a.numel());
+      return true;
+    }
+  }
   for_each_chunk_(a.numel(), [&](auto first,auto end) {
     math_span::apply<operation>(input+first,output+first,end-first);
   });
