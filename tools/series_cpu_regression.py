@@ -15,6 +15,14 @@ DTYPES = set("""bool int8 int16 int32 int64 uint8 uint16 uint32 uint64 float8_e4
 OPS = set("add mul sum mean amin amax sqrt exp log sin cos tanh relu sigmoid softmax log_softmax".split())
 
 
+
+def source_revision():
+    """The commit being measured. A build in a container can refuse git's ownership check, so the build's own record is the fallback."""
+    try:
+        return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, stderr=subprocess.DEVNULL).strip()
+    except (subprocess.CalledProcessError, OSError):
+        return os.environ.get("PLUSS_BUILD_REVISION") or os.environ.get("GITHUB_SHA") or "unknown"
+
 def require(ok, message):
     if not ok:
         raise ValueError(message)
@@ -180,7 +188,7 @@ def capture(args):
             suite.append(data)
         results.update({f"{workers}/{k}": [s[k] for s in suite] for k in suite[0]})
     record = {"environment": metadata, "samples": results,
-              "revision": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()}
+              "revision": source_revision()}
     (out / "series.json").write_text(json.dumps(record, indent=2))
     print(f"Recorded {len(results)} metrics at {record['revision'][:9]}")
     return record
