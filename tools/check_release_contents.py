@@ -19,6 +19,7 @@ HELD_BACK = [
     r"(^|/)libPlussApp",
     r"include/pluss/app(\.h|/)",      # its public headers
     r"(^|/)pluss_bi_editor",          # the PlussBI editor
+    r"include/BI_tools/",             # the PlussBI editor's headers
     r"(^|/)libPlussBI[A-Za-z]+\.",    # any PlussBI library beyond the one below
     r"_editor_",                      # editor assets
 ]
