@@ -128,7 +128,7 @@ sources = ["main.cpp"]
 
 <!-- run: c8_installed | pluss run -->
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text
@@ -274,7 +274,7 @@ sources = ["main.cpp"]
 
 <!-- run: c8_parts_named | pluss run -->
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text
@@ -329,7 +329,7 @@ deps = ["records", "pcfile", "plain"]
 
 <!-- run: c8_shared | pluss run -->
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text

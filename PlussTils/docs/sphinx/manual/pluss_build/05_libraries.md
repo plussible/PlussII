@@ -127,7 +127,7 @@ path of `pricing` reaches whatever depends on `report`.
 
 <!-- run: c5_shop | pluss run -->
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text

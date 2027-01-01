@@ -2,20 +2,29 @@
 
 [Back to the command reference](cli.md) · [The pluss command guide](../manual/tils-cli.md)
 
-`pluss run` builds a program and runs it, in one step. Give it source files and each is a program of its own. Give it
-nothing, in a project folder, and it builds the project's program with everything that program needs.
+`pluss run` builds a program and runs it, in one step. Give it source files and each is a program of its own. In a
+project's folder, `--target` names the programs to run and `--project` runs the whole project, each built with everything
+it needs. Naming nothing is an error: there is nothing to run.
 
 ## Usage
 
 ```text
 pluss run program.cpp [more.cpp ...] [options] [-- arguments]
+pluss run --target name ... [options] [-- arguments]
+pluss run --project [options] [-- arguments]
 pluss run program.cpp --project folder [--target library ...] [options] [-- arguments]
-pluss run [folder] [--target name ...] [options] [-- arguments]
 ```
 
 Files end in `.cpp`, `.cc`, `.cxx` or `.pls`. Each file named is a program of its own and needs its own `main()`. The first
 argument that is neither an option nor a source file starts your program's arguments, and so does `--`; write `--`
-whenever an argument looks like an option or a source file. With no source file, the project of this folder is run.
+whenever an argument looks like an option or a source file. A name without its extension is the file of that name
+(`pluss run hello` runs `hello.cpp`). A file that has not changed since it was last built is only run, not built again.
+
+Files are one-offs: they are built with nothing from a project, even when you are in a project's folder. `--target` and
+`--project` work from a project's folder and use its `plussmap.toml`. `--target name ...` builds and runs those programs,
+each named by its target or its file (`a.cpp`), with everything they depend on. `--project` builds the whole project if
+it is not built yet and runs every program in it except those marked `default = false`. A file does not mix with
+`--target` or `--project`, and `--target` and `--project` do not mix either.
 
 Several programs, whether files or the project's targets (`--target a b c`), are built and run one after another, stopping at
 the first that fails; `--parallel` runs them at the same time instead. A file ending in `.pls`, or a `.cpp` that includes `<pluss/tils/niche.h>`, may use the `let` forms: typed
@@ -23,12 +32,6 @@ declarations, several results bound at once (`let x, y = compute();`, with `let 
 `out.format("{name} is {age + 1:>3}")`, where each `{expression:spec}` reads its value from your code (`{x=}` prints
 `x=3`, and `{x:{width}.{prec}f}` takes a computed width). `pluss` translates them to C++20 in the build cache; a project
 may list `.pls` sources in `plussmap.toml`.
-
-**A file of the project, by name.** Inside a project, `pluss run name.cpp` with no such file in the current folder finds
-the file of that name in the project (`src/name.cpp`, say) and runs the project's program called `name`, built with the
-project's settings and libraries, so the folder does not have to be typed. It says which file it found. This is the same
-as `pluss run --target name`. To build one file alone, without the project's settings, give its path as it is
-(`pluss run src/name.cpp`).
 
 **Options for source files**
 
@@ -40,9 +43,10 @@ as `pluss run --target name`. To build one file alone, without the project's set
 | `--compiler path` | the C++ compiler to build with: a name on the path, or the path to it. The same as `CXX` for this command; it wins over `CXX` and over `compiler` in `plussmap.toml` |
 | `--clean` | discard the cached build and compile everything again |
 | `--verbose` | show the build as it happens |
-| `--parallel` | with several programs (files, or `--target` names), run them at the same time; each one's output is printed whole, in order |
+| `--parallel` | with several programs (files, `--target` names, or the whole `--project`), run them at the same time. Each line is printed as the program writes it, after the program's name. A program that fails does not stop the others: all of them finish, each failure is listed, and the exit code is the first failure's. Programs share nothing, so one that needs another's output or result is not for `--parallel` |
 | `--report` | also write `<program>-report.html` here: everything printed, with its tables and plots |
 | `--report=page.html` | the same, under a name you choose (one program only). Tables and plots go into the page instead of opening windows |
+| `--project` | from a project's folder, run every program of the project that is not marked `default = false` |
 | `--project folder` | build the file against the libraries of the project in that folder, without adding it to `plussmap.toml` |
 | `--target name` | with `--project`, a library to link, given once for each; without it, the library called `pluss` is linked when there is one, otherwise all of them |
 | `--` | everything after it belongs to your program |
@@ -354,20 +358,20 @@ south: 17 orders
 
 The command ends with exit code 2.
 
-With `--parallel` all run at the same time. Each one's output is kept whole and printed in the order you named them,
-under its name and exit code.
+With `--parallel` all run at the same time. Each line is printed as the program writes it, after the program's name, so
+lines of two programs never mix; which program's line comes first can differ from one run to the next. A program that
+fails does not stop the others: all three finish, the failure is listed, and the exit code is the first failure's.
 
 ```bash
 pluss run --parallel north.cpp south.cpp east.cpp
 ```
 
 ```text
-== north.cpp (exit code 0)
-north: 41 orders
-== south.cpp (exit code 2)
-south: 17 orders
-== east.cpp (exit code 0)
-east: 28 orders
+[south] south: 17 orders
+[east ] east: 28 orders
+[north] north: 41 orders
+pluss: south failed (exit code 2)
+pluss: 2 of 3 programs finished without an error
 ```
 
 The command ends with exit code 2.
@@ -465,7 +469,7 @@ int main() {
 ```
 
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text

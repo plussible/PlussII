@@ -124,7 +124,7 @@ int main() {
 ```
 
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text
@@ -254,7 +254,7 @@ int main() {
 ```
 
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text
@@ -265,7 +265,7 @@ hello, 8 visits, colour on
 ```
 
 ```bash
-pluss run --without colour
+pluss run --project --without colour
 ```
 
 ```text
@@ -273,7 +273,7 @@ hello, 8 visits, colour off
 ```
 
 ```bash
-GREETING=akwaaba pluss run
+GREETING=akwaaba pluss run --project
 ```
 
 ```text
@@ -337,7 +337,7 @@ int main() {
 ```
 
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text
@@ -372,7 +372,7 @@ int main() {
 ```
 
 ```bash
-pluss run --profile checked
+pluss run --project --profile checked
 ```
 
 ```text
@@ -398,7 +398,7 @@ int main() {}
 ```
 
 ```bash
-pluss build
+pluss build --project
 ```
 
 ```text
@@ -425,7 +425,7 @@ int main() {}
 ```
 
 ```bash
-pluss build
+pluss build --project
 ```
 
 ```text
@@ -471,7 +471,7 @@ int main() { std::cout << "characters: " << lengths().sum().item<double>() << st
 ```
 
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text
@@ -494,7 +494,7 @@ sources = ["main.cpp"]
 ```
 
 ```bash
-pluss build
+pluss build --project
 ```
 
 ```text

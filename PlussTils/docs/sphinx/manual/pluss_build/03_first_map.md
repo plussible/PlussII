@@ -76,7 +76,7 @@ deps = ["pluss"]
 
 <!-- run: c3_notes | pluss run -->
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text

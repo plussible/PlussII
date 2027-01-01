@@ -61,7 +61,7 @@ int main() { std::cout << "optional " << HAS_OPTIONAL << ", turbo " << HAS_TURBO
 ```
 
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text
@@ -71,7 +71,7 @@ optional 1, turbo 0
 ### Example 2: deciding by hand
 
 ```bash
-pluss run --with turbo
+pluss run --project --with turbo
 ```
 
 ```text
@@ -79,7 +79,7 @@ optional 1, turbo 1
 ```
 
 ```bash
-pluss run --without optional
+pluss run --project --without optional
 ```
 
 ```text
@@ -129,7 +129,7 @@ int main() { std::cout << "64-bit long " << WIDE << ", maths library " << MATHLI
 ```
 
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text
@@ -152,7 +152,7 @@ sources = ["main.cpp"]
 ```
 
 ```bash
-pluss build
+pluss build --project
 ```
 
 ```text

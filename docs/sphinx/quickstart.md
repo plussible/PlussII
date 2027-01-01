@@ -68,7 +68,7 @@ deps = ["pluss"]
 Then run:
 
 ```bash
-pluss run
+pluss run --project
 ```
 
 If the terminal does not know `pluss`, [install it with one command](installation.md#install-with-one-command), or run

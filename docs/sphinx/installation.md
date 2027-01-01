@@ -84,7 +84,7 @@ deps = ["pluss"]
 Then, in that folder:
 
 ```bash
-pluss run
+pluss run --project
 ```
 
 The example prints `2`. On Windows the compiler is `clang++` (from LLVM, or Visual Studio's "C++ Clang tools for

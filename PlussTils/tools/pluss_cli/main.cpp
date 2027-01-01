@@ -49,6 +49,7 @@
 #include <future>
 #include <optional>
 #include <regex>
+#include <set>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -65,6 +66,7 @@
 #include <spawn.h>
 #include <sys/file.h>
 #include <sys/wait.h>
+#include <termios.h>
 #include <unistd.h>
 #if defined(__APPLE__)
 #include <mach-o/dyld.h>
@@ -315,6 +317,143 @@ Outcome run_program_keeping_errors(const std::vector<std::string>& args) {
   outcome.code = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + (WIFSIGNALED(status) ? WTERMSIG(status) : 0);
   return outcome;
 #endif
+}
+
+// Runs a program and hands each whole line it writes (standard output and error together) to `line` as soon as the program
+// has written it. On macOS and Linux the program gets a terminal of its own, so it writes line by line and not in blocks when
+// it ends; on Windows the lines come when it ends.
+Outcome run_program_lines(const std::vector<std::string>& args, const fs::path& folder, const std::function<void(const std::string&)>& line) {
+#if defined(_WIN32)
+  Outcome done = run_program(args, /*capture=*/true, folder);
+  std::istringstream text(done.output);
+  for (std::string one; std::getline(text, one);) line(one);
+  done.output.clear();
+  return done;
+#else
+  Outcome outcome;
+  // Setting up a terminal and starting the program is one step at a time: ptsname is not safe to call from two threads,
+  // and a descriptor that is open for a moment must not be inherited by a program another thread starts then.
+  static std::mutex starting;
+  std::unique_lock<std::mutex> alone(starting);
+  const int master = posix_openpt(O_RDWR | O_NOCTTY);
+  if (master >= 0) fcntl(master, F_SETFD, FD_CLOEXEC);
+  if (master < 0 || grantpt(master) != 0 || unlockpt(master) != 0) {
+    alone.unlock();
+    if (master >= 0) close(master);
+    Outcome done = run_program(args, /*capture=*/true, folder);
+    std::istringstream text(done.output);
+    for (std::string one; std::getline(text, one);) line(one);
+    done.output.clear();
+    return done;
+  }
+  const char* slave_name = ptsname(master);
+  const int slave = slave_name != nullptr ? open(slave_name, O_RDWR | O_NOCTTY | O_CLOEXEC) : -1;
+  if (slave < 0) {
+    alone.unlock();
+    close(master);
+    outcome.output = "could not start '" + args.front() + "'";
+    return outcome;
+  }
+  termios mode{};
+  if (tcgetattr(slave, &mode) == 0) {  // no echo, and a line ends with \n alone
+    mode.c_oflag &= ~static_cast<tcflag_t>(OPOST);
+    mode.c_lflag &= ~static_cast<tcflag_t>(ECHO);
+    tcsetattr(slave, TCSANOW, &mode);
+  }
+  std::vector<char*> argv;
+  const std::string where = folder.string();
+#if defined(PLUSS_SPAWN_WITHOUT_CHDIR)
+  static const char* const move[] = {"/bin/sh", "-c", "cd -- \"$0\" && exec \"$@\""};
+  if (!where.empty()) {
+    for (const char* word : move) argv.push_back(const_cast<char*>(word));
+    argv.push_back(const_cast<char*>(where.c_str()));
+  }
+#endif
+  for (const auto& arg : args) argv.push_back(const_cast<char*>(arg.c_str()));
+  argv.push_back(nullptr);
+  posix_spawn_file_actions_t actions;
+  posix_spawn_file_actions_init(&actions);
+  posix_spawn_file_actions_adddup2(&actions, slave, 1);
+  posix_spawn_file_actions_adddup2(&actions, slave, 2);
+  posix_spawn_file_actions_addclose(&actions, slave);
+  posix_spawn_file_actions_addclose(&actions, master);
+#if !defined(PLUSS_SPAWN_WITHOUT_CHDIR)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+  if (!where.empty()) posix_spawn_file_actions_addchdir_np(&actions, where.c_str());
+#pragma GCC diagnostic pop
+#endif
+  pid_t pid = 0;
+  const int started = posix_spawnp(&pid, argv[0], &actions, nullptr, argv.data(), environ);
+  posix_spawn_file_actions_destroy(&actions);
+  close(slave);
+  alone.unlock();
+  if (started != 0) {
+    close(master);
+    outcome.output = "could not start '" + args.front() + "'";
+    return outcome;
+  }
+  std::string pending;
+  char buffer[4096];
+  for (;;) {
+    const ssize_t got = read(master, buffer, sizeof buffer);
+    if (got < 0 && errno == EINTR) continue;
+    if (got <= 0) break;  // the program has ended (EIO on Linux, end of file on macOS)
+    pending.append(buffer, static_cast<std::size_t>(got));
+    for (std::size_t end; (end = pending.find('\n')) != std::string::npos;) {
+      std::string one = pending.substr(0, end);
+      if (!one.empty() && one.back() == '\r') one.pop_back();
+      line(one);
+      pending.erase(0, end + 1);
+    }
+  }
+  if (!pending.empty()) line(pending);
+  close(master);
+  int status = 0;
+  waitpid(pid, &status, 0);
+  outcome.code = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + (WIFSIGNALED(status) ? WTERMSIG(status) : 0);
+  return outcome;
+#endif
+}
+
+// pluss run --parallel: every program starts at once and each line it writes is printed as it comes, after the program's
+// name, so lines of two programs never mix. One that fails does not stop the others: all of them finish, each failure is
+// listed, and the exit code is the first failure's, in the order named.
+struct ParallelRun {
+  std::string name;
+  std::vector<std::string> command;
+  fs::path folder;
+};
+
+int run_together(const std::vector<ParallelRun>& programs) {
+  std::size_t width = 0;
+  for (const auto& program : programs) width = std::max(width, program.name.size());
+  std::mutex printing;
+  std::vector<int> codes(programs.size(), 0);
+  {
+    std::vector<std::thread> running;
+    for (std::size_t i = 0; i < programs.size(); ++i) {
+      running.emplace_back([&, i] {
+        const std::string tag = "[" + programs[i].name + std::string(width - programs[i].name.size(), ' ') + "] ";
+        codes[i] = run_program_lines(programs[i].command, programs[i].folder, [&](const std::string& text) {
+          const std::lock_guard<std::mutex> hold(printing);
+          std::cout << tag << text << "\n";
+          std::cout.flush();
+        }).code;
+      });
+    }
+    for (auto& thread : running) thread.join();
+  }
+  int code = 0;
+  std::size_t failed = 0;
+  for (std::size_t i = 0; i < programs.size(); ++i) {
+    if (codes[i] == 0) continue;
+    ++failed;
+    std::cerr << "pluss: " << programs[i].name << " failed (exit code " << codes[i] << ")\n";
+    if (code == 0) code = codes[i];
+  }
+  if (programs.size() > 1) std::cerr << "pluss: " << programs.size() - failed << " of " << programs.size() << " programs finished without an error\n";
+  return code;
 }
 
 // ---- where things are ----------------------------------------------------------------------------
@@ -1264,7 +1403,12 @@ int run_parallel(const fs::path& prefix, const BuildRequest& request, bool repor
     programs.push_back(std::move(one));
     commands.push_back(std::move(command));
   }
-  if (report) set_variable("PLUSS_NOTEBOOK", "1");
+  if (!report) {
+    std::vector<ParallelRun> together;
+    for (std::size_t i = 0; i < commands.size(); ++i) together.push_back({request.sources[i].stem().string(), commands[i], {}});
+    return run_together(together);
+  }
+  set_variable("PLUSS_NOTEBOOK", "1");
   std::vector<Outcome> outcomes(commands.size());
   {
     std::vector<std::thread> running;
@@ -1379,7 +1523,7 @@ std::optional<fs::path> project_file_for(const std::vector<std::string>& args, b
   }
   in_a_project = in_a_project || (words_are_names && laid_out(fs::current_path()));
   for (std::size_t i = 0; i < args.size() && args[i] != "--"; ++i) {
-    if (args[i] == "--project" && i + 1 < args.size() && args[i + 1].rfind("-", 0) != 0) {  // names the project folder
+    if (args[i] == "--project" && i + 1 < args.size() && args[i + 1].rfind("-", 0) != 0 && fs::is_directory(args[i + 1], ec)) {  // the older form: --project folder
       const fs::path folder = fs::weakly_canonical(fs::absolute(args[i + 1]), ec);
       if (const auto file = file_in(folder)) return file;
       return laid_out(folder) ? std::optional<fs::path>(folder / "plussmap.toml") : std::nullopt;
@@ -1451,7 +1595,10 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
                              arg == "--with" || arg == "--without" || arg == "--platform" || (test && (arg == "--timeout" || arg == "--test-jobs")) ||
                              (packaging && (arg == "--out" || arg == "--suffix")) || (installing && arg == "--prefix");
     // --project is how pluss run file.cpp names the project whose libraries the file uses; `file` is that project's.
-    if (arg == "--project" && i + 1 < args.size()) { ++i; continue; }
+    if (arg == "--project") {  // alone: the whole project here; before a folder (the older form): that project's libraries for a file
+      if (i + 1 < args.size() && args[i + 1].rfind("-", 0) != 0 && fs::is_directory(args[i + 1], ec)) ++i;
+      continue;
+    }
     if (run && is_source(arg)) { scratch.push_back(fs::absolute(arg).lexically_normal().generic_string()); continue; }
     if (takes_value && i + 1 >= args.size()) { std::cerr << "pluss " << command << ": " << arg << " needs a value\n"; return 2; }
     if (packaging && arg == "--out") request.out = fs::absolute(args[++i]);
@@ -1498,7 +1645,8 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     }
     else if (arg.rfind("-", 0) != 0 && fs::is_directory(arg, ec) && fs::weakly_canonical(fs::path(arg)) == file.parent_path()) continue;
     else if (arg.rfind("-", 0) != 0 && test) filters.push_back(arg);
-    else if (arg.rfind("-", 0) != 0 && (command == "build" || installing)) wanted.push_back(target_name(arg));
+    else if (arg.rfind("-", 0) != 0 && command == "build") { std::cerr << "pluss build: '" << arg << "' is not a target; name the programs after --target, as in: pluss build --target " << arg << "\n"; return 2; }
+    else if (arg.rfind("-", 0) != 0 && installing) wanted.push_back(target_name(arg));
     else { std::cerr << "pluss " << command << ": unexpected argument '" << arg << "' (put program arguments after --)\n"; return 2; }
   }
   if (file.filename() == "pluss.toml") {
@@ -1679,10 +1827,8 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
         for (const auto& target : loaded.targets) {
           if (target.type == "executable" && target.by_default) programs.push_back(target.name);
         }
-        if (programs.size() != 1) {
-          std::cerr << (programs.empty() ? "pluss run: this project has no program; use pluss build or pluss test\n"
-                                         : "pluss run: several programs exist; choose one with --target:\n");
-          for (const auto& name : programs) std::cerr << "  " << name << "\n";
+        if (programs.empty()) {
+          std::cerr << "pluss run: this project has no program to run by default; name one with --target, or use pluss build or pluss test\n";
           return 2;
         }
         wanted = programs;
@@ -1761,23 +1907,10 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
         }
         return 0;
       }
-      // --parallel: all at once, each one's output kept whole and shown in the order named
-      std::vector<Outcome> outcomes(artifacts->size());
-      {
-        std::vector<std::thread> running;
-        for (std::size_t i = 0; i < artifacts->size(); ++i) {
-          running.emplace_back([&, i] { outcomes[i] = run_program(command_of((*artifacts)[i]), /*capture=*/true, (*artifacts)[i].cwd); });
-        }
-        for (auto& thread : running) thread.join();
-      }
-      int code = 0;
-      for (std::size_t i = 0; i < outcomes.size(); ++i) {
-        std::cout << "== " << (*artifacts)[i].name << " (exit code " << outcomes[i].code << ")\n" << outcomes[i].output;
-        if (!outcomes[i].output.empty() && outcomes[i].output.back() != '\n') std::cout << "\n";
-        if (code == 0 && outcomes[i].code != 0) code = outcomes[i].code;
-      }
-      std::cout.flush();
-      return code;
+      // --parallel: all at once, each line shown as it is written; all finish, and the exit code is the first failure's
+      std::vector<ParallelRun> together_programs;
+      for (const auto& program : *artifacts) together_programs.push_back({program.name, command_of(program), program.cwd});
+      return run_together(together_programs);
     }
     // Tests run at the same time; each one's output is kept apart and shown when it failed. The results are printed in the order
     // of the project, each as soon as every result before it has been printed, so a run reads the same every time.
@@ -1959,7 +2092,7 @@ int command_project(const fs::path& prefix, const std::vector<std::string>& args
         }
         target = item.name;
       }
-      if (target.empty()) { std::cerr << "pluss run: this project has no executable target; use pluss build\n"; return 2; }
+      if (target.empty()) { std::cerr << "pluss run: this project has no executable target; use pluss build --project\n"; return 2; }
     }
     const auto it = std::find_if(targets->begin(), targets->end(), [&](const ProjectTarget& item) { return item.name == target; });
     if (it == targets->end() || it->type != "EXECUTABLE" || it->binary.empty()) {
@@ -1983,7 +2116,7 @@ int command_project(const fs::path& prefix, const std::vector<std::string>& args
   return run_program(execute, false).code;
 }
 
-int command_run(const std::vector<std::string>& args) {
+int command_run(const std::vector<std::string>& args, bool execute = true) {
   const fs::path prefix = sdk_prefix();  // empty outside a download: projects that do not use PlussII still run
   // Only what comes before "--" is pluss's to read.
   const auto own = std::find(args.begin(), args.end(), "--");
@@ -1996,8 +2129,8 @@ int command_run(const std::vector<std::string>& args) {
       has_source = true;
     }
   }
-  if (const auto named = std::find(args.begin(), own, "--project"); named != own) {
-    if (named + 1 == own) { std::cerr << "pluss run: --project needs a folder\n"; return 2; }
+  if (const auto named = std::find(args.begin(), own, "--project");
+      named != own && named + 1 != own && (named + 1)->rfind("-", 0) != 0 && fs::is_directory(*(named + 1))) {
     std::error_code ec;
     const fs::path file = fs::weakly_canonical(fs::absolute(*(named + 1)), ec) / "plussmap.toml";
     if (!fs::is_regular_file(file, ec)) { std::cerr << "pluss run: there is no plussmap.toml in " << file.parent_path().string() << "\n"; return 2; }
@@ -2006,29 +2139,6 @@ int command_run(const std::vector<std::string>& args) {
   }
   if (!has_source) {
     if (const auto file = project_file_for(args)) return command_native_project(prefix, *file, args, "run");
-  }
-  // pluss run name.cpp, inside a project, with no such file here: the file the project has by that name, run as the
-  // project builds it (its settings and libraries), the way a build tool finds a program by its name.
-  if (has_source) {
-    std::vector<std::string> sources;
-    for (auto it = args.begin(); it != own; ++it) if (is_source(*it)) sources.push_back(*it);
-    std::error_code ec;
-    if (sources.size() == 1 && !fs::is_regular_file(sources[0], ec)) {
-      if (const auto file = project_file_for({}, false)) {
-        const fs::path root = file->parent_path(), wanted = fs::path(sources[0]).filename();
-        std::size_t seen = 0;
-        for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end && seen < 20000; it.increment(ec), ++seen) {
-          const std::string name = it->path().filename().string();
-          if (it->is_directory(ec) && (name.rfind(".", 0) == 0 || name == "build" || name == "node_modules")) { it.disable_recursion_pending(); continue; }
-          if (it->is_regular_file(ec) && it->path().filename() == wanted) {
-            std::vector<std::string> mapped{"--target", wanted.stem().string()};
-            for (auto a = args.begin(); a != args.end(); ++a) if (a == args.begin() + (std::find(args.begin(), args.end(), sources[0]) - args.begin())) continue; else mapped.push_back(*a);
-            std::cerr << "pluss: " << sources[0] << " is " << fs::relative(it->path(), root, ec).generic_string() << ", the project's program '" << wanted.stem().string() << "'\n";
-            return command_native_project(prefix, *file, mapped, "run");
-          }
-        }
-      }
-    }
   }
   if (prefix.empty()) {
     std::cerr << "pluss: this program must stay in the bin folder of the extracted PlussII download.\n";
@@ -2041,8 +2151,8 @@ int command_run(const std::vector<std::string>& args) {
     return command_project(prefix, args, true);
   std::optional<fs::path> report;
   bool parallel = false;
-  const auto request = read_request("run", args, [&](const std::string& arg) {
-    if (arg == "--parallel") return parallel = true;
+  const auto request = read_request(execute ? "run" : "build", args, [&](const std::string& arg) {
+    if (execute && arg == "--parallel") return parallel = true;
     if (arg == "--report") {
       report = fs::path();  // named after the program, in the current folder
       return true;
@@ -2077,6 +2187,10 @@ int command_run(const std::vector<std::string>& args) {
       if (!one.verbose) std::cerr << "pluss: to see what went wrong and where to begin, run: pluss chronicle\n";
       return 1;
     }
+    if (!execute) {
+      std::cout << "built " << main_file.filename().string() << " -> " << built.binary->string() << "\n";
+      continue;
+    }
     std::vector<std::string> command{built.binary->string()};
     for (const auto& arg : request->program_args) command.push_back(arg);
     if (request->sources.size() > 1) std::cerr << "pluss: running " << main_file.filename().string() << "\n";
@@ -2110,6 +2224,70 @@ int command_run(const std::vector<std::string>& args) {
     if (ran.code != 0) return ran.code;
   }
   return 0;
+}
+
+
+// pluss build and pluss run. A file named on the line is a one-off, built with nothing from a project. --target names
+// programs of the project (from its folder), with everything they depend on, and --project is the whole project.
+// Nothing named is an error: there is nothing to build.
+int command_files_or_project(const std::string& command, const std::vector<std::string>& given) {
+  std::vector<std::string> args = given;
+  const auto own = static_cast<std::size_t>(std::find(args.begin(), args.end(), "--") - args.begin());
+  std::error_code ec;
+  bool project = false, target = false, folder = false, file = false;
+  std::string stray;  // the first word that is no file, folder or option
+  const std::set<std::string> takes_value{"--build-dir", "--jobs", "--profile", "--compiler", "--with", "--without", "--platform"};
+  for (std::size_t i = 0; i < own; ++i) {
+    const std::string& arg = args[i];
+    if (arg == "--project") {
+      if (i + 1 < own && args[i + 1].rfind("-", 0) != 0 && fs::is_directory(args[i + 1], ec)) folder = true;  // the older form: --project folder
+      else project = true;
+    } else if (arg == "--target") {
+      target = true;
+      while (i + 1 < own && args[i + 1].rfind("-", 0) != 0) ++i;
+    } else if (takes_value.count(arg) != 0) {
+      ++i;
+    } else if (arg.rfind("-", 0) != 0) {
+      if (is_source(arg)) { file = true; continue; }
+      bool found = false;  // a name without its extension is the file of that name
+      for (const char* extension : {".cpp", ".cc", ".cxx", ".pls"}) {
+        if (!fs::is_regular_file(arg + extension, ec)) continue;
+        args[i] = arg + extension;
+        found = file = true;
+        break;
+      }
+      if (!found && fs::is_directory(arg, ec)) folder = true;  // the older form: pluss build folder
+      else if (!found && fs::is_regular_file(arg, ec)) file = true;  // a file that is not C++: read_request says so
+      else if (!found && stray.empty()) stray = arg;
+    }
+  }
+  if (project && target) {
+    std::cerr << "pluss " << command << ": --project is the whole project and --target names some of its programs; use one of them\n";
+    return 2;
+  }
+  if ((project || target) && file && !folder) {
+    std::cerr << "pluss " << command << ": a file named on the line is a one-off and a project is built with --project or --target; use one or the other\n";
+    return 2;
+  }
+  if (!project && !target && !folder && !file) {
+    if (!stray.empty()) {
+      std::cerr << "pluss " << command << ": there is no file called '" << stray << "' here. A program of the project is named after --target: pluss " << command << " --target " << stray << "\n";
+      return 2;
+    }
+    std::cerr << "pluss " << command << ": nothing to " << command << ". Name a file (pluss " << command << " hello.cpp), or in a project's folder use --target <programs> or --project\n";
+    return 2;
+  }
+  const bool in_project = project || target || folder;
+  if (command == "run") return command_run(args);
+  if (!in_project) return command_run(args, /*execute=*/false);
+  const fs::path prefix = sdk_prefix();  // empty outside a download: projects that do not use PlussII still build
+  if (const auto found = project_file_for(args, true)) {
+    const int code = command_native_project(prefix, *found, args, command);
+    if (code != 0 && !g_failure_kept) keep_failure(command, args, command, code, "", false);
+    return code;
+  }
+  if (prefix.empty()) { std::cerr << "pluss: this program must stay in the extracted PlussII download.\n"; return 2; }
+  return command_project(prefix, args, false);
 }
 
 // ---- check: build without running, and say what is wrong where -------------------------------------
@@ -2337,10 +2515,10 @@ int command_new(const std::vector<std::string>& args) {
                    "}\n");
   write_if_changed(dir / "plussmap.toml", "[project]\nname = \"" + target + "\"\n\n[target." + target + "]\nsources = [\"main.cpp\"]\ndeps = [\"pluss\"]\n");
   write_if_changed(dir / "README.md",
-                   "# " + name + "\n\nA PlussII project, described by plussmap.toml. From this folder, run:\n\n```sh\npluss run\n```\n\n"
-                   "To compile without running, use `pluss build .`. The command finds the PlussII download beside its own executable. "
+                   "# " + name + "\n\nA PlussII project, described by plussmap.toml. From this folder, run:\n\n```sh\npluss run --project\n```\n\n"
+                   "To compile without running, use `pluss build --project`. The command finds the PlussII download beside its own executable. "
                    "The CMake files are available for other build tools and editors.\n");
-  std::cout << "created " << dir.string() << "\n\n  cd " << name << "\n  pluss run\n";
+  std::cout << "created " << dir.string() << "\n\n  cd " << name << "\n  pluss run --project\n";
   return 0;
 }
 
@@ -3300,7 +3478,7 @@ int main(int argc, char** argv) {
     return pluss_cli::failure::command(cache_root() / "chronicle", args, std::string(PLUSS_VERSION_STRING) + " " + PLUSS_RELEASE_CHANNEL);
   }
   if (command == "run") {
-    const int code = command_run(args);
+    const int code = command_files_or_project("run", args);
     if (code != 0 && !g_failure_kept) keep_failure("run", args, "", code, "", false);
     return code;
   }
@@ -3310,7 +3488,12 @@ int main(int argc, char** argv) {
     std::cerr << "pluss " << command << ": there is no plussmap.toml here or above\n";
     return 2;
   }
-  if (command == "build" || command == "test") {
+  if (command == "build") {
+    const int code = command_files_or_project("build", args);
+    if (code != 0 && !g_failure_kept) keep_failure("build", args, "build", code, "", false);
+    return code;
+  }
+  if (command == "test") {
     const fs::path prefix = sdk_prefix();  // empty outside a download: projects that do not use PlussII still build
     if (const auto file = project_file_for(args, true)) {
       const int code = command_native_project(prefix, *file, args, command);

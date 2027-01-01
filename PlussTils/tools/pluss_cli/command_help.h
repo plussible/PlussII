@@ -17,15 +17,19 @@ struct Topic {
 
 inline constexpr Topic kTopics[] = {
     {"run",
-     "  pluss run [--target name] [-- args]               build and run a program of the project here: plussmap.toml, or\n"
-     "                                                     with no file at all, src/ lib/ include/ tests/\n"
+     "  pluss run --target name ... [-- args]             build and run programs of the project here (plussmap.toml)\n"
+     "  pluss run --project [-- args]                     build and run every program of the project here\n"
      "  pluss run program.cpp [more.pls ...] [-- args]     build each program (a file with main) and run it; the\n"
      "                                                     .cpp beside each local header it includes is built in\n",
      R"(pluss run - build a program and run it, in one step
 
 USAGE
-  pluss run program.cpp [more.cpp ...] [options] [-- arguments]     source files
-  pluss run [folder] [--target name ...] [options] [-- arguments]   a project
+  pluss run program.cpp [more.cpp ...] [options] [-- arguments]     one-off files, built with nothing from a project
+  pluss run --target name ... [options] [-- arguments]              programs of the project, from its folder
+  pluss run --project [options] [-- arguments]                      every program of the project, from its folder
+
+  Naming nothing is an error: there is nothing to run. Files and --target or --project do not mix, and --target and
+  --project do not mix either.
 
 SOURCE FILES
   Each file you name is a program of its own and needs its own int main(). Files end in .cpp, .cc, .cxx or .pls.
@@ -38,7 +42,9 @@ SOURCE FILES
   Pluss translates them to C++20 in the build cache. A project can list .pls sources in plussmap.toml.
   Do not name the files that only implement a header: for every local header a program includes, the .cpp that
   implements it (beside the header, or at the same place under src/) is compiled and linked for you.
-  Several programs are built and run one after another, stopping at the first that fails.
+  A name without its extension is the file of that name: pluss run hello finds hello.cpp.
+  Several programs are built and run one after another, stopping at the first that fails. A file that has not changed
+  is not built again: it only runs.
   The first argument that is neither an option nor a source file starts your program's arguments; so does "--".
   Use "--" whenever an argument looks like an option or a source file.
 
@@ -50,19 +56,21 @@ SOURCE FILES
                         and it wins over CXX and over compiler = in plussmap.toml
   --clean               discard the cached build and compile everything again
   --verbose             show the build as it happens
-  --parallel            with several programs, run them at the same time; each one's output is printed whole, in order
+  --parallel            with several programs, run them at the same time; each line is printed as the program writes it,
+                        after the program's name. A program that fails does not stop the others: all of them finish,
+                        each failure is listed, and the exit code is the first failure's. Programs share nothing:
+                        one that needs another's output or result is not for --parallel.
   --report              also write <program>-report.html here: everything printed, with its tables and plots
   --report=page.html    the same, under a name you choose (one program only). Tables and plots go into the page
                         instead of opening windows.
 
 A PROJECT
-  With no source file, pluss runs the program of the project here: a plussmap.toml in this folder or above, or else a
-  folder laid out as src/ lib/ include/ tests/ (see: pluss help plussmap.toml). A folder with only a CMakeLists.txt is
-  built with CMake.
+  Inside the project's folder (a plussmap.toml here or above, or else a folder laid out as src/ lib/ include/ tests/;
+  see: pluss help plussmap.toml), --target name ... builds and runs those programs, by target name or by file (a.cpp),
+  together with everything they depend on, and --project builds the whole project if it is not built yet and runs every
+  program in it except those marked "default = false". Programs run in turn, or together with --parallel. A folder with
+  only a CMakeLists.txt is built with CMake.
 
-  folder                the project's folder, when it is not the current one
-  --target name ...     which programs of the project to run, by target name or by file (a.cpp); several are run in turn, or
-                        together with --parallel; needed when the project has more than one program
   --release, --debug    as above
   --profile name        relwithdebinfo (the default), release, debug, or a [profile.name] of plussmap.toml
   --with name           turn an [option.name] of plussmap.toml on
@@ -103,31 +111,36 @@ EXAMPLES
   pluss run hello.cpp -- --rows 10 data.csv
   pluss run first.cpp second.cpp --parallel
   pluss run analysis.cpp --release --report=analysis.html
-  pluss run                                   the project's program
+  pluss run --project                         every program of the project
+  pluss run --project --parallel              all of them at the same time
   pluss run --target till --profile release
 )"},
     {"build",
-     "  pluss build [target ...]                          build the project's targets\n",
+     "  pluss build program.cpp [more.cpp ...]             build the files without running them\n"
+     "  pluss build --target name ...                      build programs and libraries of the project, and what they use\n"
+     "  pluss build --project                              build the whole project\n",
      R"(pluss build - compile and link a project without running it
 
 USAGE
-  pluss build [folder] [target ...] [options]
+  pluss build program.cpp [more.cpp ...] [options]     one-off files: built, not run, with nothing from a project
+  pluss build --target name ... [options]              targets of the project, from its folder
+  pluss build --project [options]                      the whole project, from its folder
 
   The project is a plussmap.toml in this folder or above, or else a folder laid out as src/ lib/ include/ tests/
   (see: pluss help plussmap.toml). A folder with only a CMakeLists.txt is built with CMake.
-  With no target named, every library and program is built. Tests are built by pluss test, and a target marked
-  "default = false" only when you name it. A named target is built together with everything it depends on.
+  Naming nothing is an error: there is nothing to build. A name without its extension is the file of that name.
+  --project builds every library and program. Tests are built by pluss test, and a target marked "default = false"
+  only when you name it with --target. A named target is built together with everything it depends on.
 
 OPTIONS
-  folder                the project's folder, when it is not the current one
-  target ...            build only these targets (--target name does the same)
+  --target name ...     build these targets, by name or by the file of a program (a.cpp)
+  --project             build everything the project builds by default
   --release             optimise fully
   --debug               debug information, no optimisation
   --profile name        relwithdebinfo (the default), release, debug, or a [profile.name] of plussmap.toml
   --with name           turn an [option.name] of plussmap.toml on
   --without name        turn it off
   --platform name       build for a [platform.name] of plussmap.toml (see: pluss help plussmap.toml)
-  --project folder      the project to use when you are not inside it
   --jobs N              files compiled at once, 1 to 999
   --compiler path       the C++ compiler to build with, a name on the path or the path to it; the same as CXX for this command,
                         and it wins over CXX and over compiler = in plussmap.toml
@@ -147,10 +160,11 @@ EXIT CODE
   0 built; 1 a step failed; 2 the command line or plussmap.toml is wrong.
 
 EXAMPLES
-  pluss build
-  pluss build prices till
-  pluss build --release --jobs 8
-  pluss build --build-dir out --verbose
+  pluss build hello.cpp
+  pluss build --project
+  pluss build --target prices till
+  pluss build --project --release --jobs 8
+  pluss build --project --build-dir out --verbose
 )"},
     {"package",
      "  pluss package [--out folder] [--suffix name]       lay out and zip the download [package] describes\n",
@@ -550,7 +564,7 @@ EXIT CODE
 EXAMPLE
   pluss new sales-report
   cd sales-report
-  pluss run
+  pluss run --project
 )"},
     {"init",
      "  pluss init [folder]                                write the plussmap.toml that a folder's layout stands for\n",
@@ -568,7 +582,7 @@ EXIT CODE
 
 EXAMPLE
   pluss init
-  pluss build
+  pluss build --project
 )"},
     {"plussmap.toml", "",
      R"(plussmap.toml - the file that describes a project
@@ -639,7 +653,7 @@ A PROFILE                            AN OPTION
   flags = ["-O1", "-g"]                default = ["macos", "linux"]     # systems where it starts on
   link = []                            [target.app.colour]              # added when on
                                        define = ["COLOUR=1"]
-  pluss run --profile checked          pluss run --without colour
+  pluss run --project --profile checked  pluss run --project --without colour
 
 SOURCE FROM ELSEWHERE                A dependency may be source that pluss builds with the project:
   [dependency.shapes]                  another project: its libraries are used, from its own plussmap.toml
@@ -661,7 +675,7 @@ FEATURE CHECKS                       An option that is on when the machine has s
   [target.app.zstd]                  # added when found ([target.app.no-zstd] when not)
   define = ["HAVE_ZSTD=1"]
   link = ["-lzstd"]
-  pluss build --without zstd         # an option can always be said by hand
+  pluss build --project --without zstd         # an option can always be said by hand
 
 TESTS                                In a test or program target
   timeout = 60                       # seconds; pluss test --timeout 300 limits the others
@@ -683,7 +697,7 @@ ANOTHER MACHINE
   target = "aarch64-linux-gnu"       # for clang; leave out when the compiler already says it
   sysroot = "/opt/board/sysroot"
   runner = ["qemu-aarch64", "-L", "/usr/aarch64-linux-gnu"]   # for pluss run and pluss test
-  pluss build --platform board
+  pluss build --project --platform board
   A target that depends on "pluss" cannot be built this way: that download is for this machine.
 
 A mistake in the file is reported with its line number before anything is built.

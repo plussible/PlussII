@@ -9,17 +9,23 @@ with whatever they depend on. The project is a [`plussmap.toml`](cli-project-fil
 ## Usage
 
 ```text
-pluss build [folder] [target ...] [options]
+pluss build program.cpp [more.cpp ...] [options]
+pluss build --target name ... [options]
+pluss build --project [options]
 ```
 
-With no target named, every library and program is built. Tests are built by [`pluss test`](cli-test.md), and a target
-marked `default = false` only when you name it. A named target is built together with everything it depends on.
+There are three ways to say what to build, and naming nothing is an error.
+
+- **Files.** `pluss build a.cpp b.cpp` (or just `a b`) builds each file as a program of its own, with nothing from any project, and does not run it. Each file needs its own `main`. The path of each program is printed.
+- **`--target`.** From a project's folder, `--target name ...` builds those targets, each named by its target or by its file (`a.cpp`), together with everything they depend on, as `plussmap.toml` says.
+- **`--project`.** From a project's folder, builds every library and program. Tests are built by [`pluss test`](cli-test.md), and a target marked `default = false` only when you name it with `--target`.
+
+A file does not mix with `--target` or `--project`, and `--target` and `--project` do not mix either.
 
 | Option | Meaning |
 |---|---|
-| `folder` | the project's folder, when it is not the current one. Without it `pluss` looks for a `plussmap.toml` in this folder and above, and otherwise for a folder laid out as `src/`, `lib/`, `include/` and `tests/` |
-| `--project folder` | the project to use when you are not inside it |
-| `target ...` | build only these targets; `--target name` does the same |
+| `--target name ...` | build these targets, each by its name or by the file of its program, with what they depend on |
+| `--project` | build the whole project: every library and program not marked `default = false` |
 | `--release` | optimise fully, with no debug information |
 | `--debug` | no optimisation, with debug information |
 | `--profile name` | `relwithdebinfo` (the default: optimised, keeping readable stack traces), `release`, `debug`, `asan`, `tsan`, `ubsan`, or a `[profile.name]` of `plussmap.toml`. `--release` and `--debug` are short for the first two |
@@ -95,11 +101,11 @@ int main() {
 The first build compiles; the second has nothing to do.
 
 ```bash
-pluss build
+pluss build --project
 ```
 
 ```bash
-pluss build
+pluss build --project
 ```
 
 ### Example 2: building one target, and seeing what was made
@@ -167,10 +173,10 @@ int main() {
 }
 ```
 
-Naming `teller` builds it and the library it depends on, and leaves `audit` alone.
+Naming `teller` with `--target` builds it and the library it depends on, and leaves `audit` alone.
 
 ```bash
-pluss build teller --build-dir out
+pluss build --target teller --build-dir out
 ```
 
 ```text
@@ -201,7 +207,7 @@ libmoney.a.list
 Building everything afterwards adds only what is missing.
 
 ```bash
-pluss build --build-dir out
+pluss build --project --build-dir out
 ```
 
 ```text
@@ -243,11 +249,11 @@ int main() {
 ```
 
 ```bash
-pluss build --release
+pluss build --project --release
 ```
 
 ```bash
-pluss run --release
+pluss run --project --release
 ```
 
 ```text
@@ -255,7 +261,7 @@ checks are off, sum 6
 ```
 
 ```bash
-pluss run --debug
+pluss run --project --debug
 ```
 
 ```text
@@ -292,7 +298,7 @@ int main() { return missing_two; }
 ```
 
 ```bash
-pluss build -k --jobs 1
+pluss build --project -k --jobs 1
 ```
 
 ```text

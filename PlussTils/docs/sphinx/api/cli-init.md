@@ -95,7 +95,7 @@ deps = ["text", "pluss"]
 ```
 
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text

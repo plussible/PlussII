@@ -73,7 +73,7 @@ Build it, and the list appears beside `plussmap.toml`:
 
 <!-- run: c10_editor | pluss run -->
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text

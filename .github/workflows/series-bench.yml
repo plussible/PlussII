@@ -64,7 +64,7 @@ jobs:
 
       - name: Build the Series timing program
         shell: bash
-        run: tool/pluss build --release --build-dir build_bench series_bench
+        run: tool/pluss build --release --build-dir build_bench --target series_bench
 
       - name: Time the pieces of an elementwise call
         shell: bash

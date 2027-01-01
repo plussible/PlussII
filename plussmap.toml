@@ -1,6 +1,6 @@
 # PlussII's own project file. Edit it by hand: new sources in a folder it names are picked up by themselves.
 #
-#   pluss build                 the libraries and the pluss command
+#   pluss build --project       the libraries and the pluss command
 #   pluss test                  the tests               pluss test lymph      those with "lymph" in the name
 #   pluss run --target NAME     any one program, examples included
 #

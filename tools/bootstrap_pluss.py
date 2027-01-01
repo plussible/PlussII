@@ -2,7 +2,7 @@
 """Compile `pluss` from this source tree with nothing but a C++ compiler, so that it can then build PlussII.
 
     python3 tools/bootstrap_pluss.py            # makes tool/pluss
-    tool/pluss build
+    tool/pluss build --project
 
 The compiler is CXX, or c++ (clang++ on Windows).
 """

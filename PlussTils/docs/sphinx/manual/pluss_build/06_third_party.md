@@ -107,7 +107,7 @@ deps = ["speed", "units", "turbo"]
 
 <!-- run: c6_vendor | pluss run -->
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text
@@ -120,7 +120,7 @@ Point `TURBO_HOME` at a folder that exists and the same map turns it on. Nothing
 
 <!-- run: c6_vendor | TURBO_HOME=alt_turbo pluss run -->
 ```bash
-TURBO_HOME=alt_turbo pluss run
+TURBO_HOME=alt_turbo pluss run --project
 ```
 
 ```text

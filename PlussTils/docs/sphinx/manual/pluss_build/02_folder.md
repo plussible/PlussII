@@ -86,7 +86,7 @@ is found there.
 
 <!-- run: c2_weather | pluss run -->
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text
@@ -145,7 +145,7 @@ line by line.
 
 <!-- run: c2_weather | pluss run -->
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text

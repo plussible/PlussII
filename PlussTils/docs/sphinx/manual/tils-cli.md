@@ -16,9 +16,9 @@ The command finds everything from where it sits, so it works wherever the downlo
 
 | Command | What it does |
 |---|---|
-| `pluss run . [--target name] [-- arguments]` | configures the project in the current folder, builds the selected executable and its dependencies, then runs it; if exactly one executable exists, `--target` is optional |
+| `pluss run --target name [-- arguments]` | configures the project in the current folder, builds the selected executable and its dependencies, then runs it; `--project` runs every executable of the project instead |
 | `pluss run path/to/project --target name` | runs an executable from a project in another folder |
-| `pluss build . [--target name]` | builds a whole project or one named target without running it |
+| `pluss build --target name` | builds a whole project or one named target without running it |
 | `pluss run program.cpp [more.cpp ...] [-- arguments]` | builds each program (a file with `int main()`) against this PlussII and runs them one after another; the implementation of each local header a program includes, with quotes or angle brackets (beside the header, or in the `src/` folder that mirrors `include/`), is built with it |
 | `pluss run --parallel a.cpp b.cpp` | builds the programs, then runs them at the same time; each one's output is printed whole, in the order named, under its name and exit code |
 | `pluss test [name ...]` | builds and runs the tests of the project here |
@@ -61,9 +61,9 @@ What `run` does for you:
 - **No work when nothing changed.** A program that has not changed since it was last built runs at once, without calling the build tool. A program that has changed is compiled again; the decision is made from the content of the files, not only their times, so a file you save and run again within the same second is never mistaken for an unchanged one.
 - **The program is yours.** It runs in your current folder, receives the arguments after the file (or after `--`), and its exit code is `pluss`'s exit code.
 
-For a project directory, the command reads the project's declared targets, selects an executable, builds its dependencies, and finds the output path from the build system's target graph. If there are several executable targets, it lists their names and asks for `--target`; it does not choose one silently. `pluss build .` can build libraries and generated targets that have no `main()`. Project builds have a separate cache per project, download, and build type. This applies to a folder that has a `CMakeLists.txt` and no `plussmap.toml`: the build rules are the ones declared there, and CMake must be installed. Projects described by `plussmap.toml` (below) need no CMake.
+For a project directory, the command reads the project's declared targets, selects an executable, builds its dependencies, and finds the output path from the build system's target graph. `--target` names the executables to run, and `--project` runs them all; naming nothing is an error, so it never chooses one silently. `pluss build --project` can build libraries and generated targets that have no `main()`. Project builds have a separate cache per project, download, and build type. This applies to a folder that has a `CMakeLists.txt` and no `plussmap.toml`: the build rules are the ones declared there, and CMake must be installed. Projects described by `plussmap.toml` (below) need no CMake.
 Project builds stream compiler progress and diagnostics as they happen. Use `--jobs N` to adjust concurrency and `--verbose` to see full build commands. Native dependencies still need to be available to the project; if one is installed under a separate prefix, pass its location through `PLUSS_CMAKE_ARGS`.
-For an existing large build, `pluss build . --build-dir build_cpp_env --target my_target` can reuse its compiled objects. The directory must belong to the selected source tree. Select the same build type that it was configured with, such as `--release`, so changing profiles does not trigger a full rebuild.
+For an existing large build, `pluss build --build-dir build_cpp_env --target my_target` can reuse its compiled objects. The directory must belong to the selected source tree. Select the same build type that it was configured with, such as `--release`, so changing profiles does not trigger a full rebuild.
 
 The cache is keyed by the extracted download and build type. `--clean` discards the cached build for that selection. When you update a header or implementation discovered alongside your program, the next run rebuilds affected targets. `--verbose` shows the build commands when you need to diagnose a configuration or compiler problem.
 
@@ -120,7 +120,7 @@ example, a folder `weather` holding `src/main.cpp`, `lib/convert/temperature.cpp
 `lib/convert/convert/temperature.h` and `tests/temperature_test.cpp`:
 
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text
@@ -559,7 +559,7 @@ The report path follows the current directory; this example was run in a tempora
 ```text
 $ pluss new research_app
 $ cd research_app
-$ pluss run
+$ pluss run --project
 ```
 
 The folder also holds a `CMakeLists.txt`, with a preset that names the download that created it. To build with CMake instead:
@@ -690,7 +690,7 @@ int main() { std::cout << "beta " << total() << '\n'; }
 Run from the project folder, selecting `alpha` because the project has two executables:
 
 ```text
-$ pluss run . --target alpha -- one two
+$ pluss run --target alpha -- one two
 ```
 
 **Output**
@@ -702,7 +702,7 @@ pluss: running alpha
 alpha 6 3
 ```
 
-Use `pluss build . --target calc` to compile the library without running a program. On a machine with more than one executable, `pluss run .` lists the available targets and asks you to choose one.
+Use `pluss build --target calc` to compile the library without running a program. On a machine with more than one executable, `pluss run --project` runs them all; `pluss run --target name` picks one.
 
 ## Pitfalls
 

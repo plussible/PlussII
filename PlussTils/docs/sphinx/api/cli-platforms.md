@@ -62,7 +62,7 @@ int main() {
 ```
 
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text
@@ -70,7 +70,7 @@ board 0, probe none
 ```
 
 ```bash
-pluss run --platform bench
+pluss run --project --platform bench
 ```
 
 ```text
@@ -80,7 +80,7 @@ board 1, probe attached
 ### Example 2: a compiler this machine does not have
 
 ```bash
-pluss build --platform pi
+pluss build --project --platform pi
 ```
 
 ```text
@@ -92,7 +92,7 @@ The command ends with exit code 1.
 ### Example 3: a platform that is not there
 
 ```bash
-pluss build --platform nowhere
+pluss build --project --platform nowhere
 ```
 
 ```text
@@ -117,7 +117,7 @@ sources = ["main.cpp"]
 ```
 
 ```bash
-pluss build --platform desk
+pluss build --project --platform desk
 ```
 
 ```text
@@ -143,7 +143,7 @@ deps = ["pluss"]
 ```
 
 ```bash
-pluss build --platform bench
+pluss build --project --platform bench
 ```
 
 ```text

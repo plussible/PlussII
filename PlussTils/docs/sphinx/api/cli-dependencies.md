@@ -89,7 +89,7 @@ int main() { std::cout << "floor: " << area(4) << " tiles" << std::endl; }
 ```
 
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text
@@ -132,7 +132,7 @@ int main() { std::cout << "10 feet is " << metres(10) << " m" << std::endl; }
 ```
 
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text
@@ -170,7 +170,7 @@ int main() { std::cout << greeting() << std::endl; }
 ```
 
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text
@@ -208,7 +208,7 @@ int main() { std::cout << greeting() << std::endl; }
 ```
 
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text
@@ -236,7 +236,7 @@ deps = ["greeting"]
 ```
 
 ```bash
-pluss build
+pluss build --project
 ```
 
 ```text
@@ -265,7 +265,7 @@ deps = ["greeting"]
 ```
 
 ```bash
-pluss build
+pluss build --project
 ```
 
 ```text
@@ -352,7 +352,7 @@ int main() {
 ```
 
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text
@@ -395,7 +395,7 @@ int main() {
 ```
 
 ```bash
-pluss run
+pluss run --project
 ```
 
 ```text
@@ -421,7 +421,7 @@ deps = ["shapes"]
 ```
 
 ```bash
-pluss build
+pluss build --project
 ```
 
 ```text

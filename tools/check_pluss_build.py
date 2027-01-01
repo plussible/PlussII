@@ -135,17 +135,17 @@ write(shop, "plug/plug.cpp", '#include "plug.h"\nint plug_value() { return 2; }\
 write(shop, "app.cpp", '#include <pluss/pluss.h>\n#include <iostream>\n#include "core.h"\n#include "plug.h"\n#include "shop/table.h"\n#include "shop/version.h"\nint main(int argc, char** argv) {\n  auto x = pluss::make_series({1.0 * core_value(), 1.0 * plug_value()});\n  std::cout << x.sum().item<double>() << " " << SHOP_VERSION << " " << TABLE_ROWS << " " << system_code();\n  for (int i = 1; i < argc; ++i) std::cout << " " << argv[i];\n  std::cout << std::endl;\n}\n')
 write(shop, "tests/core_test.cpp", '#include "core.h"\nint main() { return core_value() == 40 ? 0 : 1; }\n')
 code = 1 if WINDOWS else (2 if sys.platform == "darwin" else 3)
-r = run("run", cwd=shop)
+r = run("run", "--project", cwd=shop)
 check("a project: static and shared libraries, generators, PlussII", r.returncode == 0 and last_line(r) == "42 1.2 4 %d given" % code, r)
-r = run("run", "--", "told", cwd=shop)
+r = run("run", "--project", "--", "told", cwd=shop)
 check("arguments after -- follow the project's own", r.returncode == 0 and last_line(r).endswith("given told"), r)
-r = run("build", cwd=shop)
+r = run("build", "--project", cwd=shop)
 check("nothing changed: nothing rebuilt", r.returncode == 0 and "[" not in r.stderr, r)
 os.utime(shop / "core/value.cpp")
-r = run("build", cwd=shop)
+r = run("build", "--project", cwd=shop)
 check("saved without a change: nothing rebuilt", r.returncode == 0 and "[" not in r.stderr, r)
 write(shop, "core/value.cpp", '#include "core.h"\nint core_value() { return 140; }\n')
-r = run("run", cwd=shop)
+r = run("run", "--project", cwd=shop)
 check("a changed source rebuilds what uses it", r.returncode == 0 and last_line(r).startswith("142 ") and "app.cpp" not in r.stderr, r)
 r = run("test", cwd=shop)
 check("a failing test fails pluss test", r.returncode != 0 and "0 of 1 tests passed" in r.stdout, r)
@@ -158,14 +158,14 @@ slow = TOP / "slow"
 write(slow, "plussmap.toml", '[project]\nname = "slow"\n[target.app]\nsources = ["*.cpp"]\ndeps = ["pluss"]\n')
 write(slow, "main.cpp", "#include <cstdio>\nint value();\nint main() { std::printf(\"%d\\n\", value()); }\n")
 write(slow, "value.cpp", "#include <pluss/pluss.h>\n#include <regex>\nint value() { std::regex r(\"a+\"); return std::regex_match(\"aa\", r) ? 1 : 0; }\n")
-first = subprocess.Popen([PLUSS, "build", "--verbose"], cwd=slow, env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace")
+first = subprocess.Popen([PLUSS, "build", "--project", "--verbose"], cwd=slow, env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace")
 for line in first.stderr:
     if "value.cpp" in line and " -c " in line:
         break
 time.sleep(1.0)
 write(slow, "value.cpp", "int value() { return 7; }\n")
 first.communicate(timeout=1500)
-r = run("run", cwd=slow)
+r = run("run", "--project", cwd=slow)
 check("a source saved while it was compiling is compiled again", r.returncode == 0 and last_line(r) == "7", r)
 
 # ---- a project with no file: src/, lib/, include/, tests/ ---------------------------------------------
@@ -180,17 +180,17 @@ write(plain, "lib/root.cpp", '#include <pluss/pluss.h>\n#include "root.h"\nint r
 write(plain, "tests/helper.cpp", "int expected() { return 12; }\n")
 write(plain, "tests/count_test.cpp", '#include "fruit/count.h"\nint expected();\nint main() { return count() == expected() ? 0 : 1; }\n')
 write(plain, "tests/greet_test.cpp", '#include "greet.h"\nint main() { return greet() == "hello" ? 0 : 1; }\n')
-r = run("run", cwd=plain)
+r = run("run", "--project", cwd=plain)
 check("no build file: a program, two libraries, headers", r.returncode == 0 and last_line(r) == "hello 12 9", r)
 r = run("test", cwd=plain)
 check("no build file: tests with a shared helper", r.returncode == 0 and "2 of 2 tests passed" in r.stdout, r)
 write(plain, "lib/fruit/more.cpp", "int more() { return 1; }\n")
-r = run("build", cwd=plain)
+r = run("build", "--project", cwd=plain)
 check("no build file: a new source is picked up", r.returncode == 0 and "more.cpp" in r.stderr, r)
 r = run("init", cwd=plain)
 made = (plain / "plussmap.toml").read_text() if (plain / "plussmap.toml").is_file() else ""
 check("pluss init writes the project file", r.returncode == 0 and "[target.orchard]" in made and "[target.fruit]" in made, r)
-r = run("run", cwd=plain)
+r = run("run", "--project", cwd=plain)
 check("and it builds the same", r.returncode == 0 and last_line(r) == "hello 12 9", r)
 # ---- a project file that names no target takes them from the folders -------------------------------------
 sms = TOP / "conventions"
@@ -198,7 +198,7 @@ write(sms, "include/classify.h", "#pragma once\nint classify(int);\n")
 write(sms, "src/classify.cpp", '#include "classify.h"\nint classify(int n) { return n > 2; }\n')
 write(sms, "src/main.cpp", '#include <pluss/pluss.h>\n#include <iostream>\n#include "classify.h"\nint main() { std::cout << classify(5) << " " << pluss::make_series({1.0, 2.0}).sum().item<double>() << std::endl; }\n')
 write(sms, "plussmap.toml", '[project]\nname = "sms"\ndeps = ["pluss"]\n')
-r = run("run", cwd=sms)
+r = run("run", "--project", cwd=sms)
 check("only [project]: src/, include/ and its deps", r.returncode == 0 and last_line(r) == "1 3", r)
 # include/ is found under targets written by hand too, at any depth
 deep = TOP / "nested headers"
@@ -206,10 +206,10 @@ write(deep, "include/folder1/subfolder1/subsubfolder1/one.h", '#pragma once\n#in
 write(deep, "include/folder1/subfolder2/two.h", "#pragma once\ninline int two() { return 2; }\n")
 write(deep, "src/app/main.cpp", '#include <folder1/subfolder1/subsubfolder1/one.h>\n#include <iostream>\nint main() { std::cout << one() << " " << two() << std::endl; }\n')
 write(deep, "plussmap.toml", '[project]\nname = "deep"\n[target.deep]\nsources = ["src/**/*.cpp"]\n')
-r = run("run", cwd=deep)
+r = run("run", "--project", cwd=deep)
 check("written targets: include/ at any depth", r.returncode == 0 and last_line(r) == "1 2", r)
 (sms / "plussmap.toml").rename(sms / "pluss.toml")
-r = run("run", cwd=sms)
+r = run("run", "--project", cwd=sms)
 check("the old name pluss.toml is refused by name", r.returncode == 2 and "Rename" in r.stderr, r)
 
 cm = TOP / "with cmake"
@@ -218,7 +218,7 @@ write(cm, "src/main.cpp", "int main() {}\n")
 r = run("test", cwd=cm)
 check("a folder with CMakeLists.txt and no plussmap.toml is left to CMake", r.returncode != 0 and "no plussmap.toml" in r.stderr, r)
 r = run("init", cwd=cm)
-r2 = run("run", cwd=cm)
+r2 = run("run", "--project", cwd=cm)
 check("beside CMakeLists.txt, a plussmap.toml gives pluss its own path", r.returncode == 0 and r2.returncode == 0 and "link with_cmake" in r2.stderr, r2)
 
 # ---- setup: `pluss` as a command anywhere, in a home folder made for the test -------------------------
@@ -343,7 +343,7 @@ include = ["include"]
 [package.files]
 "include" = ["include/**/*.h"]
 """)
-r = run("build", cwd=many)
+r = run("build", "--project", cwd=many)
 check("a bare build leaves out targets with default = false", r.returncode == 0 and "ex_one" not in r.stderr, r)
 r = run("run", "--target", "ex_two", cwd=many)
 check("one program per file, given its library's public parts", r.returncode == 0 and last_line(r) == "two 43", r)
@@ -352,11 +352,11 @@ check("{folder} in a program group's name tells equal file names apart", r.retur
 r = run("run", "--target", "all_deep_beta_first", cwd=many)
 check("{path} names a file by its whole path, so one recursive group covers every folder", r.returncode == 0 and last_line(r) == "other first", r)
 check("a program group whose pattern matches no file yet adds nothing, says so, and the project loads", r.returncode == 0 and "no file matches" not in r.stderr and "notyet/**/*.cpp matches no file yet" in r.stderr, r)
-r = run("build", "--unlisted", cwd=many)
+r = run("build", "--project", "--unlisted", cwd=many)
 check("--unlisted finds nothing when every example and test is in a target", r.returncode == 0 and "0 source files in no target" in r.stderr, r)
 (many / "examples" / "extra").mkdir()
 (many / "examples" / "extra" / "stray.cpp").write_text("int main() {}\n")
-r = run("build", "--unlisted", cwd=many)
+r = run("build", "--project", "--unlisted", cwd=many)
 check("--unlisted names a source file in an examples folder that no target builds, and fails", r.returncode == 1 and "examples/extra/stray.cpp is in no target" in r.stderr, r)
 (many / "examples" / "extra" / "stray.cpp").unlink()
 (many / "examples" / "extra").rmdir()
@@ -388,15 +388,15 @@ define = ['WORD="${env:CHECK_WORD:-plain}"']
 define = ["FAST=1"]
 """)
 ENV.pop("CHECK_WORD", None)
-r = run("run", cwd=opts)
+r = run("run", "--project", cwd=opts)
 check("an option on by default, and a variable's fallback", r.returncode == 0 and last_line(r) == "plain 1", r)
-r = run("run", "--without", "fast", cwd=opts)
+r = run("run", "--project", "--without", "fast", cwd=opts)
 check("--without turns an option off", r.returncode == 0 and last_line(r) == "plain 0", r)
 ENV["CHECK_WORD"] = "named"
-r = run("run", cwd=opts)
+r = run("run", "--project", cwd=opts)
 check("the environment variable is used when set", r.returncode == 0 and last_line(r) == "named 1", r)
 ENV.pop("CHECK_WORD")
-r = run("run", "--with", "slow", cwd=opts)
+r = run("run", "--project", "--with", "slow", cwd=opts)
 check("an unknown option is refused", r.returncode != 0 and "there is no [option.slow]" in r.stderr, r)
 
 # ---- no compiler: say so, never reach for CMake -----------------------------------------------------------------
@@ -520,10 +520,10 @@ if os.environ.get("PLUSS_CHECK_UPDATE") == "1":
 needs = TOP / "needs"
 write(needs, "main.cpp", "int main() {}\n")
 write(needs, "plussmap.toml", '[project]\nname = "needs"\nrequires = "999.0"\nsomething_new = 1\n[target.needs]\nsources = ["main.cpp"]\n')
-r = run("build", cwd=needs)
+r = run("build", "--project", cwd=needs)
 check("a project that needs a newer pluss says so", r.returncode != 0 and "needs pluss 999.0 or newer" in r.stderr, r)
 write(needs, "plussmap.toml", '[project]\nname = "needs"\nrequires = "0.0.1"\n[target.needs]\nsources = ["main.cpp"]\n')
-r = run("build", cwd=needs)
+r = run("build", "--project", cwd=needs)
 check("a version already met builds", r.returncode == 0, r)
 
 owned = TOP / "owned"
@@ -539,7 +539,7 @@ public-include = ["one/include"]
 [target.two]
 sources = ["main.cpp"]
 """)
-r = run("build", "--keep-going", cwd=owned)
+r = run("build", "--project", "--keep-going", cwd=owned)
 said = r.stdout + r.stderr
 check("a header of another target is named", r.returncode != 0 and "belongs to target one, which two does not depend on" in said, r)
 check("what was not attempted is named", "not attempted: link two (after compile two: main.cpp failed)" in said, r)
@@ -569,7 +569,7 @@ wanting = TOP / "wanting"
 write(wanting, "main.cpp", "int main() {}\n")
 write(wanting, "plussmap.toml", '[project]\nname = "wanting"\n[target.wanting]\ntype = "executable"\nsources = ["main.cpp"]\nlink = ["${pack}/lib/libabsent.a"]\n')
 (TOP / "emptydeps").mkdir(exist_ok=True)
-r = subprocess.run([PLUSS, "build"], cwd=wanting, env={**ENV, "PLUSS_DEPS": str(TOP / "emptydeps")}, capture_output=True, text=True, errors="replace", timeout=600)
+r = subprocess.run([PLUSS, "build", "--project"], cwd=wanting, env={**ENV, "PLUSS_DEPS": str(TOP / "emptydeps")}, capture_output=True, text=True, errors="replace", timeout=600)
 check("a library missing from PLUSS_DEPS is named up front", r.returncode != 0 and "libabsent.a is not in" in r.stderr, r)
 
 # ---- a .pls file with let declarations ------------------------------------------------------------------------------
@@ -653,14 +653,14 @@ deps = ["shapes", "lz", "one"]
 """ % (archive.as_uri(), checksum, headers.as_uri(), rev)
 toml = toml.replace("include = []\npublic-include = []\n", 'include = ["include"]\n')
 write(uses, "plussmap.toml", toml)
-r = run("run", cwd=uses)
+r = run("run", "--project", cwd=uses)
 check("another project, an archive and a commit are built and used", r.returncode == 0 and last_line(r) == "9 7 1", r)
 write(uses, "plussmap.toml", toml.replace(checksum, "0" * 64).replace('name = "app"', 'name = "app2"').replace("[dependency.lz]", "[dependency.lzz]").replace('"lz", "one"', '"lzz", "one"'))
-r = run("build", cwd=uses)
+r = run("build", "--project", cwd=uses)
 check("an archive that does not match its checksum is refused", r.returncode != 0 and "does not match its checksum" in r.stdout + r.stderr, r)
 
 write(uses, "plussmap.toml", '[project]\nname = "app"\n[dependency."../out"]\npath = "../shapes"\n[target.app]\nsources = ["main.cpp"]\n')
-r = run("build", cwd=uses)
+r = run("build", "--project", cwd=uses)
 check("a source dependency cannot be named like a path", r.returncode != 0 and "the name of a source dependency" in r.stderr, r)
 
 # ---- installed libraries: a prefix folder, its libs, optional ones, a folder from the environment ---------------------
@@ -668,13 +668,13 @@ prefixed = TOP / "prefixed"
 write(prefixed, "vendor/include/shapes/shapes.h", "#pragma once\ninline int square_area(int side) { return side * side; }\n")
 write(prefixed, "main.cpp", '#include <iostream>\n#include <shapes/shapes.h>\nint main() { std::cout << square_area(3) << " " << PLUSS_HAVE_SHAPES << " " << PLUSS_HAVE_TURBO << std::endl; }\n')
 write(prefixed, "plussmap.toml", '[project]\nname = "app"\n[dependency.shapes]\nprefix = "vendor"\n[dependency.turbo]\nprefix = "vendor/turbo"\nlibs = ["turbo"]\noptional = true\n[target.app]\nsources = ["main.cpp"]\ndeps = ["shapes", "turbo"]\n')
-r = run("run", cwd=prefixed)
+r = run("run", "--project", cwd=prefixed)
 check("a prefix folder is used, and an optional one that is missing is switched off", r.returncode == 0 and last_line(r) == "9 1 0", r)
 write(prefixed, "plussmap.toml", '[project]\nname = "app"\n[dependency.turbo]\nprefix = "vendor/turbo"\nlibs = ["turbo"]\n[target.app]\nsources = ["main.cpp"]\ndeps = ["turbo"]\n')
-r = run("build", cwd=prefixed)
+r = run("build", "--project", cwd=prefixed)
 check("a prefix folder that is missing and not optional stops the build and names the library", r.returncode != 0 and "dependency 'turbo'" in r.stderr and "does not exist" in r.stderr, r)
 write(prefixed, "plussmap.toml", '[project]\nname = "app"\n[dependency.turbo]\nlibs = ["turbo"]\n[target.app]\nsources = ["main.cpp"]\ndeps = ["turbo"]\n')
-r = run("build", cwd=prefixed)
+r = run("build", "--project", cwd=prefixed)
 check("libs without a prefix is refused", r.returncode != 0 and "'libs' names libraries inside a 'prefix'" in r.stderr, r)
 
 # ---- a prefix alone: what the library installed says what it needs --------------------------------------------------
@@ -692,16 +692,16 @@ for kind, level in (("cm", "3"), ("pc", "4"), ("plain", "")):
     write(project, "main.cpp", use if level else use.replace("WIDGET_LEVEL", "5"))
     extra = '\nversion = ">=2.0"' if kind == "pc" else ""
     write(project, "plussmap.toml", '[project]\nname = "p"\ndeps = ["widget"]\n[all]\ndefine = ["WIDGET_MODE=7"]\n[dependency.widget]\nprefix = "%s"%s\n[programs.apps]\nmains = true\n' % ((found / kind).as_posix(), extra))
-    r = run("run", cwd=project)
+    r = run("run", "--project", cwd=project)
     expect = (level or "5") + " 7"
     check("a prefix alone is read from its " + {"cm": "CMake package records", "pc": "pkg-config file", "plain": "include folder"}[kind], r.returncode == 0 and r.stdout.strip().endswith(expect), r)
 write(found, "p_pc/plussmap.toml", '[project]\nname = "p"\ndeps = ["widget"]\n[all]\ndefine = ["WIDGET_MODE=7"]\n[dependency.widget]\nprefix = "%s"\nversion = ">=3.0"\n[programs.apps]\nmains = true\n' % (found / "pc").as_posix())
-r = run("build", cwd=found / "p_pc")
+r = run("build", "--project", cwd=found / "p_pc")
 check("a version the prefix does not meet is refused", r.returncode != 0 and "2.5.1" in (r.stdout + r.stderr), r)
 write(found, "t/include/torch/torch.h", "#pragma once\n")
 write(found, "t/main.cpp", '#include <iostream>\n#include <torch/torch.h>\nint main() {\n#ifdef PLUSS_ENABLE_TORCH\n std::cout << "switched on\\n";\n#endif\n}\n')
 write(found, "t/plussmap.toml", '[project]\nname = "t"\ndeps = ["pluss", "torch"]\n[dependency.torch]\nprefix = "%s"\n[programs.apps]\nmains = true\npch = "none"\n' % (found / "t").as_posix())
-r = run("run", cwd=found / "t")
+r = run("run", "--project", cwd=found / "t")
 check("PlussII together with Torch switches Torch support on", r.returncode == 0 and "switched on" in r.stdout, r)
 # ---- several programs of a project in one run -------------------------------------------------------------------------
 many = found / "many"
@@ -713,12 +713,46 @@ check("run --target takes several names, one after the other", r.returncode == 0
 r = run("run", "--target", "src/two.cpp", "one.cpp", cwd=many)
 check("run --target takes the files of the targets, in the order written", r.returncode == 0 and r.stdout.split() == ["two", "one"], r)
 r = run("run", "--target", "one", "two", "--parallel", cwd=many)
-check("run --parallel keeps each program's output whole, in the order written", r.returncode == 0 and r.stdout.index("== one") < r.stdout.index("== two") and "two (exit code 0)" in r.stdout, r)
+check("run --parallel prints each line as it is written, after the program's name",
+      r.returncode == 0 and "[one] one" in r.stdout and "[two] two" in r.stdout and "2 of 2 programs" in r.stderr, r)
+write(many, "src/broken.cpp", '#include <cstdio>\nint main() { std::puts("before"); return 3; }\n')
+r = run("run", "--target", "one", "broken", "two", "--parallel", cwd=many)
+check("run --parallel lets every program finish, lists the failure, and exits with its code",
+      r.returncode == 3 and "[one" in r.stdout and "[two" in r.stdout and "[broken] before" in r.stdout and "broken failed (exit code 3)" in r.stderr, r)
+r = run("run", "--target", "broken", "one", cwd=many)
+check("run --target in sequence stops at the first failure", r.returncode == 3 and "one" not in r.stdout.replace("broken", ""), r)
+r = run("run", "--project", cwd=many)
+check("run --project runs every program of the project", r.returncode == 3 and "before" in r.stdout, r)
+
+# ---- one-off files, --target and --project: which is which --------------------------------------------------------------
+mode = found / "mode"
+write(mode, "plussmap.toml", '[project]\nname = "mode"\n[programs.apps]\neach = ["alone.cpp"]\nmains = true\ndefault = false\n[programs.listed]\neach = ["listed.cpp"]\nmains = true\n')
+write(mode, "alone.cpp", '#include <cstdio>\nint main() { std::puts("alone"); }\n')
+write(mode, "listed.cpp", '#include <cstdio>\nint main() { std::puts("listed"); }\n')
+r = run("build", cwd=mode)
+check("build with nothing named is an error", r.returncode == 2 and "nothing to build" in r.stderr, r)
+r = run("run", cwd=mode)
+check("run with nothing named is an error", r.returncode == 2 and "nothing to run" in r.stderr, r)
+r = run("build", "alone", cwd=mode)
+check("build of a file builds it and does not run it", r.returncode == 0 and r.stdout.startswith("built alone.cpp") and r.stdout.count("\n") == 1, r)
+r = run("run", "alone", cwd=mode)
+check("run of a file by its name runs it", r.returncode == 0 and r.stdout.strip() == "alone", r)
+r = run("run", "alone", cwd=mode)
+check("run of a file that has not changed only runs it", r.returncode == 0 and r.stdout.strip() == "alone" and "[" not in r.stderr, r)
+r = run("run", "--project", "--target", "listed", cwd=mode)
+check("--project and --target together are refused", r.returncode == 2 and "use one of them" in r.stderr, r)
+r = run("run", "alone.cpp", "--target", "listed", cwd=mode)
+check("a file and --target together are refused", r.returncode == 2, r)
+r = run("run", "--project", cwd=mode)
+check("--project leaves out a group marked default = false", r.returncode == 0 and r.stdout.strip() == "listed", r)
+r = run("build", "--project", cwd=mode)
+check("build --project builds the whole project", r.returncode == 0, r)
+
 # an optimisation level in CXXFLAGS (conda sets -O2) does not override the profile's
 envo = found / "envopt"
 write(envo, "plussmap.toml", '[project]\nname = "envopt"\n[executables]\nfolder = "src"\nmain = []\n')
 write(envo, "src/main.cpp", "int main() {}\n")
-r = subprocess.run([PLUSS, "build", "--profile", "release", "--verbose"], cwd=envo, env=dict(ENV, CXXFLAGS="-O1 -DENVFLAG=1"), capture_output=True, text=True, timeout=600)
+r = subprocess.run([PLUSS, "build", "--project", "--profile", "release", "--verbose"], cwd=envo, env=dict(ENV, CXXFLAGS="-O1 -DENVFLAG=1"), capture_output=True, text=True, timeout=600)
 compile_lines = [l for l in (r.stdout + r.stderr).splitlines() if "main.cpp" in l and "-O3" in l]
 check("CXXFLAGS' optimisation level is left out and the profile's is used", r.returncode == 0 and compile_lines and all("-O1" not in l.split() for l in compile_lines) and "-DENVFLAG=1" in compile_lines[0], r)
 check("it says so", "CXXFLAGS has -O1" in r.stderr, r)
@@ -732,15 +766,15 @@ write(gen, "first.txt", "one\n")
 write(gen, "second.txt", "two\n")
 write(gen, "src/main.cpp", "int main() {}\n")
 gen_project('"copy.py", "first.txt"')
-r = run("build", cwd=gen)
+r = run("build", "--project", cwd=gen)
 check("a generator runs", r.returncode == 0 and "generate copy" in r.stderr + r.stdout, r)
 gen_project('"copy.py", "first.txt", "second.txt"')
-r = run("build", cwd=gen)
+r = run("build", "--project", cwd=gen)
 check("an input added to a generator's list runs it again", r.returncode == 0 and "generate copy" in r.stderr + r.stdout, r)
 write(gen, "second.txt", "three!\n")
-r = run("build", cwd=gen)
+r = run("build", "--project", cwd=gen)
 check("a change to the added input runs it again", r.returncode == 0 and "generate copy" in r.stderr + r.stdout, r)
-r = run("build", cwd=gen)
+r = run("build", "--project", cwd=gen)
 check("nothing changed: the generator is not run", r.returncode == 0 and "generate copy" not in r.stderr + r.stdout, r)
 
 # pluss cache: the build folders are listed, and the old ones are removed (in a cache of its own, never the user's)
@@ -752,7 +786,7 @@ write(sandbox / "sources", "kept.txt", "a download\n")
 cache_env = dict(ENV, PLUSS_CACHE_DIR=str(sandbox))
 def in_cache(*words, stdin=None):
     return subprocess.run([PLUSS, *words], cwd=shop, env=cache_env, capture_output=True, text=True, input=stdin, timeout=600)
-r = in_cache("build")
+r = in_cache("build", "--project")
 check("a build in the cache marks its folder as used", r.returncode == 0 and len(list((sandbox / "built").glob("*/.used"))) == 1, r)
 r = in_cache("cache")
 check("pluss cache lists the build folder and what it is for", r.returncode == 0 and "1 build folder" in r.stdout and "plussmap.toml" in r.stdout, r)
@@ -766,7 +800,7 @@ r = in_cache("cache", "clean", "--dry-run")
 check("--dry-run says what would go and removes nothing", r.returncode == 0 and "would remove 1 build folder" in r.stdout and len(list((sandbox / "built").glob("*"))) == 1, r)
 r = in_cache("cache", "clean")
 check("a folder not used for 30 days is removed, and the downloads stay", r.returncode == 0 and "removed 1 build folder" in r.stdout and not list((sandbox / "built").glob("*")) and (sandbox / "sources" / "kept.txt").is_file(), r)
-r = in_cache("build")
+r = in_cache("build", "--project")
 r = in_cache("cache", "clean", "--older-than", "0", stdin="")
 for entry in (sandbox / "built").glob("*"):
     for sign in [entry / ".used", entry / "state" / "times", entry]:
@@ -789,7 +823,7 @@ write(fresh, "src/main.h", "#define ANSWER 42\n")  # the same size, inside the s
 r = run("run", "--target", "main", cwd=fresh)
 check("a header rewritten at once, to the same size, is read again", r.returncode == 0 and r.stdout.split()[-1:] == ["42"], r)
 time.sleep(2.5)
-r = run("build", "--verbose", cwd=fresh)
+r = run("build", "--project", "--verbose", cwd=fresh)
 check("a settled record is trusted: nothing is compiled when nothing moved", r.returncode == 0 and " compile " not in r.stderr and "-c " not in r.stderr, r)
 write(fresh, "src/main.h", "#define ANSWER 43\n")  # the same size, after the record settled
 r = run("run", "--target", "main", cwd=fresh)
@@ -808,27 +842,27 @@ write(short, "tests/core_test.cpp", "int core();\nint main() { return core() - 1
 write(short, "extra.cpp", "int main() {}\n")
 r = run("test", cwd=short)
 check("[libraries], [executables] and [tests] name a target by its file", r.returncode == 0 and "passed  core_test" in r.stdout, r)
-r = run("build", "--verbose", cwd=short)
+r = run("build", "--project", "--verbose", cwd=short)
 check("[project] prefix finds a library no table names; option leaves a target out", r.returncode == 0 and "link extra" not in (r.stdout + r.stderr), r)
 write(short, "plussmap.toml", '[project]\nname = "short"\n[libraries]\nfolder = "src"\ncore = []\n[executables]\nfolder = "app"\nmain = ["core", "gadget"]\n')
 write(short, "app/main.cpp", "int core();\nint main() { return core() - 1; }\n")
-r = subprocess.run([PLUSS, "build"], cwd=short, env=dict(ENV, PLUSS_PREFIX=str(found / "empty")), capture_output=True, text=True, timeout=600)
+r = subprocess.run([PLUSS, "build", "--project"], cwd=short, env=dict(ENV, PLUSS_PREFIX=str(found / "empty")), capture_output=True, text=True, timeout=600)
 check("PLUSS_PREFIX is the prefix when the file names none", r.returncode == 0, r)
-r = run("build", cwd=short)
+r = run("build", "--project", cwd=short)
 check("without a prefix an unknown name is refused", r.returncode != 0 and "gadget" in r.stderr, r)
 write(short, "plussmap.toml", '[project]\nname = "short"\nprefix = "%s"\n[libraries]\nfolder = "src"\ncore = []\n[executables]\nfolder = "app"\nmain = ["core", "gadget"]\n[tests]\nfolder = "tests"\ncore_test = ["core"]\n[target.extra]\nsources = ["extra.cpp"]\noption = "more"\n' % (found / "empty").as_posix())
-r = run("build", "--with", "more", "--verbose", cwd=short)
+r = run("build", "--project", "--with", "more", "--verbose", cwd=short)
 check("--with builds the target that names the option", r.returncode == 0 and "extra" in (r.stdout + r.stderr), r)
 write(short, "schema/event.proto", 'syntax = "proto3";\nmessage Event {}\n')
 write(short / "fakeprotoc", "plussmap.toml", '[project]\nname = "protoc"\n[target.protoc]\nsources = ["protoc.cpp"]\n')
 write(short / "fakeprotoc", "protoc.cpp", '#include <fstream>\n#include <string>\nint main(int count, char** words) {\n  std::string dest;\n  for (int i = 1; i < count; ++i) { std::string word = words[i]; if (word.rfind("--cpp_out=", 0) == 0) dest = word.substr(10); }\n  if (dest.empty()) return 1;\n  std::ofstream(dest + "/event.pb.h") << "#pragma once\\nint wired();\\n";\n  std::ofstream(dest + "/event.pb.cc") << "#include \\"event.pb.h\\"\\nint wired() { return 0; }\\n";\n}\n')
-r = run("build", "--build-dir", str(short / "fakeprotoc" / "out"), cwd=short / "fakeprotoc")
+r = run("build", "--project", "--build-dir", str(short / "fakeprotoc" / "out"), cwd=short / "fakeprotoc")
 check("a program that stands in for protoc builds", r.returncode == 0, r)
 fake = sorted((short / "fakeprotoc" / "out").rglob("protoc.exe" if os.name == "nt" else "protoc"))
 write(short, "plussmap.toml", '[project]\nname = "short"\n[dependency.protobuf]\nprefix = "%s"\n[target.wire]\ntype = "static"\nproto = ["schema/event.proto"]\n[executables]\nfolder = "app"\nmain = ["wire"]\n' % (found / "pb").as_posix())
 write(short, "app/main.cpp", '#include "event.pb.h"\nint main() { return wired(); }\n')
 e = dict(ENV, PROTOC=str(fake[0]) if fake else "protoc")
-r = subprocess.run([PLUSS, "run"], cwd=short, env=e, capture_output=True, text=True, timeout=600)
+r = subprocess.run([PLUSS, "run", "--project"], cwd=short, env=e, capture_output=True, text=True, timeout=600)
 check("a target with proto is built from what protoc writes", r.returncode == 0, r)
 # pluss install: a library goes where other projects find it, and a project that names the folder builds against it
 inst = found / "install"
@@ -862,9 +896,9 @@ opt = found / "opt"
 write(opt, "plussmap.toml", '[project]\nname = "opt"\n[option.extra]\ndefault = []\n[target.main]\nsources = ["main.cpp"]\n[target.extra_tool]\nsources = ["extra.cpp"]\ndefault = false\n[target.extra_tool.extra]\ndefault = true\n')
 write(opt, "main.cpp", "int main() {}\n")
 write(opt, "extra.cpp", "int main() {}\n")
-r = run("build", "--verbose", cwd=opt)
+r = run("build", "--project", "--verbose", cwd=opt)
 check("a target left out by default is not built", r.returncode == 0 and "extra_tool" not in (r.stdout + r.stderr), r)
-r = run("build", "--verbose", "--with", "extra", cwd=opt)
+r = run("build", "--project", "--verbose", "--with", "extra", cwd=opt)
 check("an option's default = true switches the target on", r.returncode == 0 and "extra_tool" in (r.stdout + r.stderr), r)
 write(found, "empty/lib/cmake/Gadget/GadgetConfig.cmake", "add_library(Gadget::Gadget INTERFACE IMPORTED GLOBAL)\n")
 write(found, "empty/include/gadget.h", "#pragma once\n")
@@ -877,17 +911,17 @@ r = run("run", "nothere", cwd=many.parent)
 check("run with a name that is not a file says so and what to write", r.returncode == 2 and "there is no file called 'nothere'" in r.stderr, r)
 r = run("run", "sub/missing.cpp", cwd=many.parent)
 check("run with a .cpp that is not there names it as it was typed", r.returncode == 2 and "'sub/missing.cpp' is not a file" in r.stderr, r)
-r = run("build", "--compiler", "/nonexistent/cc", cwd=many)
+r = run("build", "--project", "--compiler", "/nonexistent/cc", cwd=many)
 check("--compiler names the compiler, and a missing one is refused", r.returncode != 0 and "nonexistent" in r.stderr and "does not run" in r.stderr, r)
 write(many, "plussmap.toml", '[project]\nname = "many"\ncompiler = "/nonexistent/cc"\n[programs.apps]\nmains = true\n')
-r = run("build", cwd=many)
+r = run("build", "--project", cwd=many)
 check("[project] compiler names the compiler for the project", r.returncode != 0 and "nonexistent" in r.stderr and "does not run" in r.stderr, r)
 real = os.environ.get("CXX") or ("clang++" if os.name == "nt" else "c++")
-r = run("build", "--compiler", real, cwd=many)
+r = run("build", "--project", "--compiler", real, cwd=many)
 check("--compiler wins over the project's compiler", r.returncode == 0, r)
 write(many, "plussmap.toml", '[project]\nname = "many"\n[programs.apps]\nmains = true\n')
-r = run("build", "one", "two.cpp", cwd=many)
-check("build takes names or files the same way", r.returncode == 0, r)
+r = run("build", "--target", "one", "two.cpp", cwd=many)
+check("build --target takes names or files the same way", r.returncode == 0, r)
 r = run("find", "widget", "--prefix", str(found / "cm"), cwd=found)
 check("pluss find shows what a prefix gives", r.returncode == 0 and 'define = ["WIDGET_LEVEL=3"]' in r.stdout, r)
 
@@ -906,14 +940,14 @@ write(found, "bx/lib/cmake/gadget_part-1.0/libgadget_part-variant-shared.cmake",
       'list(APPEND _GADGET_DEPS atomic headers)\n')
 write(found, "bx/main.cpp", '#include <iostream>\n#include <gadget.h>\nint main() {\n#if defined(GADGET_NEEDS_atomic) && defined(GADGET_NEEDS_headers)\n std::cout << "gadget " << GADGET_PART << "\\n";\n#endif\n}\n')
 write(found, "bx/plussmap.toml", '[project]\nname = "bx"\ndeps = ["gadget"]\n[dependency.gadget]\nprefix = "%s"\ncomponents = ["part"]\n[programs.apps]\nmains = true\n' % (found / "bx").as_posix())
-r = run("run", cwd=found / "bx")
+r = run("run", "--project", cwd=found / "bx")
 check("a package that sets folders in its config, walks a list and includes its variant file is read", r.returncode == 0 and "gadget 9" in r.stdout, r)
 
 # ---- type = "module": a library another program loads by its own name --------------------------------------------
 modular = TOP / "modular"
 write(modular, "src/m.cpp", "int add(int a, int b) { return a + b; }\n")
 write(modular, "plussmap.toml", '[project]\nname = "modular"\n[target.m]\ntype = "module"\nsources = ["src/m.cpp"]\n')
-r = run("build", cwd=modular)
+r = run("build", "--project", cwd=modular)
 check("a module is built under its own name, with no lib prefix", r.returncode == 0, r)
 
 # ---- [project] include: a folder's own plussmap.toml joins the project --------------------------------------------------
@@ -927,14 +961,14 @@ write(parts, "plussmap.toml", '[project]\nname = "parts"\ninclude = ["libs/*", "
 r = run("run", "--target", "report", cwd=parts)
 check("[project] include joins each folder's plussmap.toml, with its paths read from its own folder", r.returncode == 0 and r.stdout.strip().endswith("from io"), r)
 write(parts, "apps/report/plussmap.toml", '[target.io]\nsources = ["main.cpp"]\n')
-r = run("build", cwd=parts)
+r = run("build", "--project", cwd=parts)
 check("a target name used in two included files is refused, naming both files", r.returncode != 0 and "libs/io/plussmap.toml" in r.stderr and "apps/report/plussmap.toml" in r.stderr, r)
 
 # ---- the compile list beside plussmap.toml, for editors ------------------------------------------------------------
 listed = TOP / "listed"
 write(listed, "src/a.cpp", "int main() { return 0; }\n")
 write(listed, "plussmap.toml", '[project]\nname = "listed"\n[all]\ndefine = ["EDITOR_SEES_THIS=1"]\n[target.a]\nsources = ["src/a.cpp"]\n')
-r = run("build", cwd=listed)
+r = run("build", "--project", cwd=listed)
 text = (listed / "plussmap.commands.json").read_text() if (listed / "plussmap.commands.json").exists() else ""
 check("a build writes plussmap.commands.json beside plussmap.toml with each file's include paths and defines", r.returncode == 0 and "EDITOR_SEES_THIS=1" in text and "a.cpp" in text, r)
 
@@ -947,12 +981,15 @@ write(mixed, "plussmap.toml", '[project]\nname = "mixed"\n[programs.apps]\neach 
 r = run("run", "--target", "app", cwd=mixed)
 check("mains = true: a file with main() is a program and the file without one is shared", r.returncode == 0 and r.stdout.strip().endswith("42"), r)
 
-# ---- pluss run name.cpp finds the project's file of that name ---------------------------------------------------
+# ---- a project's program is named with --target; a file named alone is a one-off -------------------------------------
 named = TOP / "byname"
 write(named, "src/hello.cpp", '#include <iostream>\nint main() { std::cout << "found\\n"; }\n')
 write(named, "plussmap.toml", '[project]\nname = "byname"\n[programs.p]\neach = ["src/*.cpp"]\nname = "{file}"\n')
 r = run("run", "hello.cpp", cwd=named)
-check("pluss run name.cpp runs the project's program of that file name", r.returncode == 0 and "found" in r.stdout, r)
+check("run name.cpp is a one-off: a file that is not here is not looked up in the project, and the error says how to run it",
+      r.returncode == 2 and "pluss run --target hello" in r.stderr, r)
+r = run("run", "--target", "hello.cpp", cwd=named)
+check("run --target name.cpp runs the project's program of that file name", r.returncode == 0 and "found" in r.stdout, r)
 
 # ---- pluss test prints in the order of the project, however the tests finish ---------------------------------------
 ordered = TOP / "ordered"
@@ -994,9 +1031,9 @@ type = "test"
 sources = ["slow.cpp"]
 timeout = 2
 """)
-r = run("run", cwd=more)
+r = run("run", "--project", cwd=more)
 check("a check that compiles turns its option on", r.returncode == 0 and last_line(r) == "1", r)
-r = run("run", "--without", "vector", cwd=more)
+r = run("run", "--project", "--without", "vector", cwd=more)
 check("a check can be said by hand", r.returncode == 0 and last_line(r) == "0", r)
 r = run("test", "ok", "bad", cwd=more)
 check("a test that must fail passes by failing", r.returncode == 0 and "2 of 2 tests passed" in r.stdout, r)
@@ -1020,13 +1057,13 @@ write(more, "plussmap.toml", saved + "".join('[target.alone%d]\ntype = "test"\ns
 r = run("test", "alone", "--test-jobs", "1", cwd=more)
 check("--test-jobs 1 runs one test at a time", r.returncode == 0 and "2 of 2 tests passed" in r.stdout, r)
 write(more, "plussmap.toml", saved)
-r = run("run", "--platform", "nowhere", cwd=more)
+r = run("run", "--project", "--platform", "nowhere", cwd=more)
 check("an unknown platform is refused", r.returncode != 0 and "there is no [platform.nowhere]" in r.stderr, r)
 if not WINDOWS:
     system = "macos" if sys.platform == "darwin" else "linux"
     text = (more / "plussmap.toml").read_text()
     write(more, "plussmap.toml", text + '[platform.here]\nsystem = "%s"\nflags = ["-DCROSS"]\nrunner = ["/usr/bin/env"]\n' % system)
-    r = run("run", "--platform", "here", cwd=more)
+    r = run("run", "--project", "--platform", "here", cwd=more)
     check("a named platform builds and runs through its runner", r.returncode == 0 and last_line(r) == "1", r)
     write(more, "leak.cpp", "#include <climits>\nint main(int argc, char**) { int most = INT_MAX; most += argc; return most == 0; }\n")
     write(more, "plussmap.toml", text + '[target.overflow]\ntype = "test"\nsources = ["leak.cpp"]\n')

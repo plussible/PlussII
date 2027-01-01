@@ -42,7 +42,7 @@ pluss new orders
 created ~/new1/orders
 
   cd orders
-  pluss run
+  pluss run --project
 ```
 
 ```bash
@@ -73,7 +73,7 @@ deps = ["pluss"]
 ```
 
 ```bash
-cd orders && pluss run
+cd orders && pluss run --project
 ```
 
 ```text
@@ -115,7 +115,7 @@ pluss new tax-tool
 created ~/new2/tax-tool
 
   cd tax-tool
-  pluss run
+  pluss run --project
 ```
 
 With `tax.h`, `tax.cpp` and a `main.cpp` that prints `tax_on(80)` added, and `sources = ["main.cpp", "tax.cpp"]` in
@@ -135,7 +135,7 @@ deps = ["pluss"]
 ```
 
 ```bash
-cd tax-tool && pluss run
+cd tax-tool && pluss run --project
 ```
 
 ```text
@@ -169,7 +169,7 @@ pluss new orders
 created ~/new3/orders
 
   cd orders
-  pluss run
+  pluss run --project
 ```
 
 ```bash

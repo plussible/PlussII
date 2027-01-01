@@ -67,7 +67,7 @@ pluss run main.cpp
 ```
 
 For a project with multiple source files, `pluss run .` builds and runs its
-executable; `pluss build .` builds without running it, and `pluss test` runs
+executable; `pluss build --project` builds without running it, and `pluss test` runs
 its tests. The [command guide](https://plussii.com/docs/tils/manual/tils-cli)
 explains project layouts, targets, dependencies, and build options. The
 `pluss` project commands are available in Transient builds and releases from
@@ -151,7 +151,7 @@ With a PlussII distribution's `pluss` command installed, this repository's
 `plussmap.toml` defines its build:
 
 ```bash
-pluss build .
+pluss build --project
 pluss test
 ```
 
