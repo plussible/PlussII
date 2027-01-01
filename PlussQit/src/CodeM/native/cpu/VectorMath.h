@@ -423,10 +423,97 @@ inline __m512d sqrt_refined(__m512d x) {
   y=_mm512_fmadd_pd(y,next,y);
   return _mm512_fmadd_pd(_mm512_fnmadd_pd(y,y,x),h,y);
 }
+// Two intervals per octave from 1/8 to 12. Row zero stores the centers,
+// rows 1..8 store ascending polynomial coefficients. Each column uses
+// Chebyshev interpolation at the eight roots of T8 on its interval,
+// rounded once to float. Below 1/8 use the odd degree-seven series at
+// zero, and from 12 onwards the rounded result is one.
+alignas(64) inline constexpr float tanh_segments[9][16]={
+  {
+    0.f, 1.56250000e-01f, 2.18750000e-01f, 3.12500000e-01f,
+    4.37500000e-01f, 6.25000000e-01f, 8.75000000e-01f, 1.25000000e+00f,
+    1.75000000e+00f, 2.50000000e+00f, 3.50000000e+00f, 5.00000000e+00f,
+    7.00000000e+00f, 1.00000000e+01f, 0.f, 0.f,
+  },
+  {
+    0.f, 1.54990733e-01f, 2.15326339e-01f, 3.02709728e-01f,
+    4.11570042e-01f, 5.54599702e-01f, 7.03905582e-01f, 8.48283648e-01f,
+    9.41375554e-01f, 9.86614287e-01f, 9.98177886e-01f, 9.99909222e-01f,
+    9.99998331e-01f, 1.00000000e+00f, 1.00000000e+00f, 1.00000000e+00f,
+  },
+  {
+    1.00000000e+00f, 9.75977898e-01f, 9.53634560e-01f, 9.08366799e-01f,
+    8.30610096e-01f, 6.92419171e-01f, 5.04516900e-01f, 2.80414879e-01f,
+    1.13812096e-01f, 2.65922286e-02f, 3.64088477e-03f, 1.81582189e-04f,
+    3.32608965e-06f, 8.22907431e-09f, 0.f, 0.f,
+  },
+  {
+    0.f, -1.51267529e-01f, -2.05342636e-01f, -2.74971485e-01f,
+    -3.41854244e-01f, -3.84015471e-01f, -3.55132282e-01f, -2.37871408e-01f,
+    -1.07139871e-01f, -2.62360964e-02f, -3.63428565e-03f, -1.81721654e-04f,
+    -3.32898367e-06f, -8.83691431e-09f, 0.f, 0.f,
+  },
+  {
+    -3.33333343e-01f, -3.01880896e-01f, -2.73662508e-01f, -2.19552398e-01f,
+    -1.36173055e-01f, -1.78315192e-02f, 8.18073004e-02f, 1.08310848e-01f,
+    6.29215240e-02f, 1.70208756e-02f, 2.41400581e-03f, 1.21055928e-04f,
+    2.21802497e-06f, 5.62020785e-09f, 0.f, 0.f,
+  },
+  {
+    0.f, 9.72112194e-02f, 1.27374262e-01f, 1.58117265e-01f,
+    1.69995874e-01f, 1.37895882e-01f, 6.07958697e-02f, -1.25830648e-02f,
+    -2.35237125e-02f, -8.05120636e-03f, -1.19748502e-03f, -5.97201542e-05f,
+    -1.09439634e-06f, -2.02775574e-09f, 0.f, 0.f,
+  },
+  {
+    1.33333340e-01f, 1.07248507e-01f, 8.49856734e-02f, 4.55063954e-02f,
+    -6.11604936e-03f, -5.51427752e-02f, -5.88506199e-02f, -1.92024950e-02f,
+    3.69692245e-03f, 2.85985763e-03f, 4.72135609e-04f, 2.40119771e-05f,
+    4.40340159e-07f, 9.48028211e-10f, 0.f, 0.f,
+  },
+  {
+    0.f, -5.23378365e-02f, -6.52626455e-02f, -7.23709613e-02f,
+    -6.16218448e-02f, -2.40573082e-02f, 1.29550379e-02f, 1.50738060e-02f,
+    2.08787108e-03f, -6.98054209e-04f, -1.57226896e-04f, -9.25655422e-06f,
+    -1.70269786e-07f, -6.35086483e-10f, 0.f, 0.f,
+  },
+  {
+    -5.39682545e-02f, -3.63816582e-02f, -2.23556869e-02f, -4.96600296e-05f,
+    2.25602482e-02f, 2.95218602e-02f, 1.10897226e-02f, -4.46170894e-03f,
+    -1.96242495e-03f, 6.31675284e-05f, 4.16896510e-05f, 2.55478312e-06f,
+    4.71642707e-08f, 1.61757996e-10f, 0.f, 0.f,
+  },
+};
+
+__attribute__((target("avx512f"),always_inline))
+inline __m512 tanh_segments512(__m512 x) {
+  const auto sign=_mm512_set1_epi32(-2147483647-1);
+  const auto bits=_mm512_castps_si512(x);
+  const auto mag=_mm512_andnot_si512(sign,bits);
+  // Clamp before subtracting the bias. The top mantissa bit selects
+  // the half octave. Coefficients stay in registers, without gathers.
+  const auto base=_mm512_set1_epi32(0x3dc00000);
+  const auto bounded=_mm512_min_epi32(mag,_mm512_set1_epi32(0x41400000));
+  const auto index=_mm512_srli_epi32(_mm512_sub_epi32(_mm512_max_epi32(bounded,base),base),22);
+  const auto center=_mm512_permutexvar_ps(index,_mm512_load_ps(tanh_segments[0]));
+  const auto r=_mm512_sub_ps(_mm512_castsi512_ps(bounded),center);
+  auto p=_mm512_permutexvar_ps(index,_mm512_load_ps(tanh_segments[8]));
+  #pragma GCC unroll 7
+  for (int j=7;j>=1;--j)
+    p=_mm512_fmadd_ps(r,p,_mm512_permutexvar_ps(index,_mm512_load_ps(tanh_segments[j])));
+  const auto y=_mm512_castsi512_ps(_mm512_or_si512(_mm512_and_si512(bits,sign),_mm512_castps_si512(p)));
+  return _mm512_mask_mov_ps(y,_mm512_cmp_epu32_mask(mag,_mm512_set1_epi32(0x7f800000),_MM_CMPINT_GT),x);
+}
+
 template<Op op, class T,class Prepare>
 __attribute__((target("avx512f"),noinline))
 void avx512(const T* a,T* b,std::int64_t n,Prepare prepare) {
-  if constexpr (op==Op::sqrt) {
+  if constexpr (op==Op::tanh && std::is_same_v<T,float>) {
+    std::int64_t i=0;
+    for (;i+16<=n;i+=16)
+      _mm512_storeu_ps(b+i,tanh_segments512(_mm512_loadu_ps(a+i)));
+    for (;i<n;++i) b[i]=scalar<op>(a[i]);
+  } else if constexpr (op==Op::sqrt) {
     constexpr int lanes=64/sizeof(T);
     std::int64_t i=0;
     for (;i+lanes<=n;i+=lanes) {

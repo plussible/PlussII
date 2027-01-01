@@ -198,7 +198,7 @@ void tanh_transition() {
   for (unsigned i=0;i<prefix;++i) x[i]=i%2 ? 2.f : -.5f;
   unsigned worst=0;
   float sample=0;
-  for (unsigned base=0x3e800000;base<0x41200000;base+=tile) {
+  for (unsigned base=0x3e000000;base<0x41400000;base+=tile) {
     for (unsigned i=0;i<tile;++i) x[prefix+i]=std::bit_cast<float>(base+i);
     apply<Op::tanh>(x.data()+prefix,y.data(),tile);
     apply<Op::tanh>(x.data(),mixed.data(),tile+prefix);
@@ -208,7 +208,7 @@ void tanh_transition() {
       if (error>worst) { worst=error; sample=value; }
     }
   }
-  std::cout<<"FP32 tanh [0.25,10) worst_ulp="<<worst<<" x="<<sample<<std::endl;
+  std::cout<<"FP32 tanh [0.125,12) worst_ulp="<<worst<<" x="<<sample<<std::endl;
   if (worst>1) throw std::runtime_error("FP32 tanh transition");
 }
 

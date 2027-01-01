@@ -142,12 +142,41 @@ static void pool_put_(void* p, std::size_t alloc_size, std::size_t alignment) no
   }
   auto& pool = tls_pool_();
   const CacheKey key{alloc_size, alignment};
-  auto& bucket = pool.blocks[key];
-  if (bucket.size() >= kPerKeyBlockCap || pool.cached_bytes + alloc_size > kPerThreadBytesCap) {
+  auto it = pool.blocks.find(key);
+  if (it != pool.blocks.end() && it->second.size() >= kPerKeyBlockCap) {
     aligned_free_(p);
     return;
   }
-  bucket.push_back(p);
+  // A sequence of increasing tensor shapes can pin the entire budget in
+  // old size classes. Admit one block of a new large shape by reclaiming
+  // idle blocks, preferring duplicates. Never grow the thread's byte cap.
+  if (alloc_size >= (1u << 20) && it == pool.blocks.end() &&
+      pool.cached_bytes + alloc_size > kPerThreadBytesCap) {
+    for (unsigned keep : {1u, 0u}) {
+      for (auto victim = pool.blocks.begin(); victim != pool.blocks.end() &&
+           pool.cached_bytes + alloc_size > kPerThreadBytesCap;) {
+        auto& blocks = victim->second;
+        while (blocks.size() > keep && pool.cached_bytes + alloc_size > kPerThreadBytesCap) {
+          aligned_free_(blocks.back());
+          blocks.pop_back();
+          pool.cached_bytes -= victim->first.alloc_size;
+        }
+        if (blocks.empty()) victim = pool.blocks.erase(victim);
+        else ++victim;
+      }
+    }
+  }
+  if (pool.cached_bytes + alloc_size > kPerThreadBytesCap) {
+    aligned_free_(p);
+    return;
+  }
+  // Returning storage from a deleter must also work under memory pressure.
+  try {
+    pool.blocks[key].push_back(p);
+  } catch (...) {
+    aligned_free_(p);
+    return;
+  }
   pool.cached_bytes += alloc_size;
 }
 
