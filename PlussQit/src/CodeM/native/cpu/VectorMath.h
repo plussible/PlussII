@@ -124,7 +124,7 @@ PLUSS_MATH_INLINE void normal_positive(const I& bits,I& valid) {
 
 // Input is finite and bounded by the caller. Returning through a reference
 // keeps vector arguments inside the selected ISA even on a baseline build.
-template<class F>
+template<bool outer_tanh=false,class F>
 PLUSS_MATH_INLINE void exp_reduced(const F& x,F& result) {
   using I=decltype(F{} < F{});
   const F encoded=x*0x1.715476p0f+0x1.8p23f;
@@ -132,13 +132,22 @@ PLUSS_MATH_INLINE void exp_reduced(const F& x,F& result) {
   const F r=(x-k*0.693145751953125f)-k*1.4286068203094172e-6f;
   const F scale=std::bit_cast<F>((std::bit_cast<I>(encoded)-0x4b400000+127)<<23);
   const F t=r*r;
-  const F a=1.f/2+r*(1.f/6);
-  const F b=1.f/24+r*(1.f/120);
-  const F c=1.f/720+r*(1.f/5040)+t*(1.f/40320);
-  result=scale*(1.f+(r+t*(a+t*(b+t*c))));
+  if constexpr (outer_tanh) {
+    // Interpolate the exp residual on [-.347,.347] with six Chebyshev
+    // nodes. The outer transform attenuates its error for |x| > 1.
+    const F a=.5f+r*.16666666681725f;
+    const F b=.04166646401078555f+r*.008333310823923211f;
+    const F c=.0013933751387987224f+r*.00019891103420544327f;
+    result=scale*(1.f+(r+t*(a+t*(b+t*c))));
+  } else {
+    const F a=1.f/2+r*(1.f/6);
+    const F b=1.f/24+r*(1.f/120);
+    const F c=1.f/720+r*(1.f/5040)+t*(1.f/40320);
+    result=scale*(1.f+(r+t*(a+t*(b+t*c))));
+  }
 }
 
-template<class F,class I>
+template<bool split,class F,class I>
 PLUSS_MATH_INLINE void tanh32(const I& bits,const I& mag,F& y) {
   // For |x| <= 1, interpolate (tanh(sqrt(t))/sqrt(t)-1)/t at eight
   // Chebyshev nodes, t=x². Larger values use 1-2/(1+exp(2|x|)).
@@ -147,7 +156,7 @@ PLUSS_MATH_INLINE void tanh32(const I& bits,const I& mag,F& y) {
   // Uniform registers need only one approximation. Mixed registers stay
   // vectorized, with masked inputs to the polynomial on the inner interval.
   F positive{};
-  if (!all_valid(~small)) {
+  if (!split || !all_valid(~small)) {
     const F u=std::bit_cast<F>(mag & small);
     const F t=u*u, q=t*t;
     const F p0=-0.333333331567f+t*0.133333106555f;
@@ -157,18 +166,18 @@ PLUSS_MATH_INLINE void tanh32(const I& bits,const I& mag,F& y) {
     const F inner=u+(u*t)*((p0+q*p1)+(q*q)*(p2+q*p3));
     positive=inner;
   }
-  if (!all_valid(small)) {
+  if (!split || !all_valid(small)) {
     F e;
     const F capped=mag>std::bit_cast<int>(10.f) ? 10.f : std::bit_cast<F>(mag);
     const F twice=capped+capped;
-    exp_reduced(twice,e);
+    exp_reduced<true>(twice,e);
     positive=small ? positive : 1.f-2.f/(1.f+e);
   }
   y=std::bit_cast<F>(std::bit_cast<I>(positive) | (bits & (-2147483647-1)));
 }
 
 // Native-width FP32 polynomials. Only exceptional lanes require libm.
-template<Op op, int width,class Prepare>
+template<Op op, int width,bool split=false,class Prepare>
 PLUSS_MATH_INLINE void floats(const float* input,float* output,std::int64_t n,Prepare prepare) {
   constexpr int lanes=width/4;
   using F=typename simd::Block<float,width>::Value;
@@ -192,7 +201,7 @@ PLUSS_MATH_INLINE void floats(const float* input,float* output,std::int64_t n,Pr
       if constexpr (op==Op::sigmoid) y=((bits<0) ? y : 1.f)/(1.f+y);
     } else if constexpr (op==Op::tanh) {
       valid=mag<=0x7f800000;
-      tanh32(bits,mag,y);
+      tanh32<split>(bits,mag,y);
     } else if constexpr (op==Op::log) {
       normal_positive(bits,valid);
       const I normalized=valid ? bits : 0x3f800000;
@@ -260,7 +269,25 @@ PLUSS_MATH_INLINE float64x2_t neon_exp64(float64x2_t x) {
 template<Op op, class T, int width,class Prepare>
 PLUSS_MATH_INLINE void blocks(const T* input,T* output,std::int64_t n,Prepare prepare) {
   static_assert(op!=Op::sqrt);
-  if constexpr (sizeof(T)==4) return floats<op,width>(input,output,n,prepare);
+  if constexpr (sizeof(T)==4) {
+    if constexpr (op==Op::tanh) {
+      // Sample two adjacent registers once per span. On mixed data the
+      // branch-free loop avoids two horizontal mask tests per vector.
+      // This selects a schedule only. Both loops handle arbitrary lanes.
+      if (n>=2*(width/4)) {
+        using F=typename simd::Block<float,width>::Value;
+        using Mask=decltype(F{} < F{});
+        Mask a,b;
+        std::memcpy(&a,input,width);
+        std::memcpy(&b,input+width/4,width);
+        const auto lo=(a & 0x7fffffff)<=std::bit_cast<int>(1.f);
+        const auto hi=(b & 0x7fffffff)<=std::bit_cast<int>(1.f);
+        if (all_valid(lo & hi) || all_valid(~(lo | hi)))
+          return floats<op,width,true>(input,output,n,prepare);
+      }
+    }
+    return floats<op,width>(input,output,n,prepare);
+  }
   constexpr int lanes=width/8;
   using D = typename simd::Block<double,width>::Value;
   using I=decltype(D{} < D{});

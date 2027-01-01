@@ -191,15 +191,21 @@ void activation_grid() {
 // transition and into the region where tanh rounds to one.
 void tanh_transition() {
   constexpr unsigned tile=8192;
-  std::vector<float> x(tile),y(tile);
+  // Exercise both schedules with the same arguments. An alternating
+  // prefix forces mixed lanes at every supported SIMD width.
+  constexpr unsigned prefix=32;
+  std::vector<float> x(tile+prefix),y(tile),mixed(tile+prefix);
+  for (unsigned i=0;i<prefix;++i) x[i]=i%2 ? 2.f : -.5f;
   unsigned worst=0;
   float sample=0;
   for (unsigned base=0x3e800000;base<0x41200000;base+=tile) {
-    for (unsigned i=0;i<tile;++i) x[i]=std::bit_cast<float>(base+i);
-    apply<Op::tanh>(x.data(),y.data(),tile);
+    for (unsigned i=0;i<tile;++i) x[prefix+i]=std::bit_cast<float>(base+i);
+    apply<Op::tanh>(x.data()+prefix,y.data(),tile);
+    apply<Op::tanh>(x.data(),mixed.data(),tile+prefix);
     for (unsigned i=0;i<tile;++i) {
-      const auto error=distance(y[i],float(std::tanh(double(x[i]))));
-      if (error>worst) { worst=error; sample=x[i]; }
+      const float value=x[prefix+i], ref=float(std::tanh(double(value)));
+      const auto error=std::max(distance(y[i],ref),distance(mixed[prefix+i],ref));
+      if (error>worst) { worst=error; sample=value; }
     }
   }
   std::cout<<"FP32 tanh [0.25,10) worst_ulp="<<worst<<" x="<<sample<<std::endl;
