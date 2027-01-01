@@ -1,0 +1,22 @@
+{
+ "colour": "blue",
+ "format": {
+  "currency": "CAD",
+  "decimals": 2,
+  "grouping": true,
+  "negativeParentheses": false,
+  "scale": "none",
+  "style": "general"
+ },
+ "group": "Region",
+ "kind": "column",
+ "labels": [
+  "a"
+ ],
+ "measure": "Sales",
+ "settings": {},
+ "y": [
+  1
+ ],
+ "z": ""
+}

@@ -3039,6 +3039,89 @@ inline Trace& barplot(Pane& pane, const Note& categories, const Series& values, 
   return pane.columns(::pluss::make_series(encoded, {static_cast<std::int64_t>(encoded.size())}), values);
 }
 
+struct StackedBarOptions {
+  bool horizontal{false};   // bars lie along the x axis and the categories run up the side
+  bool percent{false};      // each bar is read as shares of its own total, out of 100
+};
+
+// Bars split into layers by a second text column: one bar for each category, one layer for each value of `layers`, each layer the sum of
+// `values` in its place. The layers are drawn in the order they first appear and named for the legend; the last one drawn is returned.
+// Throws pluss::Error when the columns differ in length or nothing is given.
+inline Trace& stackedbarplot(Pane& pane, const Note& categories, const Note& layers, const Series& values, const StackedBarOptions& options = {}) {
+  const auto [across, names] = detail::encode_categories(categories);
+  const auto [depth, layer_names] = detail::encode_categories(layers);
+  if (across.size() != depth.size() || static_cast<std::int64_t>(across.size()) != values.numel()) PLUSS_FAIL("stackedbarplot: give one layer and one value for each category");
+  if (names.empty() || layer_names.empty()) PLUSS_FAIL("stackedbarplot: no layers to stack");
+  const std::size_t count = names.size();
+  std::vector<double> cells(count * layer_names.size(), 0.0), totals(count, 0.0);
+  const auto amounts = values.template items<double>();
+  for (std::size_t row = 0; row < across.size(); ++row) {
+    const auto column = static_cast<std::size_t>(across[row]) - 1;
+    cells[(static_cast<std::size_t>(depth[row]) - 1) * count + column] += amounts[row];
+    totals[column] += amounts[row];
+  }
+  const auto label_vec = detail::label_views(names);
+  if (options.horizontal) pane.y_categories(pluss::msharp::RangeView::Of<std::string_view>(label_vec));
+  else pane.x_categories(pluss::msharp::RangeView::Of<std::string_view>(label_vec));
+  std::vector<double> at(count);
+  for (std::size_t i = 0; i < count; ++i) at[i] = static_cast<double>(i) + 1.0;
+  const auto shape = std::vector<std::int64_t>{static_cast<std::int64_t>(count)};
+  std::vector<double> below(count, 0.0);
+  Trace* last = nullptr;
+  for (std::size_t layer = 0; layer < layer_names.size(); ++layer) {
+    std::vector<double> top(count);
+    for (std::size_t column = 0; column < count; ++column) {
+      const double cell = cells[layer * count + column];
+      top[column] = below[column] + (options.percent ? (totals[column] != 0.0 ? 100.0 * cell / totals[column] : 0.0) : cell);
+    }
+    const auto ends = ::pluss::make_series(top, shape), starts = ::pluss::make_series(below, shape), places = ::pluss::make_series(at, shape);
+    last = options.horizontal ? &pane.columns_h(ends, places, starts) : &pane.columns(places, ends, starts);   // a horizontal bar reads its length first, then its place
+    last->label(layer_names[layer]);
+    below = std::move(top);
+  }
+  return *last;
+}
+
+struct MultiLineOptions {
+  bool smooth{false};                       // each line is a smooth curve through its points
+  bool tags{false};                         // each line is named in a tag at its last point
+  bool tint{false};                         // the space under each line is tinted in the line's colour
+  MarkLabels values{MarkLabels::None};      // the value of each point is written above it (Outside) or below it (Inside)
+};
+
+// Several measures over one axis: one line for each series in `lines`, named for the legend and, with `tags`, at its end. The series share
+// `x`. The last line drawn is returned. Throws pluss::Error when there are no lines, or the names and lines differ in number or length.
+inline Trace& multilineplot(Pane& pane, const Series& x, const std::vector<Series>& lines, const std::vector<std::string>& names,
+                            const MultiLineOptions& options = {}) {
+  if (lines.empty()) PLUSS_FAIL("multilineplot: give at least one line");
+  if (lines.size() != names.size()) PLUSS_FAIL("multilineplot: give one name for each line");
+  Trace* last = nullptr;
+  for (std::size_t i = 0; i < lines.size(); ++i) {
+    if (lines[i].numel() != x.numel()) PLUSS_FAIL("multilineplot: every line needs one value for each x");
+    last = &pane.trend(x, lines[i]);
+    last->label(names[i]);
+    if (options.smooth) last->smooth();
+    if (options.tags) last->end_tag();
+    if (options.tint) last->tint();
+    if (options.values != MarkLabels::None) last->mark_labels(options.values);
+  }
+  return *last;
+}
+
+// A waterfall over text categories: each bar floats from the running total to the running total plus its step, green where it rises
+// and red where it falls. A category named in `totals` stands on zero and reaches its value instead (a subtotal or the result).
+inline Trace& waterfallplot(Pane& pane, const Note& categories, const Series& steps, const std::vector<std::string>& totals = {}) {
+  const auto [encoded, labels] = detail::encode_categories(categories);
+  const auto label_vec = detail::label_views(labels);
+  std::vector<double> flags(labels.size(), 0.0);
+  for (const auto& name : totals)
+    for (std::size_t i = 0; i < labels.size(); ++i)
+      if (labels[i] == name) flags[i] = 1.0;
+  pane.x_categories(pluss::msharp::RangeView::Of<std::string_view>(label_vec));
+  return pane.waterfall(::pluss::make_series(encoded, {static_cast<std::int64_t>(encoded.size())}), steps,
+                        ::pluss::make_series(flags, {static_cast<std::int64_t>(flags.size())}));
+}
+
 template <class Values>
   requires(!std::same_as<std::remove_cvref_t<Values>, Note> &&
            !TableBackedValue<Values>)

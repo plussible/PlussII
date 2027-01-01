@@ -148,6 +148,7 @@ struct StyleOptions {
   double key_first_baseline_pt{10.0}; // first text line baseline below its row top
   double key_swatch_half_height_pt{5.0}; // half the height of the sample of a trace in a legend
   double key_swatch_stroke_pt{0.6}; // width of the outline of a legend sample
+  double key_line_stroke_pt{2.0}; // width of the line that stands for a trace keyed as a line
   double key_framed_stroke_pt{0.7}; // width of the border of a framed legend
   double key_soft_stroke_pt{0.6}; // width of the border of a soft legend
   double key_framed_stroke_alpha{0.72}; // opacity of the border of a framed legend
@@ -292,6 +293,7 @@ struct StyleOptions {
   double cloud_thin_cell_diameters{0.7}; // the width of that cell, in marker diameters
   double tick_label_spacing_factor{1.15}; // supplied x labels wider than their spacing divided by this are thinned to every k-th
   double line_decimation_points_per_pt{4.0}; // a line with more vertices than this many per point of plot width is drawn from its envelope
+  double line_tint_alpha{0.14}; // how opaque the tint under a line is, as a share of the line's own colour
   double line_decimation_bucket_pt{0.5}; // width of the column the envelope keeps the first, lowest, highest and last vertex of
   double field_label_min_font_pt{5.0}; // smallest size a cell value is written at; a smaller cell is left unlabelled
   double field_label_height_share{0.8}; // share of a cell's height a written value may fill
@@ -553,6 +555,7 @@ struct StyleOptions {
   if (!std::isfinite(o.key_first_baseline_pt)) return "key_first_baseline_pt";
   if (!std::isfinite(o.key_swatch_half_height_pt)) return "key_swatch_half_height_pt";
   if (!std::isfinite(o.key_swatch_stroke_pt)) return "key_swatch_stroke_pt";
+  if (!std::isfinite(o.key_line_stroke_pt)) return "key_line_stroke_pt";
   if (!std::isfinite(o.key_framed_stroke_pt)) return "key_framed_stroke_pt";
   if (!std::isfinite(o.key_soft_stroke_pt)) return "key_soft_stroke_pt";
   if (!std::isfinite(o.key_framed_stroke_alpha)) return "key_framed_stroke_alpha";
@@ -677,6 +680,7 @@ struct StyleOptions {
   if (!std::isfinite(o.tick_label_spacing_factor)) return "tick_label_spacing_factor";
   if (!std::isfinite(o.line_decimation_points_per_pt)) return "line_decimation_points_per_pt";
   if (!std::isfinite(o.line_decimation_bucket_pt)) return "line_decimation_bucket_pt";
+  if (!std::isfinite(o.line_tint_alpha)) return "line_tint_alpha";
   if (!std::isfinite(o.field_label_height_share)) return "field_label_height_share";
   if (!std::isfinite(o.field_label_width_share)) return "field_label_width_share";
   if (!std::isfinite(o.field_label_luma_threshold)) return "field_label_luma_threshold";

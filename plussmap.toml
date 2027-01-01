@@ -245,6 +245,11 @@ inputs = [
 ]
 outputs = ["pluss/bi/dashboard_assets.h"]
 
+[generate.bi_editor_assets]
+command = ["python3", "tools/gen_bi_editor_assets.py", "${gen}/pluss/bi/editor_assets.h"]
+inputs = ["tools/gen_bi_editor_assets.py", "PlussTils/src/PlussBI/frontend/html/editor.html", "PlussTils/src/PlussBI/frontend/static/css/editor.css", "PlussTils/src/PlussBI/frontend/js/services.js", "PlussTils/src/PlussBI/frontend/js/controls.js", "PlussTils/src/PlussBI/frontend/js/tiles.js", "PlussTils/src/PlussBI/frontend/js/viewer.js", "PlussTils/src/PlussBI/frontend/js/editor.js", "PlussTils/src/PlussBI/wasm/plot_engine.js", "PlussTils/src/PlussBI/wasm/plot_engine.wasm.gz"]
+outputs = ["pluss/bi/editor_assets.h"]
+
 [generate.version]
 template = "cmake/version.h.in"
 output = "pluss/version.h"
@@ -649,7 +654,7 @@ public-link = [
 type = "static"
 standard = "c++20"
 deps = []
-sources = ["PlussTils/src/PlussBI/runtime/*.cpp"]
+sources = ["PlussTils/src/PlussBI/runtime/BrowserExport.cpp"]
 public-include = ["include", "PlussTils/include", "PlussTils/third_party/httplib"]
 flags = ["-fno-omit-frame-pointer"]
 
@@ -659,6 +664,38 @@ flags = ["-gline-tables-only"]
 [target.PlussBI.windows]
 define = ["WIN32", "_WINDOWS"]
 flags = ["-gline-tables-only"]
+
+[target.pluss_bi_editor]
+type = "executable"
+default = false
+standard = "c++20"
+deps = ["PlussBI", "PlussMic"]
+sources = ["PlussTils/src/PlussBI/runtime/EditorMain.cpp", "PlussTils/src/PlussBI/runtime/EditorProject.cpp", "PlussTils/src/PlussBI/runtime/Formula.cpp"]
+include = ["PlussTils/include", "PlussTils/third_party/httplib", "PlussMic/src"]
+
+[target.pluss_bi_editor_tests]
+type = "test"
+default = false
+standard = "c++20"
+deps = ["PlussBI", "PlussMic"]
+sources = ["PlussTils/src/PlussBI/test/EditorProjectTest.cpp", "PlussTils/src/PlussBI/runtime/EditorProject.cpp", "PlussTils/src/PlussBI/runtime/Formula.cpp"]
+include = ["PlussTils/include", "PlussTils/third_party/httplib", "PlussMic/src"]
+
+# The editor's project and formula code as a library, so the manual's formula programs can link it.
+[target.PlussBIEditor]
+type = "static"
+default = false
+standard = "c++20"
+deps = ["PlussBI", "PlussMic"]
+sources = ["PlussTils/src/PlussBI/runtime/EditorProject.cpp", "PlussTils/src/PlussBI/runtime/Formula.cpp"]
+public-include = ["PlussTils/include"]
+include = ["PlussTils/third_party/httplib", "PlussMic/src"]
+
+[programs.plussbi_formula_examples]
+default = false
+each = ["PlussTils/examples/bi/formulas/*.cpp"]
+name = "plussbi_formula_{file}"
+deps = ["pluss", "PlussBI", "PlussBIEditor", "PlussMic"]
 
 [target.PlussPl]
 type = "static"
@@ -873,6 +910,7 @@ templates = { "share/doc/plussii-cpp/installation.md" = "docs/plussii_install.md
   "PlussTils/include/**/*.h",
   "PlussQit/include/**/*",
   "!PlussAI/include/pluss/ai/lymph/quick.h",
+  "!PlussTils/include/BI_tools/**",
   "!PlussQit/include/**/optim.h",
   "!PlussQit/include/**/optim_fwd.h",
   "!PlussQit/include/**/parameter_pack.h",

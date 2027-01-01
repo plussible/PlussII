@@ -71,6 +71,78 @@ TEST_CASE("PlussPl fits a figure to a notebook's output and keeps its real size"
   REQUIRE(svg.find("<rect width=\"10\" height=\"5\"/>") != std::string::npos);  // the drawing is untouched
 }
 
+TEST_CASE("PlussPl stacks bars into layers, across or up, as sums or as shares", "[plusspl][stacked]") {
+  using namespace pluss::pl;
+  const auto categories = pluss::make_note({"Direct", "Direct", "Retail", "Retail", "Retail"});
+  const auto layers = pluss::make_note({"A", "B", "A", "B", "B"});
+  const auto values = pluss::make_series(std::vector<double>{1.0, 3.0, 2.0, 1.0, 1.0}, {5});
+  for (const bool horizontal : {false, true}) {
+    for (const bool percent : {false, true}) {
+      Studio book("stacked");
+      auto& pane = book.pane2("stack");
+      auto& last = flash::stackedbarplot(pane, categories, layers, values, {.horizontal = horizontal, .percent = percent});
+      REQUIRE(pane.trace_count() == 2);          // one trace for each layer
+      (void)last;
+      const std::string svg = book.to_svg();
+      REQUIRE(svg.find("Direct") != std::string::npos);
+      REQUIRE(svg.find("Retail") != std::string::npos);
+      // The bars are drawn along the value axis in both directions: as shares it reads up to 100, as sums up to the largest total (4).
+      REQUIRE(svg.find(percent ? ">100<" : ">4<") != std::string::npos);
+      REQUIRE(svg.find(">28.571<") == std::string::npos);    // the values are not written unless asked
+    }
+  }
+  Studio book("refused");
+  REQUIRE_THROWS_AS(flash::stackedbarplot(book.pane2("stack"), categories, pluss::make_note({"A"}), values), pluss::Error);
+}
+
+TEST_CASE("PlussPl draws smooth lines with end tags and value labels, and labels the bands of a ribbon", "[plusspl][lines]") {
+  using namespace pluss::pl;
+  const auto x = pluss::make_series(std::vector<double>{1, 2, 3, 4, 5}, {5});
+  const auto a = pluss::make_series(std::vector<double>{1, 3, 2, 4, 3}, {5});
+  const auto b = pluss::make_series(std::vector<double>{2, 2, 3, 1, 2}, {5});
+  Studio plain("straight"), curved("curved");
+  flash::multilineplot(plain.pane2("lines"), x, {a, b}, {"GM", "MS"});
+  auto& last = flash::multilineplot(curved.pane2("lines"), x, {a, b}, {"GM", "MS"}, {.smooth = true, .tags = true, .values = MarkLabels::Outside});
+  REQUIRE(last.smoothed());
+  REQUIRE(last.end_tagged());
+  const auto straight_svg = plain.to_svg(), curved_svg = curved.to_svg();
+  REQUIRE(curved_svg.size() > straight_svg.size());      // the curve has more points, and the tags and values add text
+  REQUIRE(curved_svg.find(">GM<") != std::string::npos);
+  REQUIRE(curved_svg.find(">MS<") != std::string::npos);
+  REQUIRE_THROWS_AS(flash::multilineplot(plain.pane2("bad"), x, {}, {}), pluss::Error);
+  REQUIRE_THROWS_AS(flash::multilineplot(plain.pane2("bad2"), x, {a}, {"one", "two"}), pluss::Error);
+  Studio bands("bands");
+  auto& band = bands.pane2("ribbon").band(x, b, a);
+  band.smooth().mark_labels(MarkLabels::Inside);
+  REQUIRE(bands.to_svg().find("<text") != std::string::npos);
+  Studio bars("bars");
+  auto& bar = bars.pane2("bars").columns(x, a);
+  REQUIRE_THROWS_AS(bar.smooth(), pluss::Error);
+  REQUIRE_THROWS_AS(bar.end_tag(), pluss::Error);
+}
+
+TEST_CASE("PlussPl tints the space under a line and draws round dots in a legend", "[plusspl][lines]") {
+  using namespace pluss::pl;
+  const auto x = pluss::make_series(std::vector<double>{1, 2, 3, 4}, {4});
+  const auto a = pluss::make_series(std::vector<double>{1, 3, 2, 4}, {4});
+  Studio plain("plain"), tinted("tinted");
+  flash::multilineplot(plain.pane2("lines"), x, {a}, {"A"});
+  auto& line = flash::multilineplot(tinted.pane2("lines"), x, {a}, {"A"}, {.tint = true});
+  REQUIRE(line.tinted());
+  REQUIRE(tinted.to_svg().size() > plain.to_svg().size());          // the tint is one more filled shape
+  Studio bars("bars");
+  auto& bar = bars.pane2("bars").columns(x, a);
+  REQUIRE_THROWS_AS(bar.tint(), pluss::Error);
+  Studio boxes("boxes"), dots("dots");
+  for (Studio* book : {&boxes, &dots}) {
+    auto& pane = book->pane2("bars");
+    pane.columns(x, a).label("A");
+    pane.legend(KeyPlace::NorthEast);
+    if (book == &dots) pane.legend_marker(KeyMarker::Dot);
+  }
+  REQUIRE(dots.to_svg().size() > boxes.to_svg().size());              // a dot is a ring of points, a box is four
+}
+
 TEST_CASE("PlussPl turns crowded category labels counter-clockwise so the last one stays inside", "[plusspl][ticks]") {
   using namespace pluss::pl;
 
@@ -1108,6 +1180,126 @@ TEST_CASE("PlussPl draws a pie with an empty centre when a hole is set", "[pluss
   REQUIRE(trace.hole() == 0.0);
   REQUIRE_THROWS(trace.hole(1.0));
   REQUIRE_THROWS(trace.hole(-0.1));
+}
+
+TEST_CASE("PlussPl draws a waterfall of floating bars coloured by direction", "[plusspl][waterfall]") {
+  using namespace pluss::pl;
+  const auto draw = [](bool rising) {
+    Studio book("waterfall");
+    auto& pane = book.pane2();
+    auto& trace = pane.waterfall(std::array<double, 3>{0.0, 1.0, 2.0}, std::array<double, 3>{99.42, -101.71, 0.0},
+                                 std::array<double, 3>{0.0, 0.0, 1.0});
+    if (!rising) trace.change_colours(Rgba::from_u8(0, 0, 255), Rgba::from_u8(255, 0, 255));
+    return book.to_svg();
+  };
+  const auto green_red = draw(true), blue_pink = draw(false);
+  REQUIRE(green_red != blue_pink);
+  REQUIRE(green_red.find("rgb(31,170,66)") != std::string::npos);   // the first bar rises
+  REQUIRE(green_red.find("rgb(214,69,80)") != std::string::npos);   // the second bar falls from 99.42 to -2.29
+  Studio book("bad");
+  REQUIRE_THROWS(book.pane2().waterfall(std::array<double, 2>{0.0, 1.0}, std::array<double, 2>{1.0, 2.0}, std::array<double, 3>{0.0, 0.0, 0.0}));
+}
+
+TEST_CASE("PlussPl keys a waterfall by Increase and Decrease", "[plusspl][waterfall]") {
+  using namespace pluss::pl;
+  Studio book("keyed");
+  auto& pane = book.pane2();
+  auto& trace = pane.waterfall(std::array<double, 3>{0.0, 1.0, 2.0}, std::array<double, 3>{99.42, -101.71, 0.0},
+                               std::array<double, 3>{0.0, 0.0, 1.0});
+  trace.label("Margin");
+  pane.legend(KeyPlace::Auto);
+  const auto svg = book.to_svg();
+  REQUIRE(svg.find("Increase") != std::string::npos);
+  REQUIRE(svg.find("Decrease") != std::string::npos);
+  REQUIRE(svg.find("Margin") == std::string::npos);   // the keys name the two directions, not the trace
+}
+
+TEST_CASE("PlussPl starts columns at a floor", "[plusspl][columns]") {
+  using namespace pluss::pl;
+  const auto draw = [](bool floated) {
+    Studio book("floored");
+    auto& pane = book.pane2();
+    if (floated) pane.columns(std::array<double, 2>{0.0, 1.0}, std::array<double, 2>{5.0, 9.0}, std::array<double, 2>{2.0, 4.0});
+    else pane.columns(std::array<double, 2>{0.0, 1.0}, std::array<double, 2>{5.0, 9.0});
+    return book.to_svg();
+  };
+  REQUIRE(draw(true) != draw(false));
+  Studio book("bad");
+  REQUIRE_THROWS(book.pane2().columns(std::array<double, 2>{0.0, 1.0}, std::array<double, 2>{5.0, 9.0}, std::array<double, 3>{0.0, 0.0, 0.0}));
+}
+
+TEST_CASE("PlussPl narrows the bars of a columns trace", "[plusspl][waterfall]") {
+  using namespace pluss::pl;
+  const auto draw = [](double share) {
+    Studio book("narrow");
+    auto& trace = book.pane2().waterfall(std::array<double, 3>{0.0, 1.0, 2.0}, std::array<double, 3>{5.0, -3.0, 0.0},
+                                         std::array<double, 3>{0.0, 0.0, 1.0});
+    if (share > 0.0) trace.bar_width(share);
+    return book.to_svg();
+  };
+  REQUIRE(draw(0.4) != draw(0.0));
+  Studio book("bad");
+  auto& pie = book.pane2().wedge(std::array<double, 2>{1.0, 1.0});
+  REQUIRE_THROWS(pie.bar_width(0.5));           // a pie has no bars
+  REQUIRE_THROWS(book.pane2().waterfall(std::array<double, 2>{0.0, 1.0}, std::array<double, 2>{1.0, 2.0},
+                                        std::array<double, 2>{0.0, 1.0}).bar_width(0.0));
+}
+
+TEST_CASE("PlussPl writes the value of each point of an area when mark labels are on", "[plusspl][area]") {
+  using namespace pluss::pl;
+  const auto draw = [](bool labelled) {
+    Studio book("area labels");
+    auto& trace = flash::areaplot(book.pane2(), std::array<double, 3>{1.0, 2.0, 3.0}, std::array<double, 3>{4.0, 7.0, 5.0});
+    if (labelled) trace.mark_labels(MarkLabels::Outside).mark_text([](double v) { return std::string("v") + std::to_string(static_cast<int>(v)); });
+    return book.to_svg();
+  };
+  const auto labelled = draw(true);
+  REQUIRE(labelled != draw(false));
+  REQUIRE(labelled.find("v7") != std::string::npos);
+}
+
+TEST_CASE("PlussPl draws an area as steps, with a dot on each point", "[plusspl][area]") {
+  using namespace pluss::pl;
+  const auto draw = [](bool steps, bool dots) {
+    Studio book("area steps");
+    auto& trace = flash::areaplot(book.pane2(), std::array<double, 4>{1.0, 2.0, 3.0, 4.0}, std::array<double, 4>{4.0, 7.0, 5.0, 6.0});
+    if (steps) trace.stepped();
+    if (dots) trace.dots();
+    return book.to_svg();
+  };
+  REQUIRE(draw(true, false) != draw(false, false));
+  REQUIRE(draw(false, true) != draw(false, false));
+  {
+    // The legend can show an area as a line rather than a box.
+    const auto keyed = [](bool line) {
+      Studio book("key");
+      auto& pane = book.pane2();
+      auto& trace = flash::areaplot(pane, std::array<double, 3>{1.0, 2.0, 3.0}, std::array<double, 3>{4.0, 7.0, 5.0}).label("A");
+      auto& other = flash::areaplot(pane, std::array<double, 3>{1.0, 2.0, 3.0}, std::array<double, 3>{1.0, 2.0, 1.0}).label("B");
+      if (line) { trace.line_key(); other.line_key(); }
+      pane.legend(KeyPlace::Auto);
+      return book.to_svg();
+    };
+    REQUIRE(keyed(true) != keyed(false));
+  }
+  Studio book("bad");
+  REQUIRE_THROWS(book.pane2().wedge(std::array<double, 2>{1.0, 1.0}).stepped());   // a pie has no steps
+}
+
+TEST_CASE("PlussPl draws a reference line over the marks it crosses", "[plusspl][rule]") {
+  using namespace pluss::pl;
+  Studio book("rule order");
+  auto& pane = book.pane2();
+  flash::areaplot(pane, std::array<double, 3>{1.0, 2.0, 3.0}, std::array<double, 3>{4.0, 7.0, 5.0});
+  RuleStyle style;
+  style.color = Rgba::from_u8(1, 2, 3, 255);
+  pane.rule_x(2.0, {}, style);
+  const auto svg = book.to_svg();
+  const auto line = svg.rfind("rgb(1,2,3)");
+  REQUIRE(line != std::string::npos);
+  // Nothing is drawn after the line but the closing of the picture, so the filled area is under it.
+  REQUIRE(svg.find("<path", line + 1) == std::string::npos);
+  REQUIRE(svg.rfind("fill-opacity", line) != std::string::npos);
 }
 
 TEST_CASE("PlussPl draws bubbles sized by area, with a name beside each", "[plusspl][bubble]") {

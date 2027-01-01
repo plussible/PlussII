@@ -91,6 +91,8 @@ enum class KeyPlace : std::uint8_t { None, Auto, NorthEast, NorthWest, SouthEast
 enum class KeyDock : std::uint8_t { None, East, South };
 enum class KeyFrame : std::uint8_t { Framed, Soft, None };
 enum class KeyShape : std::uint8_t { Auto, Horizontal, Vertical };
+// The mark beside each name of a legend: a filled box (the default) or a round dot.
+enum class KeyMarker : std::uint8_t { Box, Dot };
 
 // Compact typed shorthand for key-shape selection.
 namespace ks {
@@ -359,6 +361,8 @@ struct ColumnsData {
   double base{0.0};
   double width{0.8};
   bool horizontal{false};
+  // Where each bar starts, one value for each bar; when set it replaces the constant base, so the bars float (a waterfall).
+  std::optional<Series> floor{};
 };
 
 struct RibbonData {
@@ -367,6 +371,10 @@ struct RibbonData {
   double base{0.0};
   // A lower edge for each x (one column only); when set it replaces the constant base, so the ribbon is a band between two lines.
   std::optional<Series> floor{};
+  // Holds each value flat across the room of its x and steps between them, instead of joining the points with slopes.
+  bool stepped{false};
+  // Puts a dot on each point of the top edge.
+  bool dots{false};
 };
 
 struct SpikeData {
@@ -525,6 +533,10 @@ class Trace {
   [[nodiscard]] MaterialProfile material_profile() const noexcept { return material_profile_; }
   [[nodiscard]] bool transparent() const noexcept { return transparent_; }
   [[nodiscard]] bool annotate_levels() const noexcept { return annotate_levels_; }
+  [[nodiscard]] bool line_key_shown() const noexcept { return line_key_; }
+  [[nodiscard]] bool smoothed() const noexcept { return smooth_; }
+  [[nodiscard]] bool end_tagged() const noexcept { return end_tag_; }
+  [[nodiscard]] bool tinted() const noexcept { return tint_; }
   [[nodiscard]] MarkLabels mark_labels() const noexcept { return mark_labels_; }
   // Turns a value into the text of its mark; empty means the default (the value in its shortest general form).
   [[nodiscard]] const std::function<std::string(double)>& mark_text() const noexcept { return mark_text_; }
@@ -558,6 +570,30 @@ class Trace {
   // Leaves the centre of a pie empty, so its slices form a ring: `share` is the part of the radius left empty, from 0 (a whole pie)
   // up to but not including 1. Affects pies only. Throws pluss::Error outside that range.
   Trace& hole(double share);
+  // The width of each bar of a columns or waterfall trace as a share of the room it has, above 0 and at most 1 (the default is 0.8).
+  Trace& bar_width(double share);
+  // Draws a ribbon (an area) as steps, each value held flat from halfway to the previous x to halfway to the next. Affects ribbons only.
+  Trace& stepped(bool enable = true);
+  // Puts a dot on each point of a ribbon's top edge. Affects ribbons only.
+  Trace& dots(bool enable = true);
+  // Draws a line, or the edges of a ribbon, as a smooth curve through its points instead of straight pieces; the curve never rises or falls
+  // between two points more than the points do. Throws pluss::Error for a trace that is neither a line nor a ribbon.
+  Trace& smooth(bool enable = true);
+  // Writes the label of a line in a tag at its last point, in the colour of the line. Leave room for it with x_limits. Throws pluss::Error
+  // for a trace that is not a line.
+  // Fills the space between a line and the bottom of the plot with a light tint of the line's colour. Throws pluss::Error for a trace that is not a line.
+  Trace& tint(bool enable = true);
+  Trace& end_tag(bool enable = true);
+  // Shows the trace in the legend as a short line in its colour instead of a filled box. Affects traces that are drawn filled.
+  Trace& line_key(bool enable = true) noexcept;
+  // Colours the bars of a trace that floats (see waterfall) by direction: `rise` where a bar ends above its start, `fall` where it ends below.
+  Trace& change_colours(Rgba rise, Rgba fall) noexcept {
+    rise_ = rise;
+    fall_ = fall;
+    return *this;
+  }
+  [[nodiscard]] const std::optional<Rgba>& rise_colour() const noexcept { return rise_; }
+  [[nodiscard]] const std::optional<Rgba>& fall_colour() const noexcept { return fall_; }
   // Draws a cloud as bubbles: the area of each follows its size, and the largest has a radius of `largest` times the smaller
   // side of the plot area, so the picture keeps its proportions whatever the units of the sizes. `largest` must be above 0 and
   // at most 0.5; 0 turns it off. Affects clouds drawn with sizes. Throws pluss::Error outside that range.
@@ -587,10 +623,16 @@ class Trace {
   MaterialProfile material_profile_{MaterialProfile::Default};
   bool transparent_{false};
   bool annotate_levels_{false};
+  bool line_key_{false};
+  bool smooth_{false};
+  bool end_tag_{false};
+  bool tint_{false};
   MarkLabels mark_labels_{MarkLabels::None};
   std::function<std::string(double)> mark_text_{};
   bool visible_{true};
   double hole_{0.0};
+  std::optional<Rgba> rise_{};
+  std::optional<Rgba> fall_{};
   double bubble_share_{0.0};
   std::vector<std::string> point_labels_{};
   bool shapes_filled_{false};
@@ -702,12 +744,14 @@ class Pane {
   [[nodiscard]] KeyPlace legend_place() const noexcept { return legend_place_; }
   [[nodiscard]] KeyFrame legend_frame() const noexcept { return legend_frame_; }
   [[nodiscard]] KeyShape legend_shape() const noexcept { return legend_shape_; }
+  [[nodiscard]] KeyMarker legend_marker() const noexcept { return legend_marker_; }
   [[nodiscard]] GridStyle grid_style() const noexcept { return grid_style_; }
   [[nodiscard]] const Lens& lens() const noexcept { return lens_; }
   [[nodiscard]] Lens& lens() noexcept { return lens_; }
   [[nodiscard]] const LightRig& lights() const noexcept { return lights_; }
   [[nodiscard]] LightRig& lights() noexcept { return lights_; }
   [[nodiscard]] const std::deque<Trace>& traces() const noexcept { return traces_; }
+  [[nodiscard]] std::deque<Trace>& traces() noexcept { return traces_; }
   [[nodiscard]] std::size_t trace_count() const noexcept { return traces_.size(); }
   [[nodiscard]] bool scale_guide_enabled() const noexcept { return scale_guide_; }
   [[nodiscard]] const std::string& caption_text() const noexcept { return caption_; }
@@ -817,6 +861,8 @@ class Pane {
   Pane& legend(KeyPlace place) noexcept;
   Pane& legend_frame(KeyFrame frame) noexcept;
   Pane& legend_shape(KeyShape shape) noexcept;
+  // Draws a round dot beside each name of the legend instead of a box.
+  Pane& legend_marker(KeyMarker marker) noexcept;
   Pane& grid(GridStyle style) noexcept;
   Pane& x_major_grid(bool enable = true) noexcept;
   Pane& y_major_grid(bool enable = true) noexcept;
@@ -1165,6 +1211,17 @@ class Pane {
                                   0.8});
   }
 
+  // Bars that start at `floor` instead of zero and end at `y`, one start for each bar (stack layers by giving each the top of
+  // the one below). Throws pluss::Error when the counts differ.
+  template <class X, class Y, class Floor>
+  Trace& columns(X&& x, Y&& y, Floor&& floor) {
+    ensure_planar_("columns");
+    const Series y_series = detail::to_series(std::forward<Y>(y));
+    const Series floor_series = detail::to_series(std::forward<Floor>(floor));
+    if (y_series.numel() != floor_series.numel()) PLUSS_FAIL("columns: give one start for each bar");
+    return add_trace_(TraceKind::Columns, ColumnsData{detail::to_series(std::forward<X>(x)), y_series, 0.0, 0.8, false, floor_series});
+  }
+
   template <class X>
   Trace& columns_h(X&& x) {
     ensure_planar_("columns_h");
@@ -1186,6 +1243,42 @@ class Pane {
                                   0.0,
                                   0.8,
                                   true});
+  }
+
+  // Horizontal bars that start at `floor` instead of zero, one start for each bar; a layer of a horizontal stacked bar. Throws
+  // pluss::Error when the counts differ.
+  template <class X, class Y, class Floor>
+  Trace& columns_h(X&& x, Y&& y, Floor&& floor) {
+    ensure_planar_("columns_h");
+    const Series y_series = detail::to_series(std::forward<Y>(y));
+    const Series floor_series = detail::to_series(std::forward<Floor>(floor));
+    if (y_series.numel() != floor_series.numel()) PLUSS_FAIL("columns_h: give one start for each bar");
+    return add_trace_(TraceKind::Columns, ColumnsData{detail::to_series(std::forward<X>(x)), y_series, 0.0, 0.8, true, floor_series});
+  }
+
+  // A waterfall: each bar floats from the running total to the running total plus its step. A bar where `totals` is non-zero is
+  // a total instead: it stands on zero and reaches its value, and the running total becomes that value. `steps` and `totals`
+  // hold one value for each bar. Draws bars coloured by direction (see change_colours). Throws pluss::Error when the counts differ.
+  template <class X, class Steps, class Totals>
+  Trace& waterfall(X&& x, Steps&& steps, Totals&& totals) {
+    ensure_planar_("waterfall");
+    const Series step_series = detail::to_series(std::forward<Steps>(steps));
+    const Series total_series = detail::to_series(std::forward<Totals>(totals));
+    if (step_series.numel() != total_series.numel()) PLUSS_FAIL("waterfall: steps and totals must have one value for each bar");
+    const auto step_values = step_series.template items<double>();
+    const auto total_flags = total_series.template items<double>();
+    std::vector<double> starts(step_values.size()), ends(step_values.size());
+    double running = 0.0;
+    for (std::size_t i = 0; i < step_values.size(); ++i) {
+      const bool total = total_flags[i] != 0.0;
+      starts[i] = total ? 0.0 : running;
+      ends[i] = total ? step_values[i] : running + step_values[i];
+      running = ends[i];
+    }
+    Trace& trace = add_trace_(TraceKind::Columns,
+                              ColumnsData{detail::to_series(std::forward<X>(x)), detail::to_series(ends), 0.0, 0.8, false,
+                                          detail::to_series(starts)});
+    return trace.change_colours(Rgba::from_u8(31, 170, 66), Rgba::from_u8(214, 69, 80));
   }
 
   template <class Values>
@@ -1565,6 +1658,7 @@ class Pane {
   KeyPlace legend_place_{KeyPlace::None};
   KeyFrame legend_frame_{KeyFrame::Soft};
   KeyShape legend_shape_{KeyShape::Auto};
+  KeyMarker legend_marker_{KeyMarker::Box};
   GridStyle grid_style_{GridStyle::None};
   Lens lens_{Lens::spatial()};
   LightRig lights_{};
@@ -1605,6 +1699,7 @@ class Studio {
   [[nodiscard]] KeyDock legend_dock() const noexcept { return legend_dock_; }
   [[nodiscard]] KeyFrame legend_frame() const noexcept { return legend_frame_; }
   [[nodiscard]] KeyShape legend_shape() const noexcept { return legend_shape_; }
+  [[nodiscard]] KeyMarker legend_marker() const noexcept { return legend_marker_; }
   [[nodiscard]] const std::map<std::string, std::string>& x_captions() const noexcept { return x_captions_; }
   [[nodiscard]] const std::map<std::string, std::string>& y_captions() const noexcept { return y_captions_; }
   [[nodiscard]] const std::map<std::string, std::string>& z_captions() const noexcept { return z_captions_; }
@@ -1624,6 +1719,8 @@ class Studio {
   Studio& legend(KeyDock dock) noexcept;
   Studio& legend_frame(KeyFrame frame) noexcept;
   Studio& legend_shape(KeyShape shape) noexcept;
+  // Draws a round dot beside each name of the docked legend instead of a box.
+  Studio& legend_marker(KeyMarker marker) noexcept;
   Studio& x_caption(std::string group, std::string text);
   Studio& y_caption(std::string group, std::string text);
   Studio& z_caption(std::string group, std::string text);
@@ -1672,6 +1769,7 @@ class Studio {
   KeyDock legend_dock_{KeyDock::None};
   KeyFrame legend_frame_{KeyFrame::Soft};
   KeyShape legend_shape_{KeyShape::Auto};
+  KeyMarker legend_marker_{KeyMarker::Box};
   std::map<std::string, std::string> x_captions_{};
   std::map<std::string, std::string> y_captions_{};
   std::map<std::string, std::string> z_captions_{};

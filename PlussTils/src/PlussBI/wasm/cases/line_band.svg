@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="840.0000" height="336.0000" viewBox="0 0 840.0000 336.0000">
+<rect x="0" y="0" width="840.0000" height="336.0000" fill="rgb(247,251,255)" fill-opacity="1.0000"/>
+<path d="M 0.0000 0.0000 L 840.0000 0.0000 L 840.0000 336.0000 L 0.0000 336.0000 Z" stroke="none" fill="rgb(247,251,255)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 17.8125 13.3756 L 822.1875 13.3756 L 822.1875 322.6244 L 17.8125 322.6244 Z" stroke="none" fill="rgb(247,251,255)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 71.0125 280.6244 L 802.1875 280.6244 " stroke="rgb(25,24,23)" stroke-opacity="1.0000" stroke-width="1.0000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 71.0125 57.3756 L 71.0125 280.6244 " stroke="rgb(25,24,23)" stroke-opacity="1.0000" stroke-width="1.0000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 101.4781 280.6244 L 101.4781 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="101.4781" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">2020-01</text>
+<path d="M 162.4094 280.6244 L 162.4094 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="162.4094" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">2020-02</text>
+<path d="M 223.3406 280.6244 L 223.3406 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="223.3406" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">2020-03</text>
+<path d="M 284.2719 280.6244 L 284.2719 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="284.2719" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">2020-04</text>
+<path d="M 345.2031 280.6244 L 345.2031 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="345.2031" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">2020-05</text>
+<path d="M 406.1344 280.6244 L 406.1344 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="406.1344" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">2020-06</text>
+<path d="M 467.0656 280.6244 L 467.0656 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="467.0656" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">2020-07</text>
+<path d="M 527.9969 280.6244 L 527.9969 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="527.9969" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">2020-08</text>
+<path d="M 588.9281 280.6244 L 588.9281 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="588.9281" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">2020-09</text>
+<path d="M 649.8594 280.6244 L 649.8594 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="649.8594" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">2020-10</text>
+<path d="M 710.7906 280.6244 L 710.7906 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="710.7906" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">2020-11</text>
+<path d="M 771.7219 280.6244 L 771.7219 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="771.7219" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">2020-12</text>
+<path d="M 66.5125 280.6244 L 71.0125 280.6244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="60.9125" y="284.1244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">4</text>
+<path d="M 66.5125 252.7183 L 71.0125 252.7183 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="60.9125" y="256.2183" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">6</text>
+<path d="M 66.5125 224.8122 L 71.0125 224.8122 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="60.9125" y="228.3122" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">8</text>
+<path d="M 66.5125 196.9061 L 71.0125 196.9061 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="60.9125" y="200.4061" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">10</text>
+<path d="M 66.5125 169.0000 L 71.0125 169.0000 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="60.9125" y="172.5000" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">12</text>
+<path d="M 66.5125 141.0939 L 71.0125 141.0939 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="60.9125" y="144.5939" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">14</text>
+<path d="M 66.5125 113.1878 L 71.0125 113.1878 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="60.9125" y="116.6878" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">16</text>
+<path d="M 66.5125 85.2817 L 71.0125 85.2817 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="60.9125" y="88.7817" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">18</text>
+<path d="M 66.5125 57.3756 L 71.0125 57.3756 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="60.9125" y="60.8756" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">20</text>
+<clipPath id="clip1"><rect x="69.5125" y="55.8756" width="734.1750" height="226.2488"/></clipPath>
+<g clip-path="url(#clip1)">
+<path d="M 101.4781 252.7183 L 162.4094 224.8122 L 223.3406 238.7652 L 284.2719 196.9061 L 345.2031 169.0000 L 406.1344 182.9530 L 467.0656 141.0939 L 527.9969 155.0470 L 588.9281 113.1878 L 649.8594 127.1409 L 710.7906 85.2817 L 771.7219 57.3756 L 771.7219 85.2817 L 710.7906 113.1878 L 649.8594 155.0470 L 588.9281 141.0939 L 527.9969 182.9530 L 467.0656 169.0000 L 406.1344 210.8591 L 345.2031 196.9061 L 284.2719 224.8122 L 223.3406 266.6713 L 162.4094 252.7183 L 101.4781 280.6244 Z" stroke="rgb(31,70,108)" stroke-opacity="0.2200" stroke-width="0.9000" fill="rgb(57,127,196)" fill-opacity="0.2200" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 101.4781 266.6713 L 162.4094 238.7652 L 223.3406 252.7183 L 284.2719 210.8591 L 345.2031 182.9530 L 406.1344 196.9061 L 467.0656 155.0470 L 527.9969 169.0000 L 588.9281 127.1409 L 649.8594 141.0939 L 710.7906 99.2348 L 771.7219 71.3287 " stroke="rgb(57,127,196)" stroke-opacity="1.0000" stroke-width="1.5000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 101.4781 266.6713 L 162.4094 252.7183 L 223.3406 252.7183 L 284.2719 224.8122 L 345.2031 196.9061 L 406.1344 196.9061 L 467.0656 169.0000 L 527.9969 169.0000 L 588.9281 141.0939 L 649.8594 141.0939 L 710.7906 113.1878 L 771.7219 85.2817 " stroke="rgb(48,108,167)" stroke-opacity="1.0000" stroke-width="1.5000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+</svg>

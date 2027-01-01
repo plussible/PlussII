@@ -1,0 +1,48 @@
+{
+ "colour": "#397fc4",
+ "format": {
+  "currency": "CAD",
+  "decimals": 2,
+  "grouping": true,
+  "negativeParentheses": false,
+  "scale": "none",
+  "style": "general"
+ },
+ "group": "Region",
+ "kind": "line",
+ "labels": [
+  "2020-01",
+  "2020-02",
+  "2020-03",
+  "2020-04",
+  "2020-05",
+  "2020-06",
+  "2020-07",
+  "2020-08",
+  "2020-09",
+  "2020-10",
+  "2020-11",
+  "2020-12"
+ ],
+ "measure": "Sales",
+ "settings": {
+  "lineWidth": "2.5",
+  "markerSize": "5",
+  "trendline": "true"
+ },
+ "y": [
+  5,
+  7,
+  6,
+  9,
+  11,
+  10,
+  13,
+  12,
+  15,
+  14,
+  17,
+  19
+ ],
+ "z": ""
+}

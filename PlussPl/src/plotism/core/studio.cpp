@@ -118,6 +118,11 @@ Studio& Studio::legend_shape(KeyShape shape) noexcept {
   return *this;
 }
 
+Studio& Studio::legend_marker(KeyMarker marker) noexcept {
+  legend_marker_ = marker;
+  return *this;
+}
+
 Studio& Studio::x_caption(std::string group, std::string text) {
   x_captions_[std::move(group)] = std::move(text);
   return *this;

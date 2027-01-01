@@ -171,6 +171,51 @@ Trace& Trace::hole(double share) {
   return *this;
 }
 
+Trace& Trace::bar_width(double share) {
+  if (!(share > 0.0 && share <= 1.0)) PLUSS_FAIL("bar_width: the share of the room must be above 0 and at most 1");
+  auto* columns = std::get_if<ColumnsData>(&payload_);
+  if (!columns) PLUSS_FAIL("bar_width: only a columns or waterfall trace has bars");
+  columns->width = share;
+  return *this;
+}
+
+Trace& Trace::stepped(bool enable) {
+  auto* ribbon = std::get_if<RibbonData>(&payload_);
+  if (!ribbon) PLUSS_FAIL("stepped: only a ribbon (area) trace can be drawn as steps");
+  ribbon->stepped = enable;
+  return *this;
+}
+
+Trace& Trace::dots(bool enable) {
+  auto* ribbon = std::get_if<RibbonData>(&payload_);
+  if (!ribbon) PLUSS_FAIL("dots: only a ribbon (area) trace has dots on its points");
+  ribbon->dots = enable;
+  return *this;
+}
+
+Trace& Trace::smooth(bool enable) {
+  if (!std::get_if<TrendData>(&payload_) && !std::get_if<RibbonData>(&payload_)) PLUSS_FAIL("smooth: only a line or a ribbon can be drawn as a curve");
+  smooth_ = enable;
+  return *this;
+}
+
+Trace& Trace::tint(bool enable) {
+  if (!std::get_if<TrendData>(&payload_)) PLUSS_FAIL("tint: only a line has a space under it to tint");
+  tint_ = enable;
+  return *this;
+}
+
+Trace& Trace::end_tag(bool enable) {
+  if (!std::get_if<TrendData>(&payload_)) PLUSS_FAIL("end_tag: only a line has an end to tag");
+  end_tag_ = enable;
+  return *this;
+}
+
+Trace& Trace::line_key(bool enable) noexcept {
+  line_key_ = enable;
+  return *this;
+}
+
 Trace& Trace::mark_labels(MarkLabels where) noexcept {
   mark_labels_ = where;
   return *this;

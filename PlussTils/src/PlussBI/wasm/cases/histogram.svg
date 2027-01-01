@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="840.0000" height="336.0000" viewBox="0 0 840.0000 336.0000">
+<rect x="0" y="0" width="840.0000" height="336.0000" fill="rgb(247,251,255)" fill-opacity="1.0000"/>
+<path d="M 0.0000 0.0000 L 840.0000 0.0000 L 840.0000 336.0000 L 0.0000 336.0000 Z" stroke="none" fill="rgb(247,251,255)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 17.8125 13.3756 L 822.1875 13.3756 L 822.1875 322.6244 L 17.8125 322.6244 Z" stroke="none" fill="rgb(247,251,255)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 71.0125 280.6244 L 802.1875 280.6244 " stroke="rgb(25,24,23)" stroke-opacity="1.0000" stroke-width="1.0000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 71.0125 57.3756 L 71.0125 280.6244 " stroke="rgb(25,24,23)" stroke-opacity="1.0000" stroke-width="1.0000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 111.3981 280.6244 L 111.3981 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="111.3981" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">-5</text>
+<path d="M 315.6093 280.6244 L 315.6093 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="315.6093" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">0</text>
+<path d="M 519.8205 280.6244 L 519.8205 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="519.8205" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">5</text>
+<path d="M 724.0317 280.6244 L 724.0317 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="724.0317" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">10</text>
+<path d="M 66.5125 280.6244 L 71.0125 280.6244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="60.9125" y="284.1244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">0</text>
+<path d="M 66.5125 243.4163 L 71.0125 243.4163 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="60.9125" y="246.9163" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">2</text>
+<path d="M 66.5125 206.2081 L 71.0125 206.2081 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="60.9125" y="209.7081" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">4</text>
+<path d="M 66.5125 169.0000 L 71.0125 169.0000 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="60.9125" y="172.5000" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">6</text>
+<path d="M 66.5125 131.7919 L 71.0125 131.7919 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="60.9125" y="135.2919" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">8</text>
+<path d="M 66.5125 94.5837 L 71.0125 94.5837 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="60.9125" y="98.0837" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">10</text>
+<path d="M 66.5125 57.3756 L 71.0125 57.3756 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="60.9125" y="60.8756" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">12</text>
+<text x="436.6000" y="317.7244" font-family="Helvetica, Arial, sans-serif" font-size="11.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">Sales</text>
+<clipPath id="clip1"><rect x="69.5125" y="55.8756" width="734.1750" height="226.2488"/></clipPath>
+<g clip-path="url(#clip1)">
+<path d="M 71.0125 280.6244 L 162.4094 280.6244 L 162.4094 187.6041 L 71.0125 187.6041 Z" stroke="rgb(31,70,108)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(57,127,196)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="116.7109" y="184.1041" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">5</text>
+<path d="M 162.4094 280.6244 L 253.8062 280.6244 L 253.8062 57.3756 L 162.4094 57.3756 Z" stroke="rgb(31,70,108)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(57,127,196)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="208.1078" y="53.8756" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">12</text>
+<path d="M 253.8062 280.6244 L 345.2031 280.6244 L 345.2031 57.3756 L 253.8062 57.3756 Z" stroke="rgb(31,70,108)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(57,127,196)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="299.5047" y="53.8756" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">12</text>
+<path d="M 345.2031 280.6244 L 436.6000 280.6244 L 436.6000 57.3756 L 345.2031 57.3756 Z" stroke="rgb(31,70,108)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(57,127,196)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="390.9016" y="53.8756" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">12</text>
+<path d="M 436.6000 280.6244 L 527.9969 280.6244 L 527.9969 75.9797 L 436.6000 75.9797 Z" stroke="rgb(31,70,108)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(57,127,196)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="482.2984" y="72.4797" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">11</text>
+<path d="M 527.9969 280.6244 L 619.3938 280.6244 L 619.3938 75.9797 L 527.9969 75.9797 Z" stroke="rgb(31,70,108)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(57,127,196)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="573.6953" y="72.4797" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">11</text>
+<path d="M 619.3937 280.6244 L 710.7906 280.6244 L 710.7906 150.3959 L 619.3937 150.3959 Z" stroke="rgb(31,70,108)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(57,127,196)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="665.0922" y="146.8959" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">7</text>
+<path d="M 710.7906 280.6244 L 802.1875 280.6244 L 802.1875 94.5837 L 710.7906 94.5837 Z" stroke="rgb(31,70,108)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(57,127,196)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="756.4891" y="91.0837" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">10</text>
+</g>
+</svg>

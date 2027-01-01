@@ -1,0 +1,14 @@
+{
+  "version": 7,
+  "canvas": 12,
+  "activeTable": "loan",
+  "workspace": "",
+  "defaults": {},
+  "report": {"active":"0","pages":[{"name":"Page 1","table":"","columns":"0","rows":"0","cards":[],"selected":"0","visuals":[],"filter":null,"slicers":[],"defaults":{},"bookmarks":[],"heading":"","links":[],"tabColour":"","hidden":false,"locked":false}],"parameters":{},"parameterSpecs":{},"settings":{"crossFilter":"true","drillClick":"true","fiscalStart":"January","hoverPages":"true","layout":"top","resetOnSlicer":"true","theme":"Navy"},"themes":{},"columnDefaults":{}},
+  "tables": [
+    {"name":"loan","source":"docs.pbw.assets/tables/loan.parquet","schema":[["loan_id","Series"],["account_id","Series"],["date","Timeline"],["amount","Series"],["duration","Series"],["payments","Series"],["status","Note"]],"steps":[],"preview":"0","undo":[],"redo":[],"numberFormat":{"style":"general","decimals":2,"grouping":true,"negativeParentheses":false,"currency":"CAD","scale":"none"},"columnFormats":{}}
+  ],
+  "relations": [],
+  "titles": {},
+  "origins": {"loan":{"location":"/Users/Shared/EnterpriseBank/loan.csv","rows":0,"delimiter":"","decimal":".","thousands":"","comment":"","missing":[],"dayFirst":false,"header":true,"detect":true,"usualMissing":true}}
+}

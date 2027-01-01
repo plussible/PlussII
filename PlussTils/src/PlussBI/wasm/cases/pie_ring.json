@@ -1,0 +1,26 @@
+{
+ "colour": "#397fc4",
+ "format": {
+  "currency": "USD",
+  "decimals": 2,
+  "grouping": true,
+  "negativeParentheses": false,
+  "scale": "none",
+  "style": "general"
+ },
+ "group": "Region",
+ "kind": "pie",
+ "labels": [
+  "Gross margin",
+  "Total COGS"
+ ],
+ "measure": "Sales",
+ "settings": {
+  "pieHole": "80"
+ },
+ "y": [
+  99.42,
+  168.56
+ ],
+ "z": ""
+}

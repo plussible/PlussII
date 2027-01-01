@@ -3123,10 +3123,12 @@ struct YLabelFit {
             only_radial = false;
             const auto xy = normalize_pairs(payload.x, payload.y);
             const double half_width = 0.5 * columns_bar_width(payload, xy);
+            const auto floor_values = payload.floor ? payload.floor->template items<double>() : std::vector<double>{};
+            const auto start_of = [&](std::size_t i) { return payload.floor ? floor_values[i] : payload.base; };
             for (std::size_t i = 0; i < xy.count; ++i) {
               if (payload.horizontal) {
-                const double x0 = std::min(payload.base, xy.first.at(i));
-                const double x1 = std::max(payload.base, xy.first.at(i));
+                const double x0 = std::min(start_of(i), xy.first.at(i));
+                const double x1 = std::max(start_of(i), xy.first.at(i));
                 const double y0 = xy.second.at(i) - half_width;
                 const double y1 = xy.second.at(i) + half_width;
                 bounds.include(x0, y0);
@@ -3134,8 +3136,8 @@ struct YLabelFit {
               } else {
                 const double x0 = xy.first.at(i) - half_width;
                 const double x1 = xy.first.at(i) + half_width;
-                const double y0 = std::min(payload.base, xy.second.at(i));
-                const double y1 = std::max(payload.base, xy.second.at(i));
+                const double y0 = std::min(start_of(i), xy.second.at(i));
+                const double y1 = std::max(start_of(i), xy.second.at(i));
                 bounds.include(x0, y0);
                 bounds.include(x1, y1);
               }
@@ -4194,6 +4196,39 @@ void add_compound_path(
   list.commands.emplace_back(PathCommand{std::move(points), std::move(subpath_starts), style, closed, list.mark});
 }
 
+// A curve through the points, one cubic piece between neighbours; the slopes follow Fritsch and Carlson, so the curve never rises or falls
+// between two points more than the points do. Points must run in increasing x or in decreasing x.
+std::vector<Point2d> smooth_polyline(const std::vector<Point2d>& points, int pieces = 12) {
+  const std::size_t n = points.size();
+  if (n < 3) return points;
+  std::vector<double> delta(n - 1), slope(n);
+  for (std::size_t i = 0; i + 1 < n; ++i) {
+    const double run = points[i + 1].x - points[i].x;
+    delta[i] = run != 0.0 ? (points[i + 1].y - points[i].y) / run : 0.0;
+  }
+  slope[0] = delta[0];
+  slope[n - 1] = delta[n - 2];
+  for (std::size_t i = 1; i + 1 < n; ++i) slope[i] = delta[i - 1] * delta[i] <= 0.0 ? 0.0 : 0.5 * (delta[i - 1] + delta[i]);
+  for (std::size_t i = 0; i + 1 < n; ++i) {
+    if (delta[i] == 0.0) { slope[i] = slope[i + 1] = 0.0; continue; }
+    const double a = slope[i] / delta[i], b = slope[i + 1] / delta[i], size = a * a + b * b;
+    constexpr double limit = 9.0;   // three times the secant, squared
+    if (size > limit) { const double scale = 3.0 / std::sqrt(size); slope[i] = scale * a * delta[i]; slope[i + 1] = scale * b * delta[i]; }
+  }
+  std::vector<Point2d> out;
+  out.reserve((n - 1) * static_cast<std::size_t>(pieces) + 1);
+  for (std::size_t i = 0; i + 1 < n; ++i) {
+    const double run = points[i + 1].x - points[i].x;
+    for (int k = 0; k < pieces; ++k) {
+      const double t = static_cast<double>(k) / pieces, t2 = t * t, t3 = t2 * t;
+      const double h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
+      out.push_back({points[i].x + t * run, h00 * points[i].y + h10 * run * slope[i] + h01 * points[i + 1].y + h11 * run * slope[i + 1]});
+    }
+  }
+  out.push_back(points.back());
+  return out;
+}
+
 void add_text(
     DrawList& list,
     Point2d anchor,
@@ -4323,6 +4358,25 @@ void add_caption_block(DrawList& list, const Pane& pane, const PaneLayout& layou
       entry.filled = true;
       entry.fill = trace.stroke_explicit() ? trace.stroke_color() : trace.palette_ramp().sample(look().key_swatch_palette_sample);
       entry.stroke = multiply_rgb(entry.fill, look().key_swatch_outline_shade);
+      if (trace.line_key_shown()) {   // a line in the colour of the fill, as thick as the outline of a mark
+        entry.filled = false;
+        entry.stroke = entry.fill;
+        entry.stroke_width = std::max(entry.stroke_width, look().key_line_stroke_pt);
+      }
+    }
+    // A trace that floats and is coloured by direction is keyed by the two directions, not by its own name.
+    if (trace.rise_colour() && trace.fall_colour()) {
+      KeyEntry rise = entry, fall = entry;
+      rise.label = "Increase";
+      rise.filled = fall.filled = true;
+      rise.fill = *trace.rise_colour();
+      fall.label = "Decrease";
+      fall.fill = *trace.fall_colour();
+      rise.stroke = multiply_rgb(rise.fill, look().key_swatch_outline_shade);
+      fall.stroke = multiply_rgb(fall.fill, look().key_swatch_outline_shade);
+      entries.push_back(std::move(rise));
+      entries.push_back(std::move(fall));
+      continue;
     }
     entries.push_back(std::move(entry));
   }
@@ -4728,7 +4782,8 @@ void render_key_box(
     std::string_view title,
     const std::vector<KeyEntry>& entries,
     KeyFrame frame,
-    int columns = 1) {
+    int columns = 1,
+    KeyMarker marker = KeyMarker::Box) {
   if (entries.empty()) {
     return;
   }
@@ -4791,7 +4846,18 @@ void render_key_box(
     const double left = box.x + wrapped.x_offset;
     const double row_y = cursor_y + wrapped.y_offset;
     const double cy = row_y + wrapped.block_height * 0.5;
-    if (entry.filled) {
+    if (entry.filled && marker == KeyMarker::Dot) {
+      // A round dot the height of the box swatch, centred where the swatch would be.
+      const double radius = look().key_swatch_half_height_pt;
+      const double centre = left + kIconSpan * 0.5;
+      std::vector<Point2d> ring;
+      constexpr int kDotSides = 24;
+      for (int side = 0; side < kDotSides; ++side) {
+        const double angle = 2.0 * kPi * static_cast<double>(side) / kDotSides;
+        ring.push_back({centre + radius * std::cos(angle), cy + radius * std::sin(angle)});
+      }
+      add_path(list, std::move(ring), FillStroke{entry.stroke, entry.fill, true, true, look().key_swatch_stroke_pt}, true);
+    } else if (entry.filled) {
       add_path(
           list,
           {
@@ -4943,7 +5009,8 @@ void render_legend(DrawList& list, const Pane& pane, const PaneLayout& layout, s
       {},
       fitted_entries,
       pane.legend_frame(),
-      plan.columns);
+      plan.columns,
+      pane.legend_marker());
 }
 
 // The headline's typography in one place: the drawing, the wrapping and the room it takes all read these, so
@@ -5149,7 +5216,7 @@ void render_legend_dock(
     box.x = std::clamp(box.x, x_min, std::max(x_min, x_max));
   }
 
-  render_key_box(list, studio.theme_tokens(), box, title, fitted_entries, studio.legend_frame(), columns);
+  render_key_box(list, studio.theme_tokens(), box, title, fitted_entries, studio.legend_frame(), columns, studio.legend_marker());
 }
 
 void render_shared_captions(
@@ -5420,15 +5487,22 @@ struct CueLabelPlacer {
   }
 };
 
+// The cues of a planar pane. Bands, inclined lines and pins sit behind the traces; the lines at a value (`rules_pass`) are drawn after
+// the traces, so a vertical or horizontal reference line reads across filled marks as well as empty space.
 void render_planar_cues(
     DrawList& list,
     const Pane& pane,
     const PaneLayout& layout,
     const Bounds2d& bounds,
-    bool radial_only) {
+    bool radial_only,
+    bool rules_pass = false) {
   CueLabelPlacer top_labels;
   CueLabelPlacer left_labels;
-  for (const BandCue& band : pane.bands()) {
+  static const std::vector<BandCue> no_bands;
+  static const std::vector<RuleCue> no_rules;
+  static const std::vector<SlopeCue> no_slopes;
+  static const std::vector<PinCue> no_pins;
+  for (const BandCue& band : rules_pass ? no_bands : pane.bands()) {
     if (band.axis == CueAxis::Z) {
       continue;
     }
@@ -5481,7 +5555,7 @@ void render_planar_cues(
     }
   }
 
-  for (const RuleCue& rule : pane.rules()) {
+  for (const RuleCue& rule : rules_pass ? pane.rules() : no_rules) {
     if (rule.axis == CueAxis::Z) {
       continue;
     }
@@ -5507,7 +5581,7 @@ void render_planar_cues(
     }
   }
 
-  for (const SlopeCue& line : pane.slopes()) {
+  for (const SlopeCue& line : rules_pass ? no_slopes : pane.slopes()) {
     // The part of the line inside the displayed ranges: the span of x where both x and y stay in range.
     double low = bounds.min_x, high = bounds.max_x;
     if (line.slope != 0.0) {
@@ -5530,7 +5604,7 @@ void render_planar_cues(
     }
   }
 
-  for (const PinCue& pin : pane.pins()) {
+  for (const PinCue& pin : rules_pass ? no_pins : pane.pins()) {
     if (pin.anchor.x < bounds.min_x || pin.anchor.x > bounds.max_x || pin.anchor.y < bounds.min_y || pin.anchor.y > bounds.max_y) {
       continue;  // the point is outside the displayed ranges
     }
@@ -6079,12 +6153,24 @@ void render_planar_traces(
           if constexpr (std::is_same_v<Payload, TrendData>) {
             const auto xy = normalize_pairs(payload.x, payload.y);
             std::vector<Point2d> path;
+            Point2d last_mapped{};
+            bool tagged = false;
             auto flush_segment = [&]() {
+              if (trace.smoothed() && !trace.shapes_filled()) path = smooth_polyline(path);
               if (trace.shapes_filled() && path.size() >= 3) {
                 Rgba fill = trace.stroke_color();
                 fill.alpha *= shape_fill_alpha;
                 add_path(list, path, FillStroke{trace.stroke_color(), fill, true, true, trace.stroke_width()}, true);
               } else if (path.size() >= 2) {
+                if (trace.tinted()) {   // the space under the line, down to the bottom of the plot
+                  std::vector<Point2d> under = path;
+                  const double floor = layout.plot.y + layout.plot.height;
+                  under.push_back({path.back().x, floor});
+                  under.push_back({path.front().x, floor});
+                  Rgba tint = trace.stroke_color();
+                  tint.alpha *= look().line_tint_alpha;
+                  add_path(list, std::move(under), FillStroke{tint, tint, false, true, 0.0}, true);
+                }
                 if (static_cast<double>(path.size()) > look().line_decimation_points_per_pt * layout.plot.width) {
                   path = decimate_monotone_polyline(path, look().line_decimation_bucket_pt);
                 }
@@ -6101,11 +6187,24 @@ void render_planar_traces(
                   map_planar_point(xy.first.at(i), xy.second.at(i), pane, bounds, layout.plot, false);
               if (std::isfinite(mapped.x) && std::isfinite(mapped.y)) {
                 path.push_back(mapped);
+                // A point is labelled with its value, above it (Outside) or below it (Inside).
+                add_mark_label(list, pane, trace, xy.second.at(i), mapped, Point2d{mapped.x, mapped.y + 1.0}, false, trace.stroke_color());
+                last_mapped = mapped;
+                tagged = true;
               } else {
                 flush_segment();
               }
             }
             flush_segment();
+            if (trace.end_tagged() && tagged && !trace.label_text().empty()) {
+              // A tag in the colour of the line, the label in white on it, just beyond the last point.
+              const double size = look().mark_label_font_pt;
+              const double width = 0.62 * size * static_cast<double>(trace.label_text().size()) + size, height = 1.5 * size;
+              const double left = last_mapped.x + 0.5 * size, top = last_mapped.y - 0.5 * height;
+              std::vector<Point2d> box{{left, top}, {left + width, top}, {left + width, top + height}, {left, top + height}};
+              add_path(list, std::move(box), FillStroke{trace.stroke_color(), trace.stroke_color(), true, true, 0.0}, true);
+              add_text(list, {left + 0.5 * width, last_mapped.y + 0.35 * size}, trace.label_text(), size, Rgba{1.0F, 1.0F, 1.0F, 1.0F}, TextCommand::Align::Middle);
+            }
           } else if constexpr (std::is_same_v<Payload, CloudData>) {
             const auto cloud = normalize_cloud(payload);
             Range1d color_range{0.0, 1.0};
@@ -6372,21 +6471,72 @@ void render_planar_traces(
               const FilledStyle style = geometry->cols == 1 ? filled_style(trace, palette_fill, look().filled_outline_stroke_pt)
                                                            : FilledStyle{palette_fill, multiply_rgb(palette_fill, look().outline_shade),
                                                                          trace.width_explicit() ? static_cast<double>(trace.stroke_width()) : look().filled_outline_stroke_pt};
-              for (std::int64_t row = 0; row < geometry->rows; ++row) {
-                const auto index = static_cast<std::size_t>(row * geometry->cols + col);
-                polygon.push_back(
-                    map_planar_point(geometry->x[index], geometry->top[index], pane, bounds, layout.plot, false));
+              if (payload.stepped) {
+                // Each value is held from halfway to the previous x to halfway to the next; the ends reach their own x.
+                const auto at = [&](std::int64_t row) { return static_cast<std::size_t>(row * geometry->cols + col); };
+                const auto stairs = [&](const std::vector<double>& heights, std::vector<Point2d>& out, bool forward) {
+                  for (std::int64_t k = 0; k < geometry->rows; ++k) {
+                    const std::int64_t row = forward ? k : geometry->rows - 1 - k;
+                    const double here = geometry->x[at(row)];
+                    const double before = row == 0 ? here : 0.5 * (geometry->x[at(row - 1)] + here);
+                    const double after = row == geometry->rows - 1 ? here : 0.5 * (here + geometry->x[at(row + 1)]);
+                    const Point2d left = map_planar_point(before, heights[at(row)], pane, bounds, layout.plot, false);
+                    const Point2d right = map_planar_point(after, heights[at(row)], pane, bounds, layout.plot, false);
+                    if (forward) { out.push_back(left); out.push_back(right); }
+                    else { out.push_back(right); out.push_back(left); }
+                  }
+                };
+                stairs(geometry->top, polygon, true);
+                stairs(geometry->bottom, polygon, false);
+              } else {
+                std::vector<Point2d> upper, lower;
+                for (std::int64_t row = 0; row < geometry->rows; ++row) {
+                  const auto index = static_cast<std::size_t>(row * geometry->cols + col);
+                  upper.push_back(map_planar_point(geometry->x[index], geometry->top[index], pane, bounds, layout.plot, false));
+                  lower.push_back(map_planar_point(geometry->x[index], geometry->bottom[index], pane, bounds, layout.plot, false));
+                }
+                if (trace.smoothed()) { upper = smooth_polyline(upper); lower = smooth_polyline(lower); }
+                polygon = std::move(upper);
+                polygon.insert(polygon.end(), lower.rbegin(), lower.rend());
               }
-              for (std::int64_t row = geometry->rows - 1; row >= 0; --row) {
-                const auto index = static_cast<std::size_t>(row * geometry->cols + col);
-                polygon.push_back(
-                    map_planar_point(geometry->x[index], geometry->bottom[index], pane, bounds, layout.plot, false));
-              }
+              const auto draw_labels = [&] {
+                // Each point of a band is labelled with the room the band takes there, in the middle of it.
+                for (std::int64_t row = 0; row < geometry->rows; ++row) {
+                  const auto index = static_cast<std::size_t>(row * geometry->cols + col);
+                  const double room = geometry->top[index] - geometry->bottom[index];
+                  if (!std::isfinite(room)) continue;
+                  const Point2d high = map_planar_point(geometry->x[index], geometry->top[index], pane, bounds, layout.plot, false);
+                  const Point2d low = map_planar_point(geometry->x[index], geometry->bottom[index], pane, bounds, layout.plot, false);
+                  std::ostringstream plain;
+                  plain << room;
+                  const double size = look().mark_label_font_pt;
+                  add_text(list, {high.x, 0.5 * (high.y + low.y) + 0.35 * size}, trace.mark_text() ? trace.mark_text()(room) : plain.str(), size,
+                           pane.theme_tokens().foreground(), TextCommand::Align::Middle);
+                }
+              };
               add_path(
                   list,
                   std::move(polygon),
                   FillStroke{style.outline, style.fill, true, true, style.outline_width},
                   true);
+              if (trace.mark_labels() != MarkLabels::None) draw_labels();
+              if (payload.dots) {
+                for (std::int64_t row = 0; row < geometry->rows; ++row) {
+                  const auto index = static_cast<std::size_t>(row * geometry->cols + col);
+                  const Point2d centre = map_planar_point(geometry->x[index], geometry->top[index], pane, bounds, layout.plot, false);
+                  add_path(list, marker_circle(centre, look().spike_head_radius_pt, look().spike_head_segments),
+                           FillStroke{{}, style.outline, false, true, 0.0}, true);
+                }
+              }
+              // The value of each point is written at its top edge when the trace asks for mark labels.
+              if (trace.mark_labels() != MarkLabels::None) {
+                for (std::int64_t row = 0; row < geometry->rows; ++row) {
+                  const auto index = static_cast<std::size_t>(row * geometry->cols + col);
+                  const Point2d tip = map_planar_point(geometry->x[index], geometry->top[index], pane, bounds, layout.plot, false);
+                  const Point2d base = map_planar_point(geometry->x[index], geometry->bottom[index], pane, bounds, layout.plot, false);
+                  add_mark_label(list, pane, trace, geometry->top[index], tip, base, false, style.fill);
+                }
+              }
             }
           } else if constexpr (std::is_same_v<Payload, WhiskData>) {
             const auto geometry = normalize_whisk(payload);
@@ -6451,15 +6601,17 @@ void render_planar_traces(
           } else if constexpr (std::is_same_v<Payload, ColumnsData>) {
             const auto xy = normalize_pairs(payload.x, payload.y);
             const double half_width = 0.5 * columns_bar_width(payload, xy);
-            const FilledStyle style = filled_style(trace, trace.palette_ramp().sample(look().columns_palette_sample), look().columns_outline_stroke_pt);
+            const auto floor_values = payload.floor ? payload.floor->template items<double>() : std::vector<double>{};
+            const auto start_of = [&](std::size_t i) { return payload.floor ? floor_values[i] : payload.base; };
+            const FilledStyle base_style = filled_style(trace, trace.palette_ramp().sample(look().columns_palette_sample), look().columns_outline_stroke_pt);
             for (std::size_t i = 0; i < xy.count; ++i) {
               Point2d p00{};
               Point2d p10{};
               Point2d p11{};
               Point2d p01{};
               if (payload.horizontal) {
-                const double x0 = std::min(payload.base, xy.first.at(i));
-                const double x1 = std::max(payload.base, xy.first.at(i));
+                const double x0 = std::min(start_of(i), xy.first.at(i));
+                const double x1 = std::max(start_of(i), xy.first.at(i));
                 const double y0 = xy.second.at(i) - half_width;
                 const double y1 = xy.second.at(i) + half_width;
                 p00 = map_planar_point(x0, y0, pane, bounds, layout.plot, false);
@@ -6469,12 +6621,19 @@ void render_planar_traces(
               } else {
                 const double x0 = xy.first.at(i) - half_width;
                 const double x1 = xy.first.at(i) + half_width;
-                const double y0 = std::min(payload.base, xy.second.at(i));
-                const double y1 = std::max(payload.base, xy.second.at(i));
+                const double y0 = std::min(start_of(i), xy.second.at(i));
+                const double y1 = std::max(start_of(i), xy.second.at(i));
                 p00 = map_planar_point(x0, y0, pane, bounds, layout.plot, false);
                 p10 = map_planar_point(x1, y0, pane, bounds, layout.plot, false);
                 p11 = map_planar_point(x1, y1, pane, bounds, layout.plot, false);
                 p01 = map_planar_point(x0, y1, pane, bounds, layout.plot, false);
+              }
+              FilledStyle style = base_style;
+              if (trace.rise_colour() && trace.fall_colour()) {
+                const double end = payload.horizontal ? xy.first.at(i) : xy.second.at(i);
+                style.fill = end >= start_of(i) ? *trace.rise_colour() : *trace.fall_colour();
+                style.outline = multiply_rgb(style.fill, look().filled_outline_shade);
+                style.outline.alpha = style.fill.alpha;
               }
               {
               const MarkScope mark(list, i);
@@ -6490,10 +6649,11 @@ void render_planar_traces(
                   true);
               }
               const Point2d base_mid = payload.horizontal
-                  ? map_planar_point(payload.base, xy.second.at(i), pane, bounds, layout.plot, false)
-                  : map_planar_point(xy.first.at(i), payload.base, pane, bounds, layout.plot, false);
+                  ? map_planar_point(start_of(i), xy.second.at(i), pane, bounds, layout.plot, false)
+                  : map_planar_point(xy.first.at(i), start_of(i), pane, bounds, layout.plot, false);
               const Point2d tip_mid = map_planar_point(xy.first.at(i), xy.second.at(i), pane, bounds, layout.plot, false);
-              add_mark_label(list, pane, trace, payload.horizontal ? xy.first.at(i) : xy.second.at(i), tip_mid, base_mid, payload.horizontal, style.fill);
+              const double tip_value = payload.horizontal ? xy.first.at(i) : xy.second.at(i);
+              add_mark_label(list, pane, trace, payload.floor ? tip_value - start_of(i) : tip_value, tip_mid, base_mid, payload.horizontal, style.fill);   // a floating bar is labelled with its step
             }
           } else if constexpr (std::is_same_v<Payload, BucketData>) {
             const auto geometry = bucket_geometry(payload);
@@ -7675,6 +7835,9 @@ DrawList build_draw_list(const Studio& studio) {
       render_planar_traces(list, pane, layout, bounds, radial_only[i], wedge_only[i]);
       if (clip_traces) {
         list.commands.emplace_back(ClipCommand{false, Rect{}});
+      }
+      if (!wedge_only[i]) {
+        render_planar_cues(list, pane, layout, bounds, radial_only[i], true);
       }
       render_scale_guide(list, pane, layout);
       render_legend(list, pane, layout, pane_command_begin);

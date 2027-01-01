@@ -1,0 +1,28 @@
+{
+ "colour": "#397fc4",
+ "format": {
+  "currency": "USD",
+  "decimals": 2,
+  "grouping": true,
+  "negativeParentheses": false,
+  "scale": "none",
+  "style": "general"
+ },
+ "group": "Region",
+ "kind": "waterfall",
+ "labels": [
+  "Gross margin",
+  "Operating expense",
+  "Net profit"
+ ],
+ "measure": "Sales",
+ "settings": {
+  "barWidth": "55"
+ },
+ "y": [
+  99.42,
+  -101.71,
+  -2.29
+ ],
+ "z": ""
+}

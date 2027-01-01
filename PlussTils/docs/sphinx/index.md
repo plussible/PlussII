@@ -36,6 +36,13 @@
 </div>
 
 <div class="pluss-card">
+<span class="card-name">PlussBI editor</span>
+<span class="card-model">Data and plots without code</span>
+<p class="card-desc">Load a table, clean and summarise it, draw plots, and lay them out on pages, in a window that saves everything in one project file.</p>
+<a href="manual/editor.html">Read the editor guide</a>
+</div>
+
+<div class="pluss-card">
 <span class="card-name">Parallel</span>
 <span class="card-model">Many pieces of work at once</span>
 <p class="card-desc">parfor and parmap loops, background tasks with spawn and next, reproducible seeds per iteration, and one setting for the number of threads.</p>
@@ -79,4 +86,5 @@ manual/tils-aux-translate
 manual/tils-aux-scalar-casts
 manual/tils-aux-paths
 manual/view
+manual/editor
 ```

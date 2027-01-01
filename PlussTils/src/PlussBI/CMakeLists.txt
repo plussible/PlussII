@@ -79,6 +79,36 @@ install(TARGETS PlussBI
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 
+set(PLUSSBI_EDITOR_HTML ${PLUSSBI_FRONTEND_DIR}/html/editor.html)
+set(PLUSSBI_EDITOR_CSS ${PLUSSBI_FRONTEND_DIR}/static/css/editor.css)
+set(PLUSSBI_EDITOR_SERVICES ${PLUSSBI_FRONTEND_DIR}/js/services.js)
+set(PLUSSBI_EDITOR_CONTROLS ${PLUSSBI_FRONTEND_DIR}/js/controls.js)
+set(PLUSSBI_EDITOR_JS ${PLUSSBI_FRONTEND_DIR}/js/editor.js)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    ${PLUSSBI_EDITOR_HTML} ${PLUSSBI_EDITOR_CSS} ${PLUSSBI_EDITOR_SERVICES} ${PLUSSBI_EDITOR_CONTROLS} ${PLUSSBI_EDITOR_JS})
+file(READ ${PLUSSBI_EDITOR_HTML} PLUSSBI_EDITOR_HTML_CONTENT)
+file(READ ${PLUSSBI_EDITOR_CSS} PLUSSBI_EDITOR_CSS_CONTENT)
+file(READ ${PLUSSBI_EDITOR_SERVICES} PLUSSBI_EDITOR_SERVICES_CONTENT)
+file(READ ${PLUSSBI_EDITOR_CONTROLS} PLUSSBI_EDITOR_CONTROLS_CONTENT)
+file(READ ${PLUSSBI_EDITOR_JS} PLUSSBI_EDITOR_JS_CONTENT)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/pluss/bi)
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/pluss/bi/editor_assets.h
+"#pragma once\nnamespace pluss::bi::editor_assets {\n"
+"inline constexpr const char* html = R\"PBI_HTML(${PLUSSBI_EDITOR_HTML_CONTENT})PBI_HTML\";\n"
+"inline constexpr const char* css = R\"PBI_CSS(${PLUSSBI_EDITOR_CSS_CONTENT})PBI_CSS\";\n"
+"inline constexpr const char* js = R\"PBI_JS(${PLUSSBI_EDITOR_SERVICES_CONTENT}\n${PLUSSBI_EDITOR_CONTROLS_CONTENT}\n${PLUSSBI_EDITOR_JS_CONTENT})PBI_JS\";\n}\n")
+
+add_executable(pluss_bi_editor runtime/EditorMain.cpp runtime/EditorProject.cpp runtime/Formula.cpp)
+set_target_properties(pluss_bi_editor PROPERTIES OUTPUT_NAME pluss-bi CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+target_include_directories(pluss_bi_editor PRIVATE
+    # Keep generated Series overloads ahead of the source-tree fallback.
+    ${CMAKE_BINARY_DIR}/generated
+    "$<TARGET_PROPERTY:PlussMic,INCLUDE_DIRECTORIES>"
+    ${CMAKE_CURRENT_BINARY_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../../include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/httplib ${CMAKE_SOURCE_DIR}/PlussMic/src)
+target_link_libraries(pluss_bi_editor PRIVATE PlussBI PlussMic PlussPl)
+install(TARGETS pluss_bi_editor RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
 # dashboard_assets.h is generated straight into include/pluss/bi/ above, so
 # it is already covered by whatever installs the rest of that directory --
 # no separate install() rule needed here.

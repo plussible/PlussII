@@ -1,0 +1,28 @@
+{
+ "colour": "#397fc4",
+ "format": {
+  "currency": "CAD",
+  "decimals": 2,
+  "grouping": true,
+  "negativeParentheses": false,
+  "scale": "none",
+  "style": "general"
+ },
+ "group": "Region",
+ "kind": "map",
+ "labels": [
+  "Canada",
+  "France",
+  "Brazil",
+  "Japan"
+ ],
+ "measure": "Sales",
+ "settings": {},
+ "y": [
+  5,
+  9,
+  3,
+  7
+ ],
+ "z": ""
+}

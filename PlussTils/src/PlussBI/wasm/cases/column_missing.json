@@ -1,0 +1,32 @@
+{
+ "colour": "#397fc4",
+ "format": {
+  "currency": "USD",
+  "decimals": 0,
+  "grouping": true,
+  "negativeParentheses": false,
+  "scale": "millions",
+  "style": "currency"
+ },
+ "group": "Region",
+ "kind": "column",
+ "labels": [
+  "North",
+  "South",
+  "East",
+  "West",
+  "Central",
+  "Islands"
+ ],
+ "measure": "Sales",
+ "settings": {},
+ "y": [
+  3200000,
+  null,
+  4100000,
+  950000,
+  null,
+  400000
+ ],
+ "z": ""
+}

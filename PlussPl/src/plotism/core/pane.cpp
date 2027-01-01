@@ -252,6 +252,9 @@ void require_columns_compatible(const ColumnsData& data, std::string_view where)
   if (!(data.width > 0.0 && std::isfinite(data.width))) {
     PLUSS_FAIL(std::string(where) + ": width must be positive and finite");
   }
+  if (data.floor && data.floor->numel() != data.y.numel()) {
+    PLUSS_FAIL(std::string(where) + ": the starts of the bars must have one value for each bar");
+  }
 }
 
 void require_bucket_compatible(const BucketData& data, std::string_view where) {
@@ -993,6 +996,11 @@ Pane& Pane::legend_frame(KeyFrame frame) noexcept {
 
 Pane& Pane::legend_shape(KeyShape shape) noexcept {
   legend_shape_ = shape;
+  return *this;
+}
+
+Pane& Pane::legend_marker(KeyMarker marker) noexcept {
+  legend_marker_ = marker;
   return *this;
 }
 

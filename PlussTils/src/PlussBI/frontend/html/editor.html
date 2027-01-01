@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PlussBI</title>
+  <link rel="stylesheet" href="/assets/editor.css">
+  <script defer src="/assets/editor.js"></script>
+</head>
+<body>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="icon-undo" viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 0 12"/></symbol>
+    <symbol id="icon-redo" viewBox="0 0 24 24"><path d="m15 7 5 5-5 5m5-5H10a6 6 0 0 0 0 12"/></symbol>
+    <symbol id="icon-save" viewBox="0 0 24 24"><path d="M4 4h13l3 3v13H4zM7 4v6h9V4M7 20v-7h10v7"/></symbol>
+    <symbol id="icon-export" viewBox="0 0 24 24"><path d="M12 3v13m-4-4 4 4 4-4M5 17v4h14v-4"/></symbol>
+    <symbol id="icon-magnify" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></symbol>
+    <symbol id="icon-report" viewBox="0 0 24 24"><path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8"/></symbol>
+    <symbol id="icon-grid" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 10h18M9 4v16"/></symbol>
+    <symbol id="icon-steps" viewBox="0 0 24 24"><path d="M5 5h14M5 12h14M5 19h14M3 5h0M3 12h0M3 19h0"/></symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M21 4a6 6 0 0 1-8 7l-8.2 8.2a2.1 2.1 0 0 1-3-3L10 8a6 6 0 0 1 7-8l-3.6 3.6 1.9 1.9z"/></symbol>
+    <symbol id="icon-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v11H3zM9 21v-8h6v8"/></symbol>
+    <symbol id="icon-chevron-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+    <symbol id="icon-style" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M8 14v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="icon-page" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="icon-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="icon-tools" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M9 4v6m6 4v6"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></symbol>
+  </svg>
+  <header class="topbar">
+    <div class="brand"><span class="brand-name">Pluss<span>BI</span></span></div>
+    <div class="top-context"><span class="context-label">LOCAL WORKSPACE</span><span id="top-project-name">Untitled project</span></div>
+    <div class="actions"><button id="undo" type="button" class="icon-button" aria-label="Undo" title="Undo"><svg><use href="#icon-undo"/></svg></button><button id="redo" type="button" class="icon-button" aria-label="Redo" title="Redo"><svg><use href="#icon-redo"/></svg></button><span class="action-separator"></span><button id="save" type="button" class="icon-button primary" aria-label="Save project" title="Save project"><svg><use href="#icon-save"/></svg></button><button id="export" type="button" class="icon-button" aria-label="Export view" title="Export view"><svg><use href="#icon-export"/></svg></button></div>
+  </header>
+  <main class="layout">
+    <nav class="rail" aria-label="Workspace navigation"><a class="rail-icon" href="#view" title="Pages" aria-label="Pages"><svg><use href="#icon-report"/></svg></a><a class="rail-icon active" href="#data-view" title="Data view" aria-label="Data view"><svg><use href="#icon-grid"/></svg></a><a id="project-link" class="rail-icon" href="#steps" title="Project steps" aria-label="Project steps"><svg><use href="#icon-steps"/></svg></a><a class="rail-icon" href="#settings" title="Settings" aria-label="Settings"><svg><use href="#icon-settings"/></svg></a></nav>
+    <aside class="sidebar" id="workspace-home" aria-label="Project browser">
+      <div class="side-heading"><span class="eyebrow">WORKSPACE</span><h1>Project</h1></div>
+      <div class="side-search"><label for="workspace-search">Search loaded rows</label><input id="workspace-search" type="search" placeholder="Search loaded rows"></div>
+      <details class="side-section" data-section="sources" open><summary class="side-section-title">DATA SOURCES <span id="source-count">0</span></summary><div id="sources" class="sources" aria-label="Workspace tables"></div><button type="button" id="csv" class="source-item file-button"><span class="source-glyph">＋</span><span>Add table (CSV or Excel)</span></button></details>
+      <details id="project-pages" class="side-section" data-section="pages" open hidden>
+        <summary class="side-section-title">PAGES <span id="page-count"></span></summary>
+        <div class="side-search"><input id="page-search" type="search" aria-label="Search pages" placeholder="Search pages"></div>
+        <div id="page-list" class="suggestions" role="listbox" aria-label="Project pages"></div>
+      </details>
+      <details id="project-columns" class="side-section side-columns" data-section="columns" open hidden>
+        <summary class="side-section-title">COLUMNS <span id="column-count">0</span></summary>
+        <p id="column-summary" class="column-summary"></p>
+        <ul id="column-list" class="column-list" aria-label="Columns of the selected table"></ul>
+      </details>
+      <div class="side-foot" id="save-status" role="status">Local project · Data stays on this computer</div>
+    </aside>
+    <section class="workspace" id="data-view" aria-label="Workspace">
+      <nav class="workspace-toolbar" aria-label="Workspace ribbon">
+        <div class="ribbon-tabs" aria-label="Ribbon sections"><button id="ribbon-file" class="ribbon-tab file-tab" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="file-menu">File</button><button id="ribbon-home" class="ribbon-tab active" type="button" aria-pressed="true">Home</button><button id="ribbon-data" class="ribbon-tab" type="button" aria-pressed="false">Data</button><button id="ribbon-models" class="ribbon-tab" type="button" aria-pressed="false">Models</button><button id="ribbon-plot" class="ribbon-tab" type="button" aria-pressed="false">Visuals</button><button id="ribbon-insert" class="ribbon-tab" type="button" aria-pressed="false">Insert</button><button id="ribbon-view" class="ribbon-tab" type="button" aria-pressed="false">View</button></div>
+        <div class="ribbon-strip">
+          <button id="ribbon-previous" class="ribbon-arrow" type="button" aria-label="Show previous commands" title="Previous commands" hidden>
+            <svg aria-hidden="true"><use href="#icon-chevron-down"/></svg>
+          </button>
+          <div class="file-menu" id="file-menu" role="menu" aria-label="File" hidden>
+            <button id="file-new" type="button" role="menuitem">New…</button>
+            <button id="file-open" type="button" role="menuitem">Open…</button>
+            <div class="menu-sub"><button id="file-recent" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false">Open recent<span class="menu-arrow" aria-hidden="true"></span></button><div class="menu-flyout" id="file-recent-menu" role="menu" aria-label="Open recent" hidden></div></div>
+            <hr role="separator">
+            <button id="file-save" type="button" role="menuitem">Save</button>
+            <button id="file-saveas" type="button" role="menuitem">Save as…</button>
+            <button id="convert" type="button" role="menuitem">Package</button>
+            <hr role="separator">
+            <button id="file-export" type="button" role="menuitem">Export…</button>
+            <div class="menu-sub"><button id="file-share-menu" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false">Share<span class="menu-arrow" aria-hidden="true"></span></button><div class="menu-flyout" id="file-share-flyout" role="menu" aria-label="Share" hidden><button id="file-share" type="button" role="menuitem">As one interactive file</button><button id="file-share-audience" type="button" role="menuitem">One file for each value…</button></div></div>
+            <hr role="separator">
+            <button id="file-refresh" type="button" role="menuitem">Refresh data…</button>
+          </div>
+          <div class="ribbon-commands" id="ribbon-home-commands" aria-label="Home commands"><button id="toolbar-filter" type="button">Filter</button><button id="toolbar-sort" type="button">Sort</button><button id="toolbar-clean" type="button">Clean</button><button id="toolbar-append" type="button" title="Append rows, keep results as tables and remove tables">Tables</button></div>
+          <div class="ribbon-commands" id="ribbon-data-commands" aria-label="Data commands" hidden><button id="view-data" type="button" class="active" aria-pressed="true">Data view</button><button id="view-quality" type="button" aria-pressed="false">Data quality</button><button id="view-relations" type="button" aria-pressed="false">Relations</button><button id="toolbar-number-format" data-panel="format-panel" type="button">Format</button><button id="toolbar-calculate" type="button">Assign</button><button id="toolbar-summarize" type="button">Summarize</button><button id="toolbar-operations" type="button">Operations</button><button id="toolbar-formula" type="button">Formula</button></div>
+          <div class="ribbon-commands" id="ribbon-models-commands" aria-label="Model commands" hidden><button id="toolbar-regression" type="button" title="Fit a regression and read its coefficients and statistics">Regression</button><button id="toolbar-classification" type="button" title="Fit a yes-or-no model and score it: accuracy, confusion matrix, ROC curve">Classification</button><button id="toolbar-predictions" type="button" title="Add the fitted values or residuals of a regression as a column">Predictions</button><button id="toolbar-forecast" type="button" title="Split a column into trend and seasonal parts, or forecast its next periods with a confidence band">Forecast</button></div>
+          <div class="ribbon-commands" id="ribbon-plot-commands" aria-label="Plot commands" hidden>
+            <button id="plot-gallery-command" type="button">Gallery</button>
+            <button id="plot-ask-command" type="button" aria-controls="ask-section">Ask</button>
+            <button id="plot-style-command" type="button" aria-controls="plot-style" aria-pressed="false">Style</button>
+          </div>
+          <div class="ribbon-commands" id="ribbon-insert-commands" aria-label="Insert commands" hidden><button id="card-tools" type="button" aria-expanded="false" aria-haspopup="dialog">Card</button><button id="container-tools" type="button" aria-expanded="false" aria-haspopup="dialog">Section</button></div>
+          <div class="ribbon-commands" id="ribbon-view-commands" aria-label="View commands" hidden>
+            <button type="button" data-page-action="add">New page</button>
+            <button type="button" data-page-action="addCanvas" title="A page of sections that sit side by side and one above the next, each holding cards">Canvas page</button>
+            <button id="canvas-blink" type="button" title="Make the borders of the sections blink for a few seconds" hidden>Show sections</button>
+            <button id="plot-layout" type="button" aria-expanded="false" aria-haspopup="dialog">Layout</button>
+            <button id="show-page-filter" type="button" aria-controls="page-filter-section">Page filter</button>
+            <button id="show-slicers" type="button" aria-controls="slicers-section">Slicers</button><button id="show-interactions" type="button" aria-controls="interactions-section">Interactions</button>
+            <button id="clear-page-filter" type="button" hidden>Clear</button>
+          </div>
+          <button id="ribbon-next" class="ribbon-arrow" type="button" aria-label="Show more commands" title="More commands" hidden>
+            <svg aria-hidden="true"><use href="#icon-chevron-down"/></svg>
+          </button>
+        </div>
+      </nav>
+      <section id="report-view" aria-label="Page canvas" hidden>
+        <div class="report-stage">
+          <article id="report-canvas" role="tabpanel" tabindex="0">
+            <header class="report-heading">
+              <div><span class="eyebrow" id="report-source"></span><h2 id="report-title"></h2></div>
+              <span id="report-position"></span>
+            </header>
+            <p id="report-message" role="status"></p>
+            <div id="report-visuals" hidden></div>
+            <template id="plot-template">
+             <section class="plot-tile" tabindex="0">
+              <button type="button" class="plot-move" draggable="true" title="Move plot · Drag or use arrow keys" aria-label="Move plot with arrow keys">⠿</button>
+              <button type="button" class="plot-remove" title="Remove plot" aria-label="Remove plot">×</button>
+              <div class="report-metrics"></div>
+              <figure class="report-chart">
+                <figcaption></figcaption>
+                <button type="button" class="icon-button chart-format-shortcut" aria-label="Style chart" title="Plot style"><svg aria-hidden="true"><use href="#icon-tools"/></svg></button>
+                <button type="button" class="icon-button chart-expand" aria-label="Enlarge chart" title="Enlarge chart" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#icon-magnify"/></svg></button>
+                <img alt="" draggable="false">
+              </figure>
+              <button type="button" class="plot-resize" title="Resize plot · Drag or use arrow keys · Double-click to reset" aria-label="Resize plot with arrow keys, Enter to reset">◢</button>
+             </section>
+            </template>
+          </article>
+        </div>
+        <div class="report-footer">
+          <button type="button" id="page-previous" aria-label="Scroll pages left" hidden>‹</button>
+          <button type="button" id="page-next" aria-label="Scroll pages right" hidden>›</button>
+          <div id="page-tabs" role="tablist" aria-label="Pages"></div>
+          <button type="button" data-page-action="add" title="New page" aria-label="New page">+</button>
+        </div>
+      </section>
+      <div class="workspace-head"><div><div class="breadcrumb">Workspace <span>›</span> Data <span>›</span> <strong id="crumb-table">Untitled</strong></div><h2 id="table-name">Your data view</h2></div><div class="head-actions"><button id="steps-open" type="button" class="subtle steps-open" popovertarget="project-steps" title="The steps applied to this table, in order">Applied steps <span id="step-count" class="count-badge">0</span></button><span class="badge">Local editor</span></div></div>
+      <div id="project-steps" class="steps-popover" popover aria-label="Applied steps"><div class="steps-popover-head"><strong>Applied steps</strong><button id="show-final" type="button" class="subtle">Show final view</button></div><p id="steps-popover-empty" class="empty" hidden>No steps yet. Filter, sort, clean or calculate and they appear here in order.</p><ol id="steps" class="steps"></ol></div>
+      <div class="view-tabs"><span id="view-title" class="view-tab active">Data view</span><span id="view-description" class="view-hint">Inspect and prepare your dataset</span></div>
+      <div id="measures" class="measures" aria-label="Saved measures" hidden></div>
+      <div id="preview" class="preview"><p class="empty">Import a CSV or Excel file to start exploring your data.</p></div>
+      <div id="grid-status" class="grid-status" role="status" aria-live="polite" hidden></div>
+      <div id="quality" class="quality-view" hidden></div>
+      <div id="relations-view" class="relations-view" hidden>
+        <p id="relations-empty" class="empty" hidden>Add two or more tables to link them by the columns they share.</p>
+        <div id="relations-stage" class="relations-stage"><svg id="relations-lines" class="relations-lines" aria-hidden="true"></svg><div id="relations-cards" class="relations-cards"></div></div>
+      </div>
+      <div id="steps-view" class="quality-view" hidden><p id="steps-empty" class="empty">No steps yet. Filter, sort, clean or calculate and they appear here in order.</p><ol id="steps-list" class="steps steps-wide"></ol></div>
+      <div class="path" id="project-path"></div>
+    </section>
+    <aside class="inspector" aria-label="Workspace tools">
+      <div class="inspector-content" id="plot-style" tabindex="-1" hidden>
+        <div class="inspector-head">
+          <span class="eyebrow">PLOT</span><h2>Style</h2>
+          <div class="tool-body tool-actions">
+            <button type="submit" form="chart-format" class="tool-action" id="chart-apply">Apply</button>
+            <button type="button" id="chart-reset" title="Restore default formatting">Reset</button>
+          </div>
+          <p id="chart-hint" hidden></p>
+        </div>
+        <form id="chart-format" class="inspector-scroll tool-body" aria-label="Chart formatting">
+          <fieldset id="chart-fields" disabled></fieldset>
+        </form>
+      </div>
+      <div class="inspector-content" id="relations-inspector" tabindex="-1" hidden>
+        <div class="inspector-head"><span class="eyebrow">RELATIONS</span><h2>Link tables</h2><p>A link says which column of one table matches which column of another. It describes the data, and fills in the keys when you join the two.</p></div>
+        <div class="inspector-scroll tool-body" aria-label="Relations">
+          <section class="tool-section">
+            <h3>Links</h3>
+            <p id="relation-none">No links yet.</p>
+            <ol id="relation-list" class="relation-list"></ol>
+          </section>
+          <section class="tool-section">
+            <h3>Layout</h3>
+            <p>Tables are placed by their links. Drag a card by its header to move it.</p>
+            <button id="relations-tidy" type="button">Tidy layout</button>
+          </section>
+          <section class="tool-section">
+            <h3>Suggested</h3>
+            <p id="suggestion-none">No more links suggested.</p>
+            <ol id="relation-suggestions" class="relation-list"></ol>
+          </section>
+          <section class="tool-section">
+            <h3>New link</h3>
+            <form id="relation-form">
+              <label for="relation-left">From table</label><select id="relation-left"></select>
+              <label for="relation-left-key">Column</label><select id="relation-left-key"></select>
+              <label for="relation-right">To table</label><select id="relation-right"></select>
+              <label for="relation-right-key">Column</label><select id="relation-right-key"></select>
+              <button type="submit" class="tool-action">Add link</button>
+            </form>
+          </section>
+        </div>
+      </div>
+      <div class="inspector-content" id="file-inspector" tabindex="-1" hidden>
+        <div class="inspector-head"><span class="eyebrow">FILE</span><h2 id="file-title">Open</h2><p id="file-hint"></p></div>
+        <div class="inspector-scroll tool-body" aria-label="File">
+          <section class="tool-section" id="file-recent-section" hidden>
+            <h3>Recent projects</h3><ol id="file-recent-list" class="layer-list"></ol>
+          </section>
+          <section class="tool-section" id="web-section" hidden>
+            <h3>Web address</h3>
+            <form id="web-add" class="inline-form"><label for="web-address">Address of a table file</label><input id="web-address" type="url" autocomplete="off" spellcheck="false" placeholder="https://…"><button type="submit">Add</button></form>
+          </section>
+          <section class="tool-section" id="file-upload-section" hidden>
+            <h3>Upload instead</h3>
+            <p>The file browser reads straight from this computer. To send a file from the browser instead:</p>
+            <button type="button" id="file-upload" class="tool-action">Upload from the browser…</button>
+          </section>
+          <section class="tool-section" id="file-folder-section">
+            <h3>Folder</h3>
+            <form id="file-goto" class="inline-form"><label for="file-path">Go to folder</label><input id="file-path" autocomplete="off" spellcheck="false" placeholder="Paste a folder path"><button type="submit">Go</button></form>
+            <p id="file-dir"></p>
+            <ol id="file-list" class="layer-list"></ol>
+          </section>
+          <section class="tool-section" id="file-name-section" hidden>
+            <h3>Name</h3>
+            <form id="file-form"><label for="file-name">Project name</label><input id="file-name" autocomplete="off" spellcheck="false"><button type="submit" class="tool-action" id="file-go">Save</button></form>
+          </section>
+        </div>
+      </div>
+      <div class="inspector-content" id="layers-inspector" tabindex="-1" hidden>
+        <div class="inspector-head"><span class="eyebrow">PAGE</span><h2>Layers</h2><p id="layers-hint">The plots on this page, in order.</p></div>
+        <div class="inspector-scroll tool-body" aria-label="Layers"><ol id="layer-list" class="layer-list"></ol></div>
+      </div>
+      <div class="inspector-content" id="report-inspector" tabindex="-1" hidden>
+        <div class="inspector-head"><span class="eyebrow" id="page-context">VIEW</span><h2 id="visual-title">Page settings</h2><p id="page-table" hidden></p></div>
+        <div class="inspector-scroll tool-body" aria-label="Visual options">
+          <section class="tool-section" id="page-filter-section" aria-labelledby="page-filter-title" data-collapsed hidden>
+            <h3 id="page-filter-title">Page filter</h3>
+            <form id="page-filter">
+              <fieldset>
+                <div id="page-filter-column"></div>
+                <label for="page-relation">Condition</label>
+                <select id="page-relation"></select>
+                <div id="page-filter-value"></div>
+                <button type="submit" class="tool-action">Apply</button>
+              </fieldset>
+            </form>
+          </section>
+          <section class="tool-section" id="ask-section" aria-labelledby="ask-title" data-collapsed hidden>
+            <h3 id="ask-title">Ask a question</h3>
+            <p>Name the columns and say what to work out, such as “total Revenue by Country”, “top 5 ProductName by Profit”, “average Revenue by Month as a line” or “how many rows by Category as a pie”. The plot that answers it is added to the page.</p>
+            <form id="ask-form">
+              <label for="ask-question">Question</label>
+              <input id="ask-question" type="text" autocomplete="off" spellcheck="false" maxlength="256">
+              <button type="submit" class="tool-action">Add the answer</button>
+            </form>
+          </section>
+          <section class="tool-section" id="slicers-section" aria-labelledby="slicers-title" data-collapsed hidden>
+            <h3 id="slicers-title">Slicers</h3>
+            <form id="slicer-add">
+              <fieldset>
+                <div id="slicer-column"></div>
+                <label class="check"><input type="checkbox" id="slicer-list-values"> Pick number values from a list</label>
+                <button type="submit" class="tool-action">Add slicer</button>
+              </fieldset>
+            </form>
+            <div id="slicer-list"></div>
+          </section>
+          <section class="tool-section" id="interactions-section" aria-labelledby="interactions-title" data-collapsed hidden>
+            <h3 id="interactions-title">Interactions</h3>
+            <section class="tool-subsection" aria-labelledby="cross-filter-title">
+              <h4 id="cross-filter-title">Cross-filter</h4>
+              <p>Click a bar or slice to show only its rows in the other plots on this page. Click it again, or an empty part of the plot, to let go. Hold Shift to pick several.</p>
+              <p id="pick-summary" role="status">Nothing selected.</p>
+              <button type="button" class="tool-action" id="pick-clear" disabled>Clear selection</button>
+            </section>
+            <section class="tool-subsection" aria-labelledby="drill-title">
+              <h4 id="drill-title">Drill</h4>
+              <p>Give the selected plot levels, broadest first, such as year, quarter and month. A click on a bar then opens that value at the next level.</p>
+              <div id="drill-column"></div>
+              <button type="button" class="tool-action" id="drill-add">Add level</button>
+              <ol id="drill-levels" aria-label="Levels of the selected plot"></ol>
+              <button type="button" class="tool-action" id="drill-apply" disabled>Set levels</button>
+              <button type="button" class="tool-action" id="drill-remove" disabled>Remove levels</button>
+              <p id="drill-path" role="status">Not drilled.</p>
+              <button type="button" class="tool-action" id="drill-up" disabled>Drill up</button>
+              <button type="button" class="tool-action" id="drill-reset" disabled>Show all levels</button>
+            </section>
+            <section class="tool-subsection" aria-labelledby="hover-title">
+              <h4 id="hover-title">Hover page</h4>
+              <p>Show another page of the same table when the pointer rests on a bar or slice of the selected plot. It is drawn for the rows of that mark.</p>
+              <label for="hover-page">Page</label>
+              <select id="hover-page" aria-label="Hover page"></select>
+              <button type="button" class="tool-action" id="hover-set">Set hover page</button>
+            </section>
+            <section class="tool-subsection" aria-labelledby="bookmarks-title">
+              <h4 id="bookmarks-title">Bookmarks</h4>
+              <p>Save the page as it is now, with its filters, slicers, selection and drill position, and come back to it by name.</p>
+              <form id="bookmark-add">
+                <label for="bookmark-name">Name</label>
+                <input id="bookmark-name" type="text" autocomplete="off" maxlength="64">
+                <button type="submit" class="tool-action">Save bookmark</button>
+              </form>
+              <ul id="bookmark-list" aria-label="Bookmarks of this page"></ul>
+            </section>
+            <section class="tool-subsection" aria-labelledby="heading-title">
+              <h4 id="heading-title">Page heading</h4>
+              <p>A title over the page in the shared file. Write a column name in braces, such as {ProductName}, and the heading shows the one value of that column the page is showing, or All.</p>
+              <form id="heading-form">
+                <label for="heading-text">Heading</label>
+                <input id="heading-text" type="text" autocomplete="off" maxlength="160">
+                <button type="submit" class="tool-action">Save heading</button>
+              </form>
+            </section>
+            <section class="tool-subsection" aria-labelledby="buttons-title">
+              <h4 id="buttons-title">Page buttons</h4>
+              <p>A button over the page that opens another page. It can carry the value picked in one column, so the page it opens shows only that value. Leave the name empty to add no button: the value is then carried when the page is opened from its tab.</p>
+              <form id="button-add">
+                <label for="button-label">Name</label>
+                <input id="button-label" type="text" autocomplete="off" maxlength="64">
+                <label for="button-target">Opens</label>
+                <select id="button-target"></select>
+                <label for="button-icon">Icon</label>
+                <select id="button-icon"></select>
+                <label for="button-carry">Carry the picked value of</label>
+                <select id="button-carry"></select>
+                <button type="submit" class="tool-action">Add button</button>
+              </form>
+              <ul id="button-list" aria-label="Buttons of this page"></ul>
+            </section>
+            <section class="tool-subsection" aria-labelledby="parameters-title">
+              <h4 id="parameters-title">Parameters</h4>
+              <p>A named value for the whole project. Write @name in a page filter, a conditional formatting value, a target, or a multiplier, and change the value here to see every plot follow. A number moves along a slider; a choice picks one of its options, and can set the grouping or the value of the selected plot.</p>
+              <form id="parameter-add">
+                <label for="parameter-name">Name</label>
+                <input id="parameter-name" type="text" autocomplete="off" maxlength="64">
+                <label for="parameter-kind">Kind</label>
+                <select id="parameter-kind"><option value="text">Text</option><option value="number">Number</option><option value="choice">Choice</option></select>
+                <label for="parameter-value">Value</label>
+                <input id="parameter-value" type="text" autocomplete="off">
+                <label for="parameter-options" data-for="choice">Options, separated by commas</label>
+                <input id="parameter-options" data-for="choice" type="text" autocomplete="off">
+                <label for="parameter-low" data-for="number">From</label>
+                <input id="parameter-low" data-for="number" type="text" inputmode="decimal" autocomplete="off">
+                <label for="parameter-high" data-for="number">To</label>
+                <input id="parameter-high" data-for="number" type="text" inputmode="decimal" autocomplete="off">
+                <label for="parameter-step" data-for="number">Step</label>
+                <input id="parameter-step" data-for="number" type="text" inputmode="decimal" autocomplete="off">
+                <button type="submit" class="tool-action">Set parameter</button>
+              </form>
+              <ul id="parameter-list" aria-label="Parameters of this project"></ul>
+            </section>
+          </section>
+          <section class="tool-section" id="page-style-section" aria-labelledby="page-style-title" data-collapsed hidden>
+            <h3 id="page-style-title">Page style</h3>
+            <p>Defaults for every visual on this page. They sit between the project's defaults and each visual's own style.</p>
+            <form id="page-style-form" aria-label="Page style">
+              <fieldset id="page-style-fields"></fieldset>
+              <button type="submit" class="tool-action">Apply</button>
+              <button type="button" class="tool-action" id="page-style-reset">Reset</button>
+            </form>
+          </section>
+          <section class="tool-section" id="box-style-section" aria-labelledby="box-style-title" hidden>
+            <h3 id="box-style-title">Selected box</h3>
+            <p id="box-style-target"></p>
+            <form id="box-style-form" aria-label="Style of the focused box"><fieldset id="box-style-fields"></fieldset></form>
+          </section>
+          <button type="button" class="tool-action" id="open-plot" data-open-plot>Plot</button>
+          <section class="tool-section" id="plot-binding" aria-labelledby="plot-heading-charts" hidden>
+            <h3 id="plot-heading-charts">Charts</h3>
+            <div id="plot-gallery" class="plot-gallery" hidden>
+              <label for="gallery-search">Search plot kinds</label>
+              <input id="gallery-search" type="search" placeholder="Search plot kinds">
+              <div id="gallery-grid"></div>
+            </div>
+            <form id="page-bind" hidden>
+              <p id="plot-description"></p>
+              <div id="page-fields"></div>
+              <button type="submit" class="tool-action">Apply</button>
+              <button type="submit" class="tool-action" id="plot-add" hidden>+ Add plot</button>
+              <button type="button" class="tool-action" id="card-layout-copy" hidden title="Copy this card's lines, text boxes and trend box to every other number card on the page">Same layout for the other cards</button>
+            </form>
+          </section>
+        </div>
+      </div>
+      <div class="inspector-content" id="data-inspector">
+      <div class="inspector-head"><span class="eyebrow">TOOLS</span><h2>Shape data</h2><button id="tool-menu-trigger" type="button" aria-haspopup="menu" aria-expanded="false">Filter rows <svg aria-hidden="true"><use href="#icon-chevron-down"/></svg></button><div id="tool-menu" class="tool-menu" popover="auto" role="menu" aria-label="Choose a tool"></div><p>Choose a tool to work with this table.</p></div>
+      <div class="inspector-scroll" id="inspector-scroll" role="region" aria-label="Tool options" tabindex="0">
+        <details id="filter-panel" data-command="filter" class="tool-panel" open>
+          <summary>Filter rows</summary>
+          <div class="tool-body">
+            <section class="tool-section" aria-labelledby="section-filter-criteria">
+              <h3 id="section-filter-criteria">Filter criteria</h3>
+              <label for="column">Column</label>
+              <select id="column" data-searchable></select>
+              <label for="relation">Condition</label>
+              <select id="relation"></select>
+              <div id="filter-value"></div>
+              <button id="apply" type="button" class="tool-action">Apply</button>
+              <button id="cancel-edit" type="button" hidden>Cancel edit</button>
+            </section>
+          </div>
+        </details>
+        <details data-command="sort" class="tool-panel" hidden>
+          <summary>Sort rows</summary>
+          <div class="tool-body">
+            <section class="tool-section" aria-labelledby="section-sort-order">
+              <h3 id="section-sort-order">Sort order</h3>
+              <form id="sort-form" data-operations="sort">
+                <div data-fields></div>
+                <p role="status"></p>
+                <button type="submit" class="tool-action">Apply</button>
+              </form>
+            </section>
+          </div>
+        </details>
+        <details id="columns-panel" class="tool-panel" hidden>
+          <summary>Choose columns</summary>
+          <div class="tool-body">
+            <section class="tool-section" aria-labelledby="section-column-selection">
+              <h3 id="section-column-selection">Column selection</h3>
+              <label for="keep-columns">Keep columns</label>
+              <select id="keep-columns" multiple size="5" aria-describedby="columns-help"></select>
+              <p id="columns-help">Hold Command or Ctrl to select several.</p>
+              <button id="select-columns" type="button" class="tool-action">Keep selected columns</button>
+            </section>
+          </div>
+        </details>
+        <details data-command="clean" class="tool-panel" hidden>
+          <summary>Clean data</summary>
+          <div class="tool-body">
+            <section class="tool-section" aria-labelledby="section-missing-values">
+              <h3 id="section-missing-values">Missing values</h3>
+              <p>NaN and infinity are distinct from null.</p>
+              <form id="missing-form" data-operations data-category="missing">
+                <label for="missing-id">Operation</label>
+                <select id="missing-id" data-operation-select></select>
+                <div data-fields></div>
+                <p role="status"></p>
+                <button type="submit" class="tool-action">Apply</button>
+              </form>
+            </section>
+            <section class="tool-section" aria-labelledby="section-nonfinite">
+              <h3 id="section-nonfinite">Nonfinite values</h3>
+              <form id="nonfinite-form" data-operations data-category="nonfinite">
+                <label for="nonfinite-id">Operation</label>
+                <select id="nonfinite-id" data-operation-select></select>
+                <div data-fields></div>
+                <p role="status"></p>
+                <button type="submit" class="tool-action">Apply</button>
+              </form>
+            </section>
+            <section class="tool-section" aria-labelledby="section-clean-text">
+              <h3 id="section-clean-text">Spaces and letter case</h3>
+              <p>Trim spaces around a text, change its letter case or replace a piece of it. The result goes in a new column, or replaces the column when you give it the same name.</p>
+              <form id="clean-text-form" data-operations data-category="clean_text">
+                <label for="clean-text-id">Operation</label>
+                <select id="clean-text-id" data-operation-select></select>
+                <div data-fields></div>
+                <p role="status"></p>
+                <button type="submit" class="tool-action">Apply</button>
+              </form>
+            </section>
+            <section class="tool-section" aria-labelledby="section-duplicates">
+              <h3 id="section-duplicates">Duplicates</h3>
+              <form id="duplicates-form" data-operations="duplicates">
+                <div data-fields></div>
+                <p role="status"></p>
+                <button type="submit" class="tool-action">Remove duplicate rows</button>
+              </form>
+            </section>
+          </div>
+        </details>
+        <details data-command="calculate" data-focus="formula-name" class="tool-panel" id="calculate-panel" hidden>
+          <summary>Assign</summary>
+        </details>
+        <details data-command="append" class="tool-panel" hidden>
+          <summary>Tables</summary>
+          <div class="tool-body">
+            <section class="tool-section" aria-labelledby="section-append">
+              <h3 id="section-append">Append rows</h3>
+              <p>Add the rows of another table that has the same columns, such as one file per year. The other table is used as it was loaded. To add columns instead, use Join tables.</p>
+              <form id="append-form">
+                <label for="append-table">Other table</label>
+                <select id="append-table"></select>
+                <button type="submit" class="tool-action">Append</button>
+              </form>
+            </section>
+            <section class="tool-section" aria-labelledby="section-title-table">
+              <h3 id="section-title-table">Table title</h3>
+              <p>Give a table a friendlier title. The data view and the lists show the title; the Data sources list also keeps the table's own name under it. Relations, joins and formulas still use the name. Leave the title empty to go back to the name.</p>
+              <form id="title-table-form">
+                <label for="title-table">Table</label>
+                <select id="title-table"></select>
+                <label for="title-text">Title</label>
+                <input id="title-text" type="text" maxlength="160" autocomplete="off">
+                <button type="submit" class="tool-action">Set title</button>
+              </form>
+            </section>
+            <section class="tool-section" aria-labelledby="section-remove-table">
+              <h3 id="section-remove-table">Remove a table</h3>
+              <p>Take a table out of the workspace, with its relations and its stored copy. A page that shows it keeps it from being removed.</p>
+              <form id="remove-table-form">
+                <label for="remove-table">Table</label>
+                <select id="remove-table"></select>
+                <button type="submit" class="tool-action">Remove</button>
+              </form>
+            </section>
+            <section class="tool-section" aria-labelledby="section-keep">
+              <h3 id="section-keep">Keep as a table</h3>
+              <p>Make the table as it looks now, with every step applied, a new table. Relations and joins then use its new columns.</p>
+              <form id="keep-form">
+                <label for="keep-name">Table name</label>
+                <input id="keep-name" autocomplete="off" required>
+                <button type="submit" class="tool-action">Keep table</button>
+              </form>
+            </section>
+          </div>
+        </details>
+        <details data-command="summarize" class="tool-panel" hidden>
+          <summary>Summarize data</summary>
+          <div class="tool-body">
+            <section class="tool-section" aria-labelledby="section-grouped-summary">
+              <h3 id="section-grouped-summary">Grouped summary</h3>
+              <p>Group rows and summarize one measure. The result becomes the current view; undo returns to the original rows.</p>
+              <form id="summary-form" data-operations data-category="summaries">
+                <label for="summary-id">Operation</label>
+                <select id="summary-id" data-operation-select></select>
+                <div data-fields></div>
+                <p role="status"></p>
+                <button type="submit" class="tool-action">Create summary</button>
+              </form>
+            </section>
+          </div>
+        </details>
+        <details data-command="regression" class="tool-panel" hidden>
+          <summary>Regression</summary>
+          <div class="tool-body">
+            <section class="tool-section" aria-labelledby="section-regression">
+              <h3 id="section-regression">Regression</h3>
+              <p>Fit one numeric column on others. Choose the result: the coefficients with their standard errors and p-values, or the statistics of the fit. The result becomes the current view; undo returns to the original rows. Rows with a missing value are left out of the fit.</p>
+              <form id="regression-form" data-operations data-category="models">
+                <label for="regression-id">Result</label>
+                <select id="regression-id" data-operation-select></select>
+                <div data-fields></div>
+                <p role="status"></p>
+                <button type="submit" class="tool-action">Fit model</button>
+              </form>
+            </section>
+          </div>
+        </details>
+        <details data-command="classification" class="tool-panel" hidden>
+          <summary>Classification</summary>
+          <div class="tool-body">
+            <section class="tool-section" aria-labelledby="section-classification">
+              <h3 id="section-classification">Classification</h3>
+              <p>Explain a column of classes with other columns, then score how well the model tells them apart. A column of 0 and 1 is a yes-or-no model; any other column with a few different values has one class for each value. Choose the result: the scores, the coefficients, the confusion matrix, the scores of each class, the ROC curve of a yes-or-no model, or the full report: every score with its interval, the hypothesis tests with their p-values, every rate of each class, and the calibration of the probabilities. A yes-or-no row is predicted 1 when its probability reaches the threshold; with several classes a row is predicted as its most probable class. Rows with a missing value are left out of the fit.</p>
+              <form id="classification-form" data-operations data-category="classification">
+                <label for="classification-id">Result</label>
+                <select id="classification-id" data-operation-select></select>
+                <div data-fields></div>
+                <p role="status"></p>
+                <button type="submit" class="tool-action">Score model</button>
+              </form>
+            </section>
+          </div>
+        </details>
+        <details data-command="predictions" class="tool-panel" hidden>
+          <summary>Predictions</summary>
+          <div class="tool-body">
+            <section class="tool-section" aria-labelledby="section-predictions">
+              <h3 id="section-predictions">Predictions</h3>
+              <p>Add what a regression predicts for each row, or how far each row is from it, as a new column. A row left out of the fit gets a missing value.</p>
+              <form id="predictions-form" data-operations data-category="model_columns">
+                <label for="predictions-id">Column</label>
+                <select id="predictions-id" data-operation-select></select>
+                <div data-fields></div>
+                <p role="status"></p>
+                <button type="submit" class="tool-action">Add column</button>
+              </form>
+            </section>
+          </div>
+        </details>
+        <details data-command="forecast" class="tool-panel" hidden>
+          <summary>Forecast</summary>
+          <div class="tool-body">
+            <section class="tool-section" aria-labelledby="section-forecast">
+              <h3 id="section-forecast">Forecast</h3>
+              <p>For a table with one row per period in date order, such as sales by month. Split a column into its trend, seasonal and remaining parts, or forecast the next periods with a band the future values should stay inside. The default orders suit a monthly series with a yearly season.</p>
+              <form id="forecast-form" data-operations data-category="forecast">
+                <label for="forecast-id">Result</label>
+                <select id="forecast-id" data-operation-select></select>
+                <div data-fields></div>
+                <p role="status"></p>
+                <button type="submit" class="tool-action">Apply</button>
+              </form>
+            </section>
+          </div>
+        </details>
+        <details data-command="operations" class="tool-panel" hidden>
+          <summary>Operations</summary>
+          <form class="tool-body" id="operation-form" data-operations>
+            <section class="tool-section" aria-labelledby="section-operation">
+              <h3 id="section-operation">Operation</h3>
+              <select id="operation-id" aria-labelledby="section-operation" data-operation-select></select>
+            </section>
+            <section class="tool-section" aria-labelledby="section-parameters">
+              <h3 id="section-parameters">Parameters</h3>
+              <div id="operation-fields" data-fields></div>
+              <p id="operation-result" role="status"></p>
+              <button class="tool-action" type="submit" id="operation-apply">Apply</button>
+            </section>
+          </form>
+        </details>
+        <details data-command="formula" data-focus="formula-input" class="tool-panel" id="formula-panel" hidden>
+          <summary>Formula</summary>
+          <div class="tool-body" id="expression-workspace">
+            <section class="tool-section" aria-labelledby="section-formula-editor">
+              <h3 id="section-formula-editor">Formula editor</h3>
+              <div id="column-modes" hidden></div>
+              <div id="formula-result">
+                <label for="formula-kind">Result</label>
+                <select id="formula-kind"><option value="column">Calculated column</option><option value="measure">Measure (one value)</option><option value="table">Table view</option></select>
+              </div>
+              <label id="formula-name-label" for="formula-name">Name</label>
+              <input id="formula-name" placeholder="Revenue">
+              <div id="column-conditional" hidden></div>
+              <div id="column-examples" hidden></div>
+              <div class="expression-heading">
+                <label for="formula-input">Expression</label>
+                <button id="formula-expand" type="button" aria-expanded="false">Expand</button>
+              </div>
+              <textarea id="formula-input" spellcheck="false" placeholder="[Units] × [UnitPrice]" aria-describedby="formula-feedback"></textarea>
+              <div id="expression-tools">
+                <div id="expression-suggestions" class="suggestions inline-results" role="listbox" aria-label="Suggestions" hidden></div>
+                <details class="catalogue" id="expression-columns">
+                  <summary>Columns <span></span></summary>
+                  <input id="expression-search" type="search" placeholder="Search columns" aria-label="Search columns">
+                  <div id="expression-fields" class="suggestions" role="listbox" aria-label="Columns"></div>
+                </details>
+                <details class="catalogue" id="expression-functions">
+                  <summary>Functions <span></span></summary>
+                  <input id="function-search" type="search" placeholder="Search functions" aria-label="Search functions">
+                  <div id="function-picker" class="suggestions" role="listbox" aria-label="Functions"></div>
+                </details>
+              </div>
+              <div id="formula-feedback" class="formula-feedback" role="status" aria-live="polite"></div>
+              <div class="tool-actions">
+                <button id="formula-check" type="button">Check</button>
+                <button id="formula-add" type="button" class="tool-action">Create</button>
+              </div>
+            </section>
+          </div>
+        </details>
+        <details id="excel-panel" data-focus="excel-import" class="tool-panel" hidden>
+          <summary>Excel import</summary>
+          <div class="tool-body">
+            <section class="tool-section" aria-labelledby="section-excel-sheets">
+              <h3 id="section-excel-sheets">Sheets</h3>
+              <p id="excel-file"></p>
+              <div id="excel-sheets" class="column-checklist"></div>
+            </section>
+            <section id="excel-header-section" class="tool-section" aria-labelledby="section-excel-header">
+              <h3 id="section-excel-header">Header</h3>
+              <label class="check"><input id="excel-header" type="checkbox" checked> First rows hold column names</label>
+              <label for="excel-header-row">Header row</label>
+              <input id="excel-header-row" type="number" min="1" step="1" value="1">
+            </section>
+            <section id="excel-dates-section" class="tool-section" aria-labelledby="section-excel-dates">
+              <h3 id="section-excel-dates">Dates</h3>
+              <label class="check"><input id="excel-dates" type="checkbox"> Read date-formatted cells as dates</label>
+              <p>Excel stores a date as a day number. Tick this to bring such cells in as dates; leave it clear to keep the numbers.</p>
+            </section>
+            <div class="tool-actions"><button id="excel-import" type="button" class="tool-action">Import selected sheets</button></div>
+          </div>
+        </details>
+        <details id="join-panel" class="tool-panel" hidden>
+          <summary>Join tables</summary>
+          <div class="tool-body">
+            <section class="tool-section" aria-labelledby="section-matching-keys">
+              <h3 id="section-matching-keys">Matching keys</h3>
+              <p>Combine the current view with another workspace table. The result becomes a new table. The other table is used as it was loaded; to join it with its steps applied, first keep it as a table in Tables.</p>
+              <label for="join-right">Other table</label>
+              <select id="join-right" data-searchable></select>
+              <label for="join-left-key">Current table key</label>
+              <select id="join-left-key" data-searchable></select>
+              <label for="join-right-key">Other table key</label>
+              <select id="join-right-key" data-searchable></select>
+              <div id="join-more-keys"></div>
+              <button id="join-add-key" type="button">Also match another pair of columns</button>
+              <button id="inspect-join" type="button">Inspect match</button>
+              <div id="join-audit" class="join-audit" role="status" aria-live="polite"></div>
+            </section>
+            <section class="tool-section" aria-labelledby="section-join-result">
+              <h3 id="section-join-result">Join result</h3>
+              <div id="join-how"></div>
+              <label for="join-name">New table name</label>
+              <input id="join-name" placeholder="combined_table">
+              <button id="join-tables" type="button" class="tool-action">Create joined table</button>
+            </section>
+          </div>
+        </details>
+        <details id="format-panel" data-focus="format-style" class="tool-panel" hidden>
+          <summary>Format</summary>
+          <div class="tool-body">
+            <section class="tool-section" aria-labelledby="section-scope">
+              <h3 id="section-scope">Scope</h3>
+              <p>Change how numeric values appear. Calculations retain their original values.</p>
+              <label class="switch-row">Entire table<input id="format-scope" type="checkbox" role="switch" checked></label>
+              <div id="format-column-field">
+                <label for="format-column">Column</label>
+                <select id="format-column" data-searchable></select>
+              </div>
+            </section>
+            <section class="tool-section" aria-labelledby="section-appearance">
+              <h3 id="section-appearance">Number format</h3>
+              <label for="format-style">Style</label>
+              <select id="format-style"><option value="general">General</option><option value="decimal">Decimal</option><option value="percent">Percent</option><option value="currency">Currency</option><option value="inherit">Use table default</option></select>
+              <label for="format-decimals">Decimal places</label>
+              <input id="format-decimals" type="number" min="0" step="1">
+              <label for="format-scale">Scale</label>
+              <select id="format-scale"><option value="none">None</option><option value="thousands">Thousands (K)</option><option value="millions">Millions (M)</option><option value="billions">Billions (B)</option></select>
+              <label class="format-check"><input id="format-grouping" type="checkbox" checked>Thousands separators</label>
+              <label class="format-check"><input id="format-unit" type="checkbox" checked>Show the unit letter (K, M, B)</label>
+              <label class="format-check"><input id="format-parentheses" type="checkbox">Parentheses for negatives</label>
+              <label for="format-currency">Currency</label>
+              <select id="format-currency"><option value="CAD">CAD</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option></select>
+              <button id="apply-number-format" type="button" class="tool-action">Apply</button>
+            </section>
+            <section class="tool-section" id="settings" aria-labelledby="section-grid-display">
+              <h3 id="section-grid-display">Grid display</h3>
+              <label class="switch-row">Compact rows<input id="row-density" type="checkbox" role="switch" checked></label>
+            </section>
+          </div>
+        </details>
+      </div>
+      </div>
+      <nav class="inspector-rail" aria-label="Tools navigation">
+        <button type="button" class="inspector-rail-icon" data-rail="data" aria-label="Data tools" title="Data tools"><svg><use href="#icon-tools"/></svg></button>
+        <button type="button" class="inspector-rail-icon" data-rail="style" aria-label="Style" title="Style of the selected plot"><svg><use href="#icon-style"/></svg></button>
+        <button type="button" class="inspector-rail-icon" data-rail="page" aria-label="Page" title="Page filter, slicers and plots"><svg><use href="#icon-page"/></svg></button>
+        <button type="button" class="inspector-rail-icon" data-rail="layers" aria-label="Layers" title="Plots on this page"><svg><use href="#icon-layers"/></svg></button>
+      </nav>
+    </aside>
+  </main>
+  <div id="notice" hidden>
+    <span role="status" aria-live="polite"></span>
+    <button type="button" aria-label="Dismiss notification">×</button>
+  </div>
+  <dialog id="settings-dialog" class="inspector" aria-labelledby="settings-title">
+    <header><h2 id="settings-title">Settings</h2><button type="button" id="settings-close" aria-label="Close settings" title="Close">×</button></header>
+    <div class="settings-body">
+      <nav aria-label="Settings sections">
+        <input id="settings-search" type="search" placeholder="Search" aria-label="Search settings">
+        <h3>This computer</h3>
+        <button type="button" data-settings-page="appearance" aria-current="true">Appearance</button>
+        <button type="button" data-settings-page="animation">Animation</button>
+        <button type="button" data-settings-page="data">Data</button>
+        <button type="button" data-settings-page="reading">Reading files</button>
+        <h3>This project</h3>
+        <button type="button" data-settings-page="report">Report</button>
+        <button type="button" data-settings-page="columns">Column defaults</button>
+        <button type="button" data-settings-page="defaults">Visual defaults</button>
+      </nav>
+      <div class="settings-pages tool-body">
+        <section data-page="appearance"><h3>Appearance</h3><div id="app-appearance"></div></section>
+        <section data-page="animation" hidden><h3>Animation</h3><div id="app-animation"></div></section>
+        <section data-page="data" hidden><h3>Data</h3><div id="app-data"></div><p id="import-limit-note"></p></section>
+        <section data-page="reading" hidden><h3>Reading files</h3><p>How a CSV file is read when you add a table. A table read with other than the usual settings is kept as read.</p><div id="app-reading"></div></section>
+        <section data-page="report" hidden><h3>Report</h3>
+          <p>Switches for every page of this project. They are saved with the project and apply to a shared file.</p>
+          <div id="report-switches"></div>
+        </section>
+        <section data-page="columns" hidden><h3>Column defaults</h3>
+          <p>What a column is summed by, and how its categories are ordered, when a plot does not say. A plot's own choice in Style wins.</p>
+          <form id="column-default-form" class="settings-actions" aria-label="Column default">
+            <select id="cd-column" aria-label="Column"></select>
+            <select id="cd-aggregate" aria-label="Statistic"><option value="">Statistic</option><option>sum</option><option>mean</option><option>median</option><option>min</option><option>max</option></select>
+            <select id="cd-order" aria-label="Category order"><option value="">Order</option><option value="data">As in the data</option><option value="name">By name</option><option value="largest">Largest first</option><option value="smallest">Smallest first</option></select>
+            <button type="submit">Set</button>
+          </form>
+          <ul id="column-default-list" class="mark-list"></ul>
+        </section>
+        <section data-page="defaults" hidden><h3>Visual defaults</h3>
+          <p>Every visual in this project starts from these. A visual that sets its own value keeps it, and Style shows where it differs.</p>
+          <div class="settings-actions"><button type="submit" form="defaults-form" id="defaults-apply">Apply</button><button type="button" id="defaults-reset" title="Remove every project default">Reset defaults</button></div>
+          <div class="theme-row" id="theme-row" role="group" aria-label="Themes"></div>
+          <div class="theme-row" id="saved-themes" role="group" aria-label="Saved themes"></div>
+          <form class="theme-row" id="theme-save" aria-label="Save theme"><input id="theme-name" maxlength="64" placeholder="Theme name" aria-label="Theme name"><button type="submit" title="Keep the current defaults as a theme of this project">Save as theme</button></form>
+          <form id="defaults-form" aria-label="Project defaults"><fieldset id="defaults-fields"></fieldset></form>
+        </section>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="app-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-message">
+    <form method="dialog">
+      <h2 id="dialog-title"></h2>
+      <p id="dialog-message"></p>
+      <label hidden><span></span><input type="text" autocomplete="off"></label>
+      <footer>
+        <button type="button" autofocus>Cancel</button>
+        <button type="submit" class="primary" value="accept"></button>
+      </footer>
+    </form>
+  </dialog>
+</body>
+</html>

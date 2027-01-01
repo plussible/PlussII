@@ -1,0 +1,44 @@
+{
+ "colour": "#397fc4",
+ "format": {
+  "currency": "USD",
+  "decimals": 0,
+  "grouping": true,
+  "negativeParentheses": false,
+  "scale": "millions",
+  "style": "currency"
+ },
+ "group": "Region",
+ "kind": "column",
+ "labels": [
+  "North",
+  "South",
+  "East",
+  "West",
+  "Central",
+  "Islands"
+ ],
+ "measure": "Sales",
+ "settings": {
+  "legendName": "Sales",
+  "markLabels": "outside",
+  "minorGrid": "true",
+  "ruleLines": "horizontal = 2000000 : Target",
+  "seriesOpacity": "70",
+  "showLegend": "true",
+  "xGrid": "true",
+  "xLabel": "Region",
+  "xTickAngle": "-45",
+  "yGrid": "true",
+  "yLabel": "Sales"
+ },
+ "y": [
+  3200000,
+  1800000,
+  4100000,
+  950000,
+  2600000,
+  400000
+ ],
+ "z": ""
+}

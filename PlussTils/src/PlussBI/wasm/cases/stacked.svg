@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="840.0000" height="336.0000" viewBox="0 0 840.0000 336.0000">
+<rect x="0" y="0" width="840.0000" height="336.0000" fill="rgb(247,251,255)" fill-opacity="1.0000"/>
+<path d="M 0.0000 0.0000 L 840.0000 0.0000 L 840.0000 336.0000 L 0.0000 336.0000 Z" stroke="none" fill="rgb(247,251,255)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 17.8125 13.3756 L 822.1875 13.3756 L 822.1875 322.6244 L 17.8125 322.6244 Z" stroke="none" fill="rgb(247,251,255)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 84.2625 280.6244 L 802.1875 280.6244 " stroke="rgb(25,24,23)" stroke-opacity="1.0000" stroke-width="1.0000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 84.2625 57.3756 L 84.2625 280.6244 " stroke="rgb(25,24,23)" stroke-opacity="1.0000" stroke-width="1.0000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 144.0896 280.6244 L 144.0896 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="144.0896" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">North</text>
+<path d="M 263.7437 280.6244 L 263.7437 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="263.7437" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">South</text>
+<path d="M 383.3979 280.6244 L 383.3979 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="383.3979" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">East</text>
+<path d="M 503.0521 280.6244 L 503.0521 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="503.0521" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">West</text>
+<path d="M 622.7062 280.6244 L 622.7062 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="622.7062" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">Central</text>
+<path d="M 742.3604 280.6244 L 742.3604 285.1244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="742.3604" y="296.0244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">Islands</text>
+<path d="M 79.7625 280.6244 L 84.2625 280.6244 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="74.1625" y="284.1244" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">0</text>
+<path d="M 79.7625 235.9746 L 84.2625 235.9746 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="74.1625" y="239.4746" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">5</text>
+<path d="M 79.7625 191.3249 L 84.2625 191.3249 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="74.1625" y="194.8249" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">10</text>
+<path d="M 79.7625 146.6751 L 84.2625 146.6751 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="74.1625" y="150.1751" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">15</text>
+<path d="M 79.7625 102.0254 L 84.2625 102.0254 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="74.1625" y="105.5254" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">20</text>
+<path d="M 79.7625 57.3756 L 84.2625 57.3756 " stroke="rgb(20,19,17)" stroke-opacity="1.0000" stroke-width="0.9000" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="74.1625" y="60.8756" font-family="Helvetica, Arial, sans-serif" font-size="10.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">25</text>
+<text x="443.2250" y="317.7244" font-family="Helvetica, Arial, sans-serif" font-size="11.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="middle">Region</text>
+<text x="74.1625" y="47.8756" font-family="Helvetica, Arial, sans-serif" font-size="11.0000" fill="rgb(28,27,25)" fill-opacity="1.0000" text-anchor="end">Sales</text>
+<clipPath id="clip1"><rect x="82.7625" y="55.8756" width="720.9250" height="226.2488"/></clipPath>
+<g clip-path="url(#clip1)">
+<path d="M 96.2279 280.6244 L 191.9512 280.6244 L 191.9512 253.8345 L 96.2279 253.8345 Z" data-mark="0" stroke="rgb(79,99,68)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(144,180,123)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 215.8821 280.6244 L 311.6054 280.6244 L 311.6054 280.6244 L 215.8821 280.6244 Z" data-mark="1" stroke="rgb(79,99,68)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(144,180,123)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 335.5362 280.6244 L 431.2596 280.6244 L 431.2596 218.1147 L 335.5362 218.1147 Z" data-mark="2" stroke="rgb(79,99,68)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(144,180,123)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 455.1904 280.6244 L 550.9138 280.6244 L 550.9138 280.6244 L 455.1904 280.6244 Z" data-mark="3" stroke="rgb(79,99,68)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(144,180,123)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 574.8446 280.6244 L 670.5679 280.6244 L 670.5679 235.9746 L 574.8446 235.9746 Z" data-mark="4" stroke="rgb(79,99,68)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(144,180,123)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 694.4987 280.6244 L 790.2221 280.6244 L 790.2221 280.6244 L 694.4987 280.6244 Z" data-mark="5" stroke="rgb(79,99,68)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(144,180,123)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 96.2279 253.8345 L 191.9512 253.8345 L 191.9512 253.8345 L 96.2279 253.8345 Z" data-mark="0" stroke="rgb(79,99,68)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(144,180,123)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 215.8821 280.6244 L 311.6054 280.6244 L 311.6054 200.2548 L 215.8821 200.2548 Z" data-mark="1" stroke="rgb(79,99,68)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(144,180,123)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 335.5362 218.1147 L 431.2596 218.1147 L 431.2596 218.1147 L 335.5362 218.1147 Z" data-mark="2" stroke="rgb(79,99,68)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(144,180,123)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 455.1904 280.6244 L 550.9138 280.6244 L 550.9138 164.5350 L 455.1904 164.5350 Z" data-mark="3" stroke="rgb(79,99,68)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(144,180,123)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 574.8446 235.9746 L 670.5679 235.9746 L 670.5679 235.9746 L 574.8446 235.9746 Z" data-mark="4" stroke="rgb(79,99,68)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(144,180,123)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 694.4987 280.6244 L 790.2221 280.6244 L 790.2221 182.3949 L 694.4987 182.3949 Z" data-mark="5" stroke="rgb(79,99,68)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(144,180,123)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 96.2279 253.8345 L 191.9512 253.8345 L 191.9512 102.0254 L 96.2279 102.0254 Z" data-mark="0" stroke="rgb(79,99,68)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(144,180,123)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 215.8821 200.2548 L 311.6054 200.2548 L 311.6054 200.2548 L 215.8821 200.2548 Z" data-mark="1" stroke="rgb(79,99,68)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(144,180,123)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 335.5362 218.1147 L 431.2596 218.1147 L 431.2596 84.1655 L 335.5362 84.1655 Z" data-mark="2" stroke="rgb(79,99,68)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(144,180,123)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 455.1904 164.5350 L 550.9138 164.5350 L 550.9138 164.5350 L 455.1904 164.5350 Z" data-mark="3" stroke="rgb(79,99,68)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(144,180,123)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 574.8446 235.9746 L 670.5679 235.9746 L 670.5679 164.5350 L 574.8446 164.5350 Z" data-mark="4" stroke="rgb(79,99,68)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(144,180,123)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 694.4987 182.3949 L 790.2221 182.3949 L 790.2221 182.3949 L 694.4987 182.3949 Z" data-mark="5" stroke="rgb(79,99,68)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(144,180,123)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 96.2279 102.0254 L 191.9512 102.0254 L 191.9512 102.0254 L 96.2279 102.0254 Z" data-mark="0" stroke="rgb(31,70,108)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(57,127,196)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 215.8821 200.2548 L 311.6054 200.2548 L 311.6054 93.0954 L 215.8821 93.0954 Z" data-mark="1" stroke="rgb(31,70,108)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(57,127,196)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 335.5362 84.1655 L 431.2596 84.1655 L 431.2596 84.1655 L 335.5362 84.1655 Z" data-mark="2" stroke="rgb(31,70,108)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(57,127,196)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 455.1904 164.5350 L 550.9138 164.5350 L 550.9138 75.2355 L 455.1904 75.2355 Z" data-mark="3" stroke="rgb(31,70,108)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(57,127,196)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 574.8446 164.5350 L 670.5679 164.5350 L 670.5679 164.5350 L 574.8446 164.5350 Z" data-mark="4" stroke="rgb(31,70,108)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(57,127,196)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 694.4987 182.3949 L 790.2221 182.3949 L 790.2221 155.6051 L 694.4987 155.6051 Z" data-mark="5" stroke="rgb(31,70,108)" stroke-opacity="1.0000" stroke-width="0.8000" fill="rgb(57,127,196)" fill-opacity="1.0000" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+</svg>
