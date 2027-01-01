@@ -159,6 +159,10 @@ jobs:
           python -c "import glob, zipfile; zipfile.ZipFile(glob.glob('dist/*.zip')[0]).extractall('staged')"
           python tools/check_distribution_relocation.py "$(echo staged/*)" "$GITHUB_WORKSPACE" "$PLUSS_CACHE_DIR"
 
+      - name: Check that the download holds nothing that is not ready to be released
+        shell: bash
+        run: python tools/check_release_contents.py "$(echo staged/*)"
+
       - name: Verify Series CPU routes and numerical contracts
         shell: bash
         run: |
