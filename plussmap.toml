@@ -1349,6 +1349,12 @@ link = ["-lhwy"]
 include = ["${env:HWY_PREFIX:-/opt/homebrew/opt/highway}/include"]
 link = ["${env:HWY_PREFIX:-/opt/homebrew/opt/highway}/lib/libhwy.dylib"]
 
+[target.series_math_patterns]
+default = false
+sources = ["PlussQit/benchmarks/series_math_patterns.cpp"]
+deps = ["plussqit_codem"]
+pch = "none"
+
 [target.series_fusion]
 default = false
 sources = ["PlussQit/benchmarks/series_fusion.cpp"]
