@@ -555,7 +555,7 @@ WHAT IT CREATES
   name/plussmap.toml           the project: one program, linked with PlussII
   name/CMakeLists.txt       the same for CMake, for editors and other build tools
   name/CMakePresets.json    points CMake at this download
-  name/.vscode/c_cpp_properties.json   points VS Code's IntelliSense at plussmap.commands.json
+  name/.vscode/c_cpp_properties.json   points VS Code's IntelliSense at compile_commands.json
   name/.gitignore, name/README.md
 
 EXIT CODE

@@ -292,6 +292,8 @@ class Planner {
     return out + "\n]\n";
   }
 
+ static std::string quote(const std::string& text) { return quoted(text); }
+
  private:
   static std::string quoted(const std::string& text) {
     std::string out = "\"";
@@ -1342,14 +1344,39 @@ inline std::optional<std::vector<Artifact>> build_project(const Project& project
   for (auto& step : steps) {
     if (const auto found = times.find(step.label); found != times.end()) step.seconds = found->second;
   }
-  const std::string commands = planner.compile_commands();
+  // The list for an editor holds every file of the map, not only what this run builds, as a configure step lists them all:
+  // the other targets are planned into a plan of their own that is never run. One that cannot be planned here (it needs
+  // something this machine lacks) is left out.
+  Planner everything(project, options);
+  std::vector<Step> unused;
+  for (const auto& target : project.targets) {
+    try {
+      everything.plan({target.name}, unused);
+    } catch (...) {
+    }
+  }
+  const std::string commands = everything.compile_commands();
   const fs::path commands_file = options.build / "compile_commands.json";
   if (text_of(commands_file) != commands) std::ofstream(commands_file, std::ios::binary | std::ios::trunc) << commands;
-  // The same list beside plussmap.toml, under a name of its own, for an editor to read: how each file is compiled, so its
-  // include paths and defines are the build's. A folder that cannot be written to is left alone.
+  // The same list beside plussmap.toml, under the name editors and language servers look for in a project's folder: how each
+  // file is compiled, so its include paths and defines are the build's. A file of that name that is someone else's (another
+  // tool's list, whose entries are not written the way this one writes them for this folder) is left alone, as is a folder that
+  // cannot be written to.
   if (!project.root.empty() && fs::exists(project.root / "plussmap.toml", ec)) {
-    const fs::path beside = project.root / "plussmap.commands.json";
-    if (text_of(beside) != commands) std::ofstream(beside, std::ios::binary | std::ios::trunc) << commands;
+    const fs::path named = project.root / "compile_commands.json";
+    const std::string there = text_of(named);
+    const std::string entry = "{\"directory\": " + Planner::quote(project.root.string()) + ", \"file\"";
+    const auto count = [&](const std::string& word) {
+      std::size_t n = 0;
+      for (auto at = there.find(word); at != std::string::npos; at = there.find(word, at + word.size())) ++n;
+      return n;
+    };
+    const bool ours = there.empty() || (count("{\"directory\": ") > 0 && count("{\"directory\": ") == count(entry));
+    if (there != commands && ours) {
+      std::error_code gone;
+      fs::remove(named, gone);  // a link to the list from an earlier setup is replaced by a file, not written through
+      std::ofstream(named, std::ios::binary | std::ios::trunc) << commands;
+    }
   }
 
   const Scheduler::Outcome outcome = Scheduler::run(steps, options.jobs, options.keep_going, options.quiet);

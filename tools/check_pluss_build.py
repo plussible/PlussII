@@ -977,8 +977,18 @@ listed = TOP / "listed"
 write(listed, "src/a.cpp", "int main() { return 0; }\n")
 write(listed, "plussmap.toml", '[project]\nname = "listed"\n[all]\ndefine = ["EDITOR_SEES_THIS=1"]\n[target.a]\nsources = ["src/a.cpp"]\n')
 r = run("build", "--project", cwd=listed)
-text = (listed / "plussmap.commands.json").read_text() if (listed / "plussmap.commands.json").exists() else ""
-check("a build writes plussmap.commands.json beside plussmap.toml with each file's include paths and defines", r.returncode == 0 and "EDITOR_SEES_THIS=1" in text and "a.cpp" in text, r)
+text = (listed / "compile_commands.json").read_text() if (listed / "compile_commands.json").exists() else ""
+check("a build writes compile_commands.json beside plussmap.toml with each file's include paths and defines", r.returncode == 0 and "EDITOR_SEES_THIS=1" in text and "a.cpp" in text, r)
+write(listed, "src/b.cpp", "int main() { return 1; }\n")
+write(listed, "plussmap.toml", '[project]\nname = "listed"\n[all]\ndefine = ["EDITOR_SEES_THIS=1"]\n[target.a]\nsources = ["src/a.cpp"]\n[target.b]\nsources = ["src/b.cpp"]\n')
+r = run("build", "--target", "a", cwd=listed)
+text = (listed / "compile_commands.json").read_text()
+check("building one target lists every file of the map for the editor, as a configure step does", r.returncode == 0 and "a.cpp" in text and "b.cpp" in text, r)
+named = listed / "compile_commands.json"
+named.write_text("[\n  {\n    \"directory\": \"/other/build\",\n    \"file\": \"x.cpp\"\n  }\n]\n")
+other = named.read_text()
+r = run("build", "--target", "a", cwd=listed)
+check("a compile_commands.json that another tool wrote is left alone", named.read_text() == other, r)
 
 # ---- mains = true: programs are the files with a main(), the other files are shared -------------------------------
 mixed = TOP / "mixed"

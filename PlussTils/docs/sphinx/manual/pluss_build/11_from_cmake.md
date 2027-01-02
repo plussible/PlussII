@@ -40,7 +40,7 @@ you. The words differ; the ideas are the same: targets, what each is made of, wh
 | `configure_file(in out)` | `[generate.name]` with a `template` |
 | `add_custom_command(OUTPUT ...)` | `[generate.name]` with a `command` |
 | `target_precompile_headers` | `pch = "header.h"` |
-| `set(CMAKE_EXPORT_COMPILE_COMMANDS ON)` | nothing: `plussmap.commands.json` is written by every build ([chapter 10](10_editor.md)) |
+| `set(CMAKE_EXPORT_COMPILE_COMMANDS ON)` | nothing: `compile_commands.json` is written by every build ([chapter 10](10_editor.md)) |
 | `install(TARGETS ...)`, `cpack` | `pluss package` with `[package]` |
 | `cmake --build . -j8` | `pluss build --jobs 8` |
 | `ctest -R pattern` | `pluss test pattern` |

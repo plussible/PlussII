@@ -44,12 +44,13 @@ A folder that has only a `CMakeLists.txt` is built with CMake, and then only `--
 
 ## For your editor
 
-Every build of a project writes `plussmap.commands.json` beside `plussmap.toml`: for each source file, the compiler and the
-words it was given, with the include folders and defines the build uses. Point an editor at it and what it underlines and
-completes is what the build compiles. In VS Code's C/C++ extension, set `compileCommands` in
-`.vscode/c_cpp_properties.json` to `${workspaceFolder}/plussmap.commands.json`; [`pluss new`](cli-new.md) writes that file.
-The list is rewritten only when it changes. The same list is also kept in the build folder as `compile_commands.json`, the
-name some tools look for. Leave `plussmap.commands.json` out of version control: it holds this machine's paths.
+Every build of a project writes `compile_commands.json` beside `plussmap.toml`: for each source file of the project, the
+compiler and the words it was given, with the include folders and defines the build uses. It is the file editors and language
+servers look for by that name, so an editor that reads it underlines and completes what the build compiles, with nothing to
+set. In VS Code's C/C++ extension, set `compileCommands` in `.vscode/c_cpp_properties.json` to
+`${workspaceFolder}/compile_commands.json`; [`pluss new`](cli-new.md) writes that file. The list is rewritten only when it
+changes, and a `compile_commands.json` that another tool wrote is left as it is. The same list is also kept in the build
+folder. Leave `compile_commands.json` out of version control: it holds this machine's paths.
 
 ## Exit codes
 

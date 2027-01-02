@@ -2501,14 +2501,14 @@ int command_new(const std::vector<std::string>& args) {
                    "  ],\n"
                    "  \"buildPresets\": [ { \"name\": \"default\", \"configurePreset\": \"default\" } ]\n"
                    "}\n");
-  write_if_changed(dir / ".gitignore", "build/\nplussmap.commands.json\n");
+  write_if_changed(dir / ".gitignore", "build/\ncompile_commands.json\n");
   write_if_changed(dir / ".vscode" / "c_cpp_properties.json",
                    "{\n"
                    "  \"version\": 4,\n"
                    "  \"configurations\": [\n"
                    "    {\n"
                    "      \"name\": \"pluss\",\n"
-                   "      \"compileCommands\": \"${workspaceFolder}/plussmap.commands.json\",\n"
+                   "      \"compileCommands\": \"${workspaceFolder}/compile_commands.json\",\n"
                    "      \"cppStandard\": \"c++20\"\n"
                    "    }\n"
                    "  ]\n"
