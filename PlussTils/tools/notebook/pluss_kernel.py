@@ -507,8 +507,10 @@ def wrap_statements(code):
 
 TYPE_DEFINITION = re.compile(r"\b(?:struct|class|union|enum(?:\s+class|\s+struct)?)\s+(\w+)\s*(?:final\s*)?(?::[^;{]*)?\{")
 VERSION = re.compile(r"(?<=\w)__v\d+\b")  # a lookbehind, not a lazy group: a long word is read once, not once per start
-# A cell run again defines its names again; that is renamed and retried. A name that clashes with a library's (a variable
-# called `nan` beside the C library's nan()) is "a different kind of symbol": that is the user's error to see, not a rerun.
+# A name a cell declares again is an error, as it is in a C++ file: assigning to it (`x = 1;`) is how its value changes. Only
+# the kernel's own reading of a header that changed (see _reincluding) defines names again, and that renames them and retries.
+# A name that clashes with a library's (a variable called `nan` beside the C library's nan()) is "a different kind of
+# symbol", a different error that is shown as it is.
 REDEFINED = re.compile(r"redefinition of '(\w+)'(?! as different kind of symbol)")
 # What the engine says when its compiled code can no longer be linked (after a failed cell left half-made definitions): it
 # will not finish the cell, so waiting for it would wait forever.
@@ -1616,8 +1618,9 @@ class PlussKernel(Kernel):
         return done.stdout, ""
 
     def _run_cell(self, code):
-        """Run a cell. A name the cell declares again is bound to a new definition, as running a cell again
-        rebinds a name in a notebook: the old definition keeps its place for the code compiled against it."""
+        """Run a cell. A name the cell declares again is an error, as it is in a C++ file. Reading a header again because it
+        changed is the one place a name is bound to a new definition: the old one keeps its place for the code compiled
+        against it."""
         translated, problem = self._translated(code)
         if problem:
             return "", problem
@@ -1629,7 +1632,7 @@ class PlussKernel(Kernel):
             return "", failure
         macros = dict(self._macros)
         # The engine cannot recover from a type defined twice, so a type that already exists is renamed up front.
-        for base in TYPE_DEFINITION.findall(text):
+        for base in TYPE_DEFINITION.findall(text if getattr(self, "_reincluding", False) else ""):
             if base in self._types:
                 version = self._versions.get(base, 1) + 1
                 self._versions[base] = version
@@ -1647,6 +1650,9 @@ class PlussKernel(Kernel):
             problems = (self._completer.check(self._ran, guarded, extra=self._user_flags())
                         if self._completer is not None else "")
             names = {VERSION.sub("", name) for name in REDEFINED.findall(problems)}
+            if names and not getattr(self, "_reincluding", False):
+                out, err = "", problems  # declared before: the compiler's own report, shown as any other error
+                break
             self._log("check", "names=%r problems=%r source=%r" % (sorted(names), problems[:600], source[:300]))
             others = [line for line in problems.split("\n") if "error:" in line and not REDEFINED.search(line)]
             # An error beside a name that is defined again may only be a result of it (a variable of the old type the cell
@@ -1658,6 +1664,8 @@ class PlussKernel(Kernel):
                 self._inflight = guarded  # what the engine is running, should the user stop it
                 out, err = self._run_text(guarded)
                 names = {VERSION.sub("", name) for name in REDEFINED.findall(err)}
+                if names and not getattr(self, "_reincluding", False):
+                    break
                 if not names:
                     if "error:" not in err:
                         self._ran.append(guarded)

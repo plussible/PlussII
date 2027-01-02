@@ -27,7 +27,7 @@ A notebook is meant to be re-run, so the kernel allows it:
 
 | You do | What happens |
 |---|---|
-| run a cell again that defines a function, a variable or a type again | the new definition replaces the old one for the cells you run from then on |
+| declare a name that an earlier cell declared (a variable, a function or a type), as `auto x = ...;` again | the cell stops with `redefinition of 'x'`, as a C++ file does, and the first definition stays; to change a variable's value, assign to it (`x = ...;`) |
 | stop a running cell (the Interrupt button) | the cell stops and the interpreter restarts; earlier variables are gone and the message says so |
 | a cell throws an error it does not catch, such as a key that is not in a registry | the error is shown with its message and the line it came from; the variables and functions of earlier cells stay |
 | run code that crashes the interpreter, such as writing through a null pointer | the interpreter restarts and tells you; run the earlier cells again |

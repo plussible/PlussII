@@ -36,7 +36,7 @@ def main():
     args = parser.parse_args()
     if not args.use_installed:
         os.environ["JUPYTER_DATA_DIR"] = tempfile.mkdtemp(prefix="pluss_jupyter_")
-    cmd = [sys.executable, os.path.join(HERE, "install_kernel.py"), "--prefix", args.prefix]
+    cmd = [sys.executable, os.path.join(HERE, "install_kernel.py"), "--prefix", args.prefix, "--pin"]  # the download given, not the one `pluss setup` chose
     if args.clang_repl:
         cmd += ["--clang-repl", args.clang_repl]
     if not args.use_installed:
@@ -102,25 +102,27 @@ def main():
         check("a function is defined", r["error"] is None, r["err"])
         r = run("std::cout << square(3) << std::endl;")
         check("a later cell uses it", r["text"].strip() == "9", r)
-        run("double square(double v) { return v * v * 10; }")
+        r = run("double square(double v) { return v * v * 10; }")
+        check("a function defined again is an error, as in a C++ file", r["error"] is not None and "redefinition of 'square'" in r["error"], r)
         r = run("std::cout << square(2) << std::endl;")
-        check("a function defined again replaces it", r["text"].strip() == "40", r)
+        check("and the first definition stays", r["text"].strip() == "4", r)
         run("struct Point { double x, y; };")
-        run("struct Point { double x, y, z; };")
-        r = run("Point q{1, 2, 3}; std::cout << q.z << std::endl;")
-        check("a type defined again replaces it", r["text"].strip() == "3", r)
-        # The edit-and-run-again flow: change a type and run the cell that makes the object again, twice.
-        run("struct Box { int w; };\nBox box{1};")
-        r = run("struct Box { int w; int h = 5; };\nBox box{2};\nstd::cout << box.w + box.h << std::endl;")
-        check("a type defined again with a variable of it declared again in the same cell", r["text"].strip() == "7", r)
-        r = run("struct Box { int w; int h = 5; int d = 7; };\nBox box{3};\nstd::cout << box.w + box.h + box.d << std::endl;")
-        check("and once more", r["text"].strip() == "15", r)
-        r = run("struct Box { int w; };\nBox box{3};\nstd::cout << box.nope << std::endl;")
-        check("a real error in such a cell is still reported", r["error"] and "nope" in r["error"], r)
+        r = run("struct Point { double x, y, z; };")
+        check("a type defined again is an error", r["error"] is not None and "redefinition of 'Point'" in r["error"], r)
+        r = run("Point q{1, 2}; std::cout << q.y << std::endl;")
+        check("and the first type stays", r["text"].strip() == "2", r)
         run("auto v = 1;")
-        run("auto v = 2;")
+        r = run("auto v = 2;")
+        check("a variable declared again is an error", r["error"] is not None and "redefinition of 'v'" in r["error"], r)
         r = run("std::cout << v << std::endl;")
-        check("a variable defined again is rebound", r["text"].strip() == "2", r)
+        check("and it keeps its first value", r["text"].strip() == "1", r)
+        r = run("std::cout << v.size() << std::endl;")
+        check("and a use of it is a use of that variable", r["error"] is not None and "member reference" in r["error"] and "undeclared" not in r["error"], r)
+        run("v = 2;")
+        r = run("std::cout << v << std::endl;")
+        check("assigning to it is not a redefinition", r["text"].strip() == "2", r)
+        r = run("auto v = pluss::series::arange(0.0, 6.0, 1.0);")
+        check("a variable declared again with a different type is an error too", r["error"] is not None and "redefinition of 'v'" in r["error"], r)
         r = run("int broken = ;")
         check("a compile error is reported", r["error"] is not None, r)
         broken = r
@@ -175,11 +177,12 @@ def main():
         r = run('std::cout << pluss::timeline::make("2024-03-05").strftime("%Y") << std::endl;')
         check("a Timeline method is available in a cell", "2024" in r["text"], r)
         run("int kept_through_an_error = 41;")
-        # A cell run again that defines many names again (a simulation re-run with a new seed) runs and prints.
+        # A cell run again declares its names again: an error, and nothing of it runs.
         many = "".join("double v%d = %d;\n" % (i, i) for i in range(30)) + "std::cout << v29 + SEED << std::endl;"
-        run(many.replace("SEED", "1"))
+        r = run(many.replace("SEED", "1"))
+        check("a cell with many names runs and prints", r["text"].strip() == "30", r)
         r = run(many.replace("SEED", "2"))
-        check("a cell run again with many names runs and prints", r["text"].strip() == "31", r)
+        check("the same cell run again is an error", r["error"] is not None and "redefinition of" in r["error"], r)
         r = run('throw std::runtime_error("boom from a cell");')
         check("an error a cell throws is shown with its own message", r["error"] is not None and "boom from a cell" in r.get("traceback", ""), r)
         r = run("pluss::series::arange(0.0, 6.0, 1.0).reshape({5});")

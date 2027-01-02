@@ -12,8 +12,7 @@ answers requests one JSON line at a time on its standard input:
 Lines and columns count from 1. The cell is read the way the kernel runs it: after the other cells (each without a final
 bare expression, which only shows a value), with its own last bare expression shown, against the same prelude and
 compiler options. The editor sends the notebook's other cells, below this one as well as above: what a kernel knows is
-what has run, and a cell further down may have. A name a cell defines again is not reported: running a cell again is how a notebook is used, and the
-kernel renames such a name when it runs. The prelude is compiled once and kept, so a request takes a fraction of the time
+what has run, and a cell further down may have. A name a cell defines again is not underlined: the kernel reports it as an error when the cell runs. The prelude is compiled once and kept, so a request takes a fraction of the time
 the first one does.
 """
 import json
@@ -67,7 +66,7 @@ def diagnostics(compiler, earlier, cell, cwd=None):
             continue
         message = match.group(4)
         if kernel.REDEFINED.search(line):
-            continue  # a cell run again: the kernel renames it
+            continue  # not underlined: the kernel reports it when the cell runs
         if match.group(3) != "error" or not UNDERLINED.match(message):
             continue
         row, column = int(match.group(1)), int(match.group(2))

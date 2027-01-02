@@ -115,21 +115,21 @@ def main():
     r = run("std::cout << step1 + step%d << std::endl;" % args.cells)
     check("a variable from the first cell is still there", r["text"].strip() == str(1 + args.cells * (args.cells + 1) // 2), r)
 
-    section("redefinition churn: %d rounds" % args.rounds)
+    section("many definitions: %d rounds" % args.rounds)
     wrong = 0
     for k in range(args.rounds):
-        r = run("int churn() { return %d; }\nstruct Shape%d { int v = %d; };" % (k, k % 5, k))
-        r2 = run("std::cout << churn() + Shape%d{}.v << std::endl;" % (k % 5))
+        r = run("int churn%d() { return %d; }\nstruct Shape%d { int v = %d; };" % (k, k, k, k))
+        r2 = run("std::cout << churn%d() + Shape%d{}.v << std::endl;" % (k, k))
         if r["error"] or r2["text"].strip() != str(2 * k):
             wrong += 1
-    check("a function and a type defined again each round", wrong == 0, "%d wrong" % wrong)
+    check("a function and a type defined under a new name each round", wrong == 0, "%d wrong" % wrong)
 
     section("let and out.format() in bulk (let binds Pluss types)")
     wrong = 0
     for k in range(args.rounds):
         a, b = k, k * 3 + 1
-        r = run("let lo, hi = pluss::make_series({%d.0}), pluss::make_series({%d.0});\nlet gap = hi - lo;\n"
-                "std::cout << out.format(\"{lo.items<double>()[0]}..{hi.items<double>()[0]} gap {(long)gap.items<double>()[0]:>5}\") << std::endl;" % (a, b), label="let + format")
+        r = run("let lo%d, hi%d = pluss::make_series({%d.0}), pluss::make_series({%d.0});\nlet gap%d = hi%d - lo%d;\n"
+                "std::cout << out.format(\"{lo%d.items<double>()[0]}..{hi%d.items<double>()[0]} gap {(long)gap%d.items<double>()[0]:>5}\") << std::endl;" % (k, k, a, b, k, k, k, k, k, k), label="let + format")
         want = "%d..%d gap %5d" % (a, b, b - a)
         if r["error"] or r["text"].strip() != want:
             wrong += 1
@@ -150,7 +150,7 @@ def main():
     check("format with a call and an index inside the braces", r["text"].strip() == "5000 chars, first q", r)
     r = run("let broken = ;")
     check("a bad let line is an error, not a hang", r["error"] is not None, r)
-    r = run("std::cout << out.format(\"{lo.items<double>()[0]} and {hi.items<double>()[0]}\") << std::endl;")
+    r = run("std::cout << out.format(\"{lo%d.items<double>()[0]} and {hi%d.items<double>()[0]}\") << std::endl;" % (args.rounds - 1, args.rounds - 1))
     check("the session still reads names after that error", r["text"].strip() == "%d and %d" % (args.rounds - 1, (args.rounds - 1) * 3 + 1), r)
 
     section("errors keep the session")
