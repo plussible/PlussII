@@ -60,6 +60,14 @@ r = run("run", "src/main.cpp", "--", "a b", "c", cwd=app)
 check("a program and the file implementing its header", r.returncode == 0 and last_line(r) == "120 EUR 3", r)
 r = run("run", "--verbose", "src/main.cpp", cwd=app)
 check("nothing changed: nothing compiled or linked", r.returncode == 0 and "pluss: compiling" not in r.stderr and "pluss: linking" not in r.stderr, r)
+# files dated later than the clock (a download stamped by the machine that made it, unpacked in a time zone west of it)
+future = time.time() + 6 * 3600
+for header in (app / "include/shop/price.h", app / "include/shop/tax.h"):
+    os.utime(header, (future, future))
+r = run("run", "src/main.cpp", cwd=app)
+r2 = run("run", "--verbose", "src/main.cpp", cwd=app)
+check("headers dated in the future are read, not taken for files written during the build, and nothing is made twice",
+      r.returncode == 0 and "was written while" not in r.stderr and r2.returncode == 0 and "pluss: compiling" not in r2.stderr and "pluss: linking" not in r2.stderr, r2)
 write(app, "include/shop/tax.h", "#pragma once\nnamespace shop { inline constexpr double rate = 0.1; }\n")
 r = run("run", "src/main.cpp", cwd=app)
 check("a changed header is rebuilt", r.returncode == 0 and last_line(r) == "110 EUR 1", r)

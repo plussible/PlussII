@@ -620,10 +620,23 @@ class Records {
     return time;
   }
 
+  // The file system's own time now, taken the way start() takes it.
+  static fs::file_time_type clock_now(const fs::path& built) {
+    std::error_code ec;
+    const fs::path mark(built.string() + ".end");
+    std::ofstream(mark, std::ios::trunc) << '\n';
+    const auto time = fs::last_write_time(mark, ec);
+    fs::remove(mark, ec);
+    return time;
+  }
+
   // An input written after `started` may not be what the work read, so it is recorded as changed and the next run does the
-  // work again.
+  // work again. Only a time between the start and now says that: a file dated later than the clock (a download whose files
+  // carry the time of the machine that made it, unpacked west of it) was not written while the work ran, and is recorded as
+  // it is, or everything made from it would be made again on every run.
   void remember(const fs::path& built, const fs::path& source, std::vector<std::string> files, fs::file_time_type started) {
     if (files.empty()) files.push_back(source.string());
+    const auto ended = clock_now(built);
     std::string own, shared;
     for (const auto& file : files) {
       const State now = state(file);
@@ -631,7 +644,7 @@ class Records {
       std::string& out = of_a_library(file) ? shared : own;
       std::error_code ec;
       const auto written = fs::last_write_time(file, ec);
-      if (!ec && written > started) {
+      if (!ec && written > started && written <= ended) {
         out += "0\t0\tchanged\t" + file + "\n";
         std::cerr << "pluss: note: " + file + " was written while " + built.filename().string() + " was being made, so it is made again next time\n";
         continue;
