@@ -13,7 +13,11 @@ std::string pluss::scribble::Slot::to_json() const
 
 ## What It Does
 
-Gives a JSON form of the slot.
+Returns a JSON description of the slot's state and the type of each cell.
+For example, a cell holding a Float64 Series appears as `"Series[float64]"`
+and a null cell appears as `null`. The array includes one entry per cell, so
+its length grows with the slot. Use [`to_string()`](to_string.md) for a compact
+preview of the actual values.
 
 ## Parameters
 

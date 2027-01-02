@@ -13,7 +13,11 @@ std::string pluss::scribble::Slot::to_string() const
 
 ## What It Does
 
-Gives a text form of the slot for printing or logging.
+Returns the same compact preview you see when you stream a Slot or pass it to
+`OutputEngine::writelnf`. Each row pairs a position with its value. Long slots
+show the first and last rows with an ellipsis between them. The footer identifies
+the payload type and includes the slot's name when it has one, as with a track
+selected from a Registry.
 
 ## Parameters
 
@@ -21,7 +25,7 @@ None.
 
 ## Returns
 
-A `std::string`.
+A `std::string` containing the preview, with no trailing newline.
 
 ## Errors
 
@@ -51,18 +55,12 @@ int main() {
 Output
 
 ```text
-{
-  "_type": "Slot",
-  "defined": true,
-  "size": 5,
-  "values": [
-    "Series[float64]",
-    "Series[float64]",
-    "Series[float64]",
-    "Series[float64]",
-    "Series[float64]"
-  ]
-}
+0  3
+1  1
+2  4
+3  1
+4  5
+ptype: Series
 ```
 <!-- /example -->
 
@@ -90,32 +88,22 @@ int main() {
 Output
 
 ```text
-{
-  "_type": "Slot",
-  "defined": true,
-  "size": 3,
-  "values": [
-    "Note[numel=1]",
-    "Note[numel=1]",
-    "Note[numel=1]"
-  ]
-}
-{
-  "_type": "Slot",
-  "defined": true,
-  "size": 3,
-  "values": [
-    "Series[float64]",
-    null,
-    "Series[float64]"
-  ]
-}
+0  fig
+1  apple
+2  fig
+ptype: Note
+0  3
+1  NULL
+2  4
+ptype: Series
 ```
 <!-- /example -->
 
 ### Example 3
 
-The JSON form of a slot lists the type of each cell; print the slot itself to see the values.
+A mixed slot shows the numeric and text values on separate rows. The footer
+lists the payload types in the order they first appear. Streaming the slot
+uses the same preview text.
 
 <!-- example: scribble/reference/slot/to_string_3.cpp -->
 ```cpp
@@ -136,15 +124,9 @@ int main() {
 Output
 
 ```text
-{
-  "_type": "Slot",
-  "defined": true,
-  "size": 2,
-  "values": [
-    "Series[float64]",
-    "Note[numel=1]"
-  ]
-}
+0  1.5
+1  fig
+ptype: Mixed (Series, Note)
 0  1.5
 1  fig
 ptype: Mixed (Series, Note)
@@ -173,7 +155,7 @@ int main() {
 Output
 
 ```text
-{ "_type": "Slot", "defined": false }
+Slot <undefined>
 ```
 <!-- /example -->
 

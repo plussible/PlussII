@@ -1,9 +1,3 @@
-std::string Slot::to_string() const try {
-  return to_json();
-} catch (const pluss::Error& e) {
-  pluss::mic::rethrow_as(e, "Slot");
-}
-
 std::string Slot::to_json() const try {
   if (!defined()) return "{ \"_type\": \"Slot\", \"defined\": false }";
   std::ostringstream oss;
@@ -88,22 +82,19 @@ std::string slot_cell_text(const detail::SlotCell& cell) {
 // A slot prints as a Shelf does (see table::display::SequenceView): its position and its value, the first and last
 // rows with dots between, and a footer saying what it holds. Each cell holds one value, so a cell prints as that value;
 // only the rows that are shown are formatted, however long the slot is.
-namespace {
-
-void print_slot_(std::ostream& os, const Slot& slot) {
-  if (!slot.defined()) {
-    os << "Slot <undefined>";
-    return;
+std::string Slot::to_string() const try {
+  if (!defined()) {
+    return "Slot <undefined>";
   }
-  const auto& cells = detail::slot_cells(slot);
+  const auto& cells = detail::slot_cells(*this);
   pluss::table::display::SequenceView view;
   view.size = static_cast<std::int64_t>(cells.size());
   view.value = [&](const std::int64_t row) { return detail::slot_cell_text(cells[static_cast<std::size_t>(row)]); };
-  view.footer = (slot.named() ? "Name: " + slot.name() + ", " : std::string()) + "ptype: " + detail::slot_held_text(slot);
-  pluss::table::display::print_sequence(os, view);
+  view.footer = (named() ? "Name: " + name() + ", " : std::string()) + "ptype: " + detail::slot_held_text(*this);
+  return pluss::table::display::render_sequence(view);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
-
-}  // namespace
 
 const detail::SlotImpl& Slot::impl_ref_() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
@@ -165,6 +156,9 @@ detail::SlotImpl& Slot::mut_impl_() try {
 }
 
 std::ostream& operator<<(std::ostream& os, const Slot& slot) {
-  print_slot_(os, slot);
+  os << slot.to_string();
+  if (slot.defined()) {
+    os << '\n';
+  }
   return os;
 }

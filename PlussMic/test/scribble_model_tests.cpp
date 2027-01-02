@@ -9,6 +9,7 @@
 #include <iostream>
 #include <limits>
 #include <numeric>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -1128,6 +1129,31 @@ void test_scribble_lvalue_name_ranges() {
          "Axel lvalue dropnull should delegate to Registry");
 }
 
+void test_registry_slot_output() {
+  std::string csv = "housing_median_age\n41\n21\n52\n52\n52\n";
+  for (int i = 5; i < 20637; ++i) {
+    csv += "30\n";
+  }
+  csv += "17\n18\n16\n";
+  const auto path = write_temp_csv("registry_slot_output", csv);
+  const auto registry = Registry::load_csv(path.string());
+  const auto slot = registry.tracks("housing_median_age");
+
+  std::ostringstream streamed;
+  streamed << slot;
+  std::ostringstream formatted;
+  pluss::tils::OutputEngine out(formatted);
+  out.writelnf("registry's slot\n {}", slot);
+  expect(streamed.str() == slot.to_string() + "\n" && formatted.str() == "registry's slot\n " + streamed.str(),
+         "to_string, stream insertion, and writelnf should use the same Slot display");
+  expect(streamed.str().find("...") != std::string::npos &&
+             streamed.str().find("20639") != std::string::npos &&
+             streamed.str().find("Name: housing_median_age, ptype: Series") != std::string::npos,
+         "a large named Slot should show a truncated preview with its name and payload type");
+  expect(slot.to_json().find("\"size\": 20640") != std::string::npos,
+         "explicit JSON formatting should still report the full Slot size");
+}
+
 void test_registry_loaders() {
   const auto csv_path = write_temp_csv(
       "registry_loader",
@@ -1835,6 +1861,7 @@ int main() {
     test_slot_mix();
     test_registry_methods();
     test_scribble_lvalue_name_ranges();
+    test_registry_slot_output();
     test_registry_loaders();
     test_axel_methods();
     test_axel_persistence();
